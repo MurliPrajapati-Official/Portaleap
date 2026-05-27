@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { OWNER_EMAIL } from '../lib/supabase';
 import { ScrollText, FileText, Users, AlertTriangle, Scale, Clock, CreditCard, XCircle, Globe, ArrowRight } from 'lucide-react';
 
 export default function Terms() {
@@ -242,7 +243,7 @@ export default function Terms() {
             }}>
               <h3 className="body-sm font-medium" style={{ color: 'var(--ink)', marginBottom: '8px' }}>Questions?</h3>
               <p className="caption mute" style={{ marginBottom: '12px', lineHeight: '1.5' }}>
-                Email us at <strong style={{ color: 'var(--ink)' }}>murliprajapati228@gmail.com</strong>
+                Email us at <strong style={{ color: 'var(--ink)' }}>{OWNER_EMAIL}</strong>
               </p>
             </div>
             <div style={{

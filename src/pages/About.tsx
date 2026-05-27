@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { OWNER_EMAIL } from '../lib/supabase';
 import { Lightbulb, Shield, Zap, ArrowRight, Mail } from 'lucide-react';
 
 export default function About() {
@@ -70,7 +71,7 @@ export default function About() {
 
               {/* Social links */}
               <div style={{ display: 'flex', justifyContent: 'center', gap: '12px', marginTop: '28px' }}>
-                <a href="mailto:murliprajapati228@gmail.com" style={{
+                <a href={`mailto:${OWNER_EMAIL}`} style={{
                   display: 'flex', alignItems: 'center', justifyContent: 'center',
                   width: '40px', height: '40px', borderRadius: '50%',
                   background: 'rgba(255,255,255,0.03)', border: '1px solid var(--hairline-strong)',

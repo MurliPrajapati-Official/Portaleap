@@ -12,5 +12,5 @@ if (!supabase) {
   console.warn('Supabase credentials not found. Please set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in your .env.local file.');
 }
 
-export const OWNER_EMAIL = import.meta.env.VITE_OWNER_EMAIL || 'murliprajapati228@gmail.com';
-export const UPI_ID = import.meta.env.VITE_UPI_ID || 'murliprajapati228@okaxis';
+export const OWNER_EMAIL = import.meta.env.VITE_OWNER_EMAIL || '';
+export const UPI_ID = import.meta.env.VITE_UPI_ID || '';

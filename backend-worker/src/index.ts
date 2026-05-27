@@ -10,6 +10,9 @@ type Bindings = {
 
 const app = new Hono<{ Bindings: Bindings }>();
 
+// Memory uploads cache to allow robust cross-origin file viewing on localhost without Supabase configurations
+const localUploadsCache = new Map<string, ArrayBuffer>();
+
 // Enable CORS for all routes
 app.use('/*', cors({
   origin: '*', // In production, replace with your specific Cloudflare Pages URL
@@ -81,17 +84,33 @@ app.post('/api/upload-pdf', async (c) => {
     }
 
     // Safe fallback if local testing without Supabase credentials
-    console.log(`[Worker Mock Upload] Bypassing Supabase upload. Returning mock URL.`);
+    const filename = `${Date.now()}_${file.name}`;
+    console.log(`[Worker Local Fallback] Storing PDF in memory cache: ${filename}`);
+    localUploadsCache.set(filename, arrayBuffer);
+    
+    const localFileUrl = `http://localhost:3001/uploads/${filename}`;
     return c.json({ 
       success: true, 
-      file_url: `https://example.com/mock_uploads/${file.name}`,
-      filename: file.name
+      file_url: localFileUrl,
+      filename: filename
     });
 
   } catch (err: any) {
     console.error('[Worker Upload Error]', err);
     return c.json({ error: 'Internal server error during upload', details: err.message }, 500);
   }
+});
+
+// Route 1b: Serve Local Memory Uploads (Static PDF Serving for Local Testing)
+app.get('/uploads/:filename', async (c) => {
+  const filename = c.req.param('filename');
+  const buffer = localUploadsCache.get(filename);
+  if (!buffer) {
+    return c.text('File not found in local Worker cache', 404);
+  }
+  c.header('Content-Type', 'application/pdf');
+  c.header('Access-Control-Allow-Origin', '*');
+  return c.body(buffer);
 });
 
 // Route 2: Signed URL Generation

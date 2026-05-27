@@ -18,7 +18,9 @@
     "cors": "^2.8.6",
     "dotenv": "^17.4.2",
     "express": "^5.2.1",
+    "express-rate-limit": "^8.5.2",
     "framer-motion": "^12.40.0",
+    "helmet": "^8.2.0",
     "html2canvas": "^1.4.1",
     "jspdf": "^2.5.1",
     "lucide-react": "^0.378.0",
@@ -30,7 +32,8 @@
     "react-dropzone": "^15.0.0",
     "react-router-dom": "^6.23.1",
     "react-signature-canvas": "^1.0.6",
-    "tailwind-merge": "^3.6.0"
+    "tailwind-merge": "^3.6.0",
+    "zod": "^4.4.3"
   },
   "devDependencies": {
     "@types/cors": "^2.8.19",

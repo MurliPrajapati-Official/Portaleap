@@ -1,0 +1,151 @@
+# Security Rules for AI-Generated Apps
+
+This repository adheres to the following security rules. All code written, refactored, or reviewed by AI tools must strictly comply with these guidelines. No exceptions.
+
+---
+
+## 1. Secrets and Environment Variables
+* **Rule**: Never expose secrets in frontend code.
+* **Requirements**:
+  * Every API key, token, database URL, and private configuration lives in `.env` files only.
+  * `.env` files must always be listed in `.gitignore` (e.g., `.env`, `.env.local`, `.env.*.local`).
+  * Frontend code must never contain raw secret values (no `const API_KEY = "sk-..."` in client-side files).
+  * For Next.js/Vite: only public configurations (prefixed with `NEXT_PUBLIC_` or `VITE_`) belong in the frontend, and those must never be secret keys.
+  * Backend secrets must be accessed via `process.env.VAR_NAME` (or language equivalent) on the server-side only and never returned to the client in API responses.
+  * Keep `.env.example` updated with the required keys but with empty placeholder values.
+  * If a public key is intentionally exposed in the client (e.g., Stripe publishable key), add an explicit comment explaining it.
+
+---
+
+## 2. Rate Limiting
+* **Rule**: Apply rate limiting on all API routes to prevent abuse, DDoS, cost attacks, and brute force.
+* **Requirements**:
+  * **Auth Endpoints** (login, register, password reset): Limit to 5 requests per 15 minutes per IP.
+  * **General API**: Limit to 60 requests per minute per IP.
+  * **AI and LLM Proxy Endpoints**: Limit to 10 requests per minute per user.
+  * **File Uploads**: Limit to 5 requests per minute per IP.
+  * **Behavior**: Always return `429 Too Many Requests` with a `Retry-After` header when limits are hit.
+  * **Frontend**: Handle rate-limit errors gracefully. Never swallow 429 errors; show a clean, user-friendly message.
+
+---
+
+## 3. Input Validation and Sanitization
+* **Rule**: Validate and sanitize everything on the server. Never trust client-side validation alone.
+* **Requirements**:
+  * Use robust schema validation libraries (e.g., Zod or Joi for JS/TS, Pydantic for Python).
+  * Sanitize all string inputs before storing or displaying them to prevent Cross-Site Scripting (XSS).
+  * Use parameterized queries or ORM methods to construct queries. Never concatenate or interpolate user input directly into SQL/NoSQL statements.
+  * Validate data types, length limits, allowed characters, required fields, and enum values on the server.
+  * For file uploads: strictly validate MIME type, file extension, and file size on the server before processing or saving.
+  * Reject invalid input with a clear `400 Bad Request` response and log the invalid attempt.
+
+---
+
+## 4. Authentication and Authorization
+* **Rule**: Use established auth libraries and follow strict password/token rules.
+* **Requirements**:
+  * Use vetted auth libraries (e.g., NextAuth.js, Clerk, Supabase Auth, Auth0, Passport.js, lucia-auth) rather than rolling custom schemes.
+  * Passwords must never be stored in plain text. Use strong hashing algorithms like `bcrypt` (minimum cost factor 12) or `argon2`.
+  * JWTs must be signed with a strong secret stored in env variables (minimum 32 characters). Set short expiry times (15 to 60 minutes).
+  * Refresh tokens must be stored in `httpOnly` secure cookies, never in `localStorage` or standard cookies.
+  * Verify user identity and explicit resource ownership/permissions on **every request**. Do not assume authentication implies authorization.
+  * Implement account lockout after repeated failed login attempts (e.g., 5 failures).
+  * Add explicit role and permission checks on all admin routes and sensitive operations.
+
+---
+
+## 5. SQL and Database Security
+* **Rule**: Always use an ORM or parameterized queries.
+* **Requirements**:
+  * Use robust ORMs/query builders (e.g., Prisma, Drizzle, SQLAlchemy, Mongoose).
+  * Never build raw SQL queries using string concatenation with user-supplied data.
+  * Apply the principle of least privilege: the database connection user should only possess permissions absolutely necessary for the application.
+  * Validate and sanitize all fields before executing database writes.
+  * Never return raw database errors to the client; they leak schema names, columns, and technology details. Serve generic client errors.
+
+---
+
+## 6. CORS Configuration
+* **Rule**: Never use wildcard CORS (`*`) in production.
+* **Requirements**:
+  * Explicitly whitelist only trusted origins that are permitted to access your API (`process.env.ALLOWED_ORIGIN`).
+  * Restrict allowed HTTP methods to only what is strictly necessary (e.g., `GET`, `POST` only).
+  * Enable the `credentials` flag only if the application strictly requires cookie/auth header sharing.
+
+---
+
+## 7. HTTP Security Headers
+* **Rule**: Set secure HTTP headers using `helmet` or framework-equivalent setups.
+* **Requirements**:
+  * **Content-Security-Policy (CSP)**: Restrict scripts, styles, and iframe sources.
+  * **X-Frame-Options**: Set to `DENY` or `SAMEORIGIN` to prevent clickjacking.
+  * **X-Content-Type-Options**: Set to `nosniff`.
+  * **Strict-Transport-Security (HSTS)**: Force HTTPS connections.
+  * **Referrer-Policy**: Set to `strict-origin-when-cross-origin`.
+  * **X-Powered-By**: Remove or disable this header to hide server framework info.
+
+---
+
+## 8. File Upload Security
+* **Rule**: Validate, rename, and store uploads safely.
+* **Requirements**:
+  * Always validate file contents using MIME type and extension checks on the server.
+  * Set strict size limits (e.g., 5MB for images, 25MB for documents as a default).
+  * Store uploaded files outside of the public web root or in highly secure, dedicated cloud buckets (e.g., S3, GCS, Cloudinary).
+  * Never serve user-uploaded files with executable permissions.
+  * Rename uploaded files to a random UUID immediately upon receipt. Do not use user-provided filenames.
+  * Scan public file uploads for malware if applicable.
+
+---
+
+## 9. Error Handling and Logging
+* **Rule**: Never return detailed internal errors or stack traces to the client.
+* **Requirements**:
+  * Return generic error messages to the client (e.g., "Something went wrong. Please try again later.").
+  * Log full errors server-side with rich context: timestamp, user ID, requested route, and sanitized input details.
+  * Utilize professional logging/monitoring tools in production (e.g., Sentry, Datadog, Logtail).
+  * Use proper HTTP status codes: `4xx` for client-side issues, `5xx` for internal server issues. Do not return `500` for validation issues (use `400`).
+
+---
+
+## 10. Dependency Security
+* **Rule**: Audit dependencies regularly and pin exact versions in production.
+* **Requirements**:
+  * Proactively run security audits (`npm audit` or `pip-audit`) when installing new libraries. Resolve high and critical issues immediately.
+  * Avoid using unmaintained or abandoned packages (no updates in 2+ years).
+  * Pin dependency versions exactly in production using `package-lock.json`, `pnpm-lock.yaml`, `yarn.lock`, or `requirements.txt`.
+  * Do not permit packages with excessive post-install permissions or suspicious build scripts.
+
+---
+
+## 11. XSS Prevention
+* **Rule**: Never render dynamic user content as raw HTML.
+* **Requirements**:
+  * Do not use dangerous rendering mechanisms (e.g., `dangerouslySetInnerHTML` in React) unless the input has been thoroughly sanitized with a library like `DOMPurify`.
+  * Never use `eval()`, `new Function()`, or direct `innerHTML` modifications with dynamic user content.
+  * Avoid inline script tags. Place Javascript in external modules to support strong CSP enforcement.
+
+---
+
+## 12. AI and LLM-Specific Rules
+* **Rule**: Treat all LLM inputs and outputs as untrusted data.
+* **Requirements**:
+  * Never supply raw, unvalidated user input directly to an LLM prompt. Sanitize inputs to prevent prompt injection attacks.
+  * Always specify a `max_tokens` limit on LLM API calls to avoid runaway costs and resource exhaustion.
+  * Keep all LLM API keys on the server-side. Route all AI interactions through your secure backend proxy; never invoke LLMs directly from client code.
+  * Log token usage statistics per user to identify abuse early.
+  * Implement per-session or per-user token rate-limits and budgets to mitigate cost-based attacks.
+  * Sanitize LLM-generated outputs before rendering in the UI. Treat outputs as dynamic user inputs (which can present XSS risks).
+
+---
+
+## 13. Pre-Deploy Gate Checklist
+Run through this checklist before every deployment:
+- [ ] `.env` and `.env.local` files are not committed to Git.
+- [ ] All production secrets are properly configured in the hosting environment variables dashboard.
+- [ ] Debug mode and development log levels are disabled.
+- [ ] Database access is not exposed publicly.
+- [ ] HTTPS redirection is fully enforced.
+- [ ] Rate limits are active on all public API endpoints.
+- [ ] CORS limits are constrained to explicit allowed origins.
+- [ ] Unused or mock endpoints have been disabled or deleted.

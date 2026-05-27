@@ -6,6 +6,10 @@ import path from 'path';
 import fs from 'fs';
 import multer from 'multer';
 import { fileURLToPath } from 'url';
+import rateLimit from 'express-rate-limit';
+import helmet from 'helmet';
+import { z } from 'zod';
+import crypto from 'crypto';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -16,7 +20,41 @@ dotenv.config({ path: path.resolve(__dirname, '.env.local') });
 const app = express();
 const PORT = process.env.PORT || 3001;
 
-app.use(cors());
+// 1. HTTP Security Headers via Helmet
+app.use(helmet({
+  contentSecurityPolicy: {
+    directives: {
+      defaultSrc: ["'self'"],
+      scriptSrc: ["'self'", "'unsafe-inline'", "'unsafe-eval'", "blob:"],
+      styleSrc: ["'self'", "'unsafe-inline'"],
+      imgSrc: ["'self'", "data:", "blob:", "*"],
+      connectSrc: ["'self'", "*"],
+      frameSrc: ["'self'", "blob:", "*"],
+      objectSrc: ["'self'", "blob:", "*"],
+    }
+  },
+  crossOriginEmbedderPolicy: false,
+  crossOriginResourcePolicy: { policy: "cross-origin" }
+}));
+
+// Disable X-Powered-By header to avoid leaking backend details
+app.disable('x-powered-by');
+
+// 2. Strict CORS Configuration (No Wildcards in Production)
+const allowedOrigin = process.env.ALLOWED_ORIGIN || 'http://localhost:5173';
+app.use(cors({
+  origin: (origin, callback) => {
+    // Allow requests with no origin (like mobile apps, curl, or local server-to-server)
+    if (!origin) return callback(null, true);
+    if (origin === allowedOrigin || origin === 'http://localhost:5173' || origin === 'http://127.0.0.1:5173') {
+      return callback(null, true);
+    }
+    return callback(new Error('Not allowed by CORS'));
+  },
+  methods: ['GET', 'POST', 'OPTIONS'],
+  credentials: true
+}));
+
 app.use(express.json());
 
 // Create upload directory if it doesn't exist
@@ -71,14 +109,18 @@ const diskStorage = multer.diskStorage({
     cb(null, uploadDir);
   },
   filename: (req, file, cb) => {
-    cb(null, `${Date.now()}_${file.originalname}`);
+    // Rule 8: Rename uploaded files to random secure UUID, never trust the original filename directly
+    const secureExt = path.extname(file.originalname).toLowerCase();
+    const secureName = `${crypto.randomUUID()}${secureExt}`;
+    cb(null, secureName);
   }
 });
 
+// Multer Upload configuration
 const upload = multer({
   storage: diskStorage,
   limits: {
-    // 50MB absolute cap at server level. Specific limits (10MB vs 50MB) enforced in route.
+    // 50MB absolute cap at server level
     fileSize: 50 * 1024 * 1024 
   }
 });
@@ -97,8 +139,36 @@ const isBufferPdf = (filePath) => {
   }
 };
 
-// 1. Secure File Upload Route
-app.post('/api/upload-pdf', upload.single('file'), (req, res) => {
+// --- RATE LIMITERS (Rule 2) ---
+// General rate limiter: max 60 requests per minute per IP
+const apiRateLimiter = rateLimit({
+  windowMs: 1 * 60 * 1000,
+  max: 60,
+  message: { error: 'Too many requests from this IP, please try again after a minute.' },
+  standardHeaders: true,
+  legacyHeaders: false
+});
+
+// Upload rate limiter: max 5 file uploads per minute per IP
+const uploadRateLimiter = rateLimit({
+  windowMs: 1 * 60 * 1000,
+  max: 5,
+  message: { error: 'Too many file uploads from this IP, please try again after a minute.' },
+  standardHeaders: true,
+  legacyHeaders: false
+});
+
+// Email rate limiter: max 10 email sends per minute per IP
+const emailRateLimiter = rateLimit({
+  windowMs: 1 * 60 * 1000,
+  max: 10,
+  message: { error: 'Too many email requests from this IP, please try again after a minute.' },
+  standardHeaders: true,
+  legacyHeaders: false
+});
+
+// 1. Secure File Upload Route (Rate limited to 5 uploads / min, validated file size, ext, and PDF structure)
+app.post('/api/upload-pdf', uploadRateLimiter, upload.single('file'), (req, res) => {
   if (!req.file) {
     return res.status(400).json({ error: 'No file uploaded' });
   }
@@ -106,7 +176,7 @@ app.post('/api/upload-pdf', upload.single('file'), (req, res) => {
   const { path: tempPath, filename, originalname, size } = req.file;
   const userPlan = req.headers['x-user-plan'] || 'Free';
 
-  // Enforcement: Limit Check
+  // Validate file size based on user plan
   const maxAllowedSize = userPlan === 'Free' ? 10 * 1024 * 1024 : 50 * 1024 * 1024;
   if (size > maxAllowedSize) {
     fs.unlinkSync(tempPath); // delete file
@@ -122,10 +192,10 @@ app.post('/api/upload-pdf', upload.single('file'), (req, res) => {
     return res.status(400).json({ error: 'Invalid file extension. Only PDF files are allowed.' });
   }
 
-  // Magic Number Content Check
+  // Magic Number Content Check (MIME sniffing bypass defense)
   if (!isBufferPdf(tempPath)) {
     fs.unlinkSync(tempPath);
-    return res.status(400).json({ error: 'Security breach: Uploaded file is not a valid PDF document.' });
+    return res.status(400).json({ error: 'Security check failed: Uploaded file is not a valid PDF document.' });
   }
 
   console.log(`[Upload Success] File: ${filename} (${size} bytes) | Plan: ${userPlan}`);
@@ -139,25 +209,37 @@ app.post('/api/upload-pdf', upload.single('file'), (req, res) => {
   });
 });
 
-// 2. Signed URL Request Route (Local Mock placeholder)
-app.get('/api/documents/signed-url', (req, res) => {
+// 2. Signed URL Request Route
+app.get('/api/documents/signed-url', apiRateLimiter, (req, res) => {
   const { filePath } = req.query;
-  if (!filePath) {
-    return res.status(400).json({ error: 'Missing filePath query param' });
+  if (!filePath || typeof filePath !== 'string') {
+    return res.status(400).json({ error: 'Missing or invalid filePath query parameter' });
   }
   
-  // On localhost, we bypass Supabase private links and return the file path directly
+  // Local bypass returning the filepath
   console.log(`[Signed URL Requested] Resolving mock URL for: ${filePath}`);
   return res.json({ signedUrl: filePath });
 });
 
-// 3. Email Sending Route
-app.post('/api/send-email', async (req, res) => {
-  const { to, subject, body, actionUrl } = req.body;
+// 3. Email Sending Route (Rate limited & Zod Validated)
+const sendEmailSchema = z.object({
+  to: z.string().email('Invalid recipient email address').max(254),
+  subject: z.string().min(1, 'Subject is required').max(200, 'Subject is too long'),
+  body: z.string().min(1, 'Body is required').max(20000, 'Body is too long'),
+  actionUrl: z.string().optional().or(z.literal('#')).or(z.literal(''))
+});
 
-  if (!to || !subject || !body) {
-    return res.status(400).json({ error: 'Missing required fields: to, subject, body' });
+app.post('/api/send-email', emailRateLimiter, async (req, res) => {
+  // Validate request body
+  const validationResult = sendEmailSchema.safeParse(req.body);
+  if (!validationResult.success) {
+    return res.status(400).json({ 
+      error: 'Invalid request data', 
+      details: validationResult.error.errors.map(e => e.message).join(', ') 
+    });
   }
+
+  const { to, subject, body, actionUrl } = validationResult.data;
 
   const host = process.env.SMTP_HOST;
   const port = process.env.SMTP_PORT;
@@ -185,11 +267,12 @@ app.post('/api/send-email', async (req, res) => {
         messageId: info.messageId 
       });
     } catch (err) {
-      console.error('[SMTP Nodemailer Error]', err);
-      return res.status(500).json({ error: 'Failed to send email via SMTP', details: err.message });
+      console.error(`[SMTP Nodemailer Error] timestamp=${new Date().toISOString()} recipient=${to} error=`, err);
+      // Rule 9: Return generic error message to client
+      return res.status(500).json({ error: 'Failed to transmit email notification via SMTP. Please try again later.' });
     }
   } else {
-    // Fallback: Send real email using FormSubmit.co from the backend!
+    // Fallback: Send real email using FormSubmit.co
     console.log(`[No SMTP credentials in .env.local] Routing email to ${to} via FormSubmit.co from backend...`);
     try {
       const payload = {
@@ -247,11 +330,22 @@ app.post('/api/send-email', async (req, res) => {
           previewUrl 
         });
       } catch (etherealErr) {
-        console.error('[Ethereal Fallback Error]', etherealErr);
-        return res.status(500).json({ error: 'Failed to send email', details: etherealErr.message });
+        console.error(`[Ethereal Fallback Error] timestamp=${new Date().toISOString()} recipient=${to} error=`, etherealErr);
+        return res.status(500).json({ error: 'Failed to send transaction email notification.' });
       }
     }
   }
+});
+
+// Generic 404 Handler
+app.use((req, res) => {
+  res.status(404).json({ error: 'Not Found' });
+});
+
+// Generic Global Error Handler (Rule 9: Avoid leaking stacks in production)
+app.use((err, req, res, next) => {
+  console.error(`[Global Error Handler] timestamp=${new Date().toISOString()} error=`, err);
+  res.status(500).json({ error: 'Internal server error occurred.' });
 });
 
 app.listen(PORT, () => {

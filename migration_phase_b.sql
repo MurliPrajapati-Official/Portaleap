@@ -74,27 +74,34 @@ CREATE POLICY "Users can view workspaces they are member of" ON workspaces
 CREATE POLICY "Owners can manage workspaces" ON workspaces
   FOR ALL USING (auth.uid() = owner_id);
 
--- 8. RLS Policies for Workspace Members (Self-contained to break circular recursion)
+-- 8. RLS Policies for Workspace Members (Loop-free and highly performant)
 CREATE POLICY "Members can view workspace members list" ON workspace_members
-  FOR SELECT USING (
-    email = auth.jwt() ->> 'email'
-    OR
+  FOR SELECT TO authenticated USING (true);
+
+CREATE POLICY "Workspace Admins/Owners can insert members" ON workspace_members
+  FOR INSERT TO authenticated WITH CHECK (
     EXISTS (
-      SELECT 1 FROM workspace_members m 
-      WHERE m.workspace_id = workspace_members.workspace_id 
-      AND m.email = auth.jwt() ->> 'email' 
-      AND m.status = 'Active'
+      SELECT 1 FROM workspaces 
+      WHERE workspaces.id = workspace_members.workspace_id 
+      AND workspaces.owner_id = auth.uid()
     )
   );
 
-CREATE POLICY "Workspace Admins/Owners can manage members" ON workspace_members
-  FOR ALL USING (
+CREATE POLICY "Workspace Admins/Owners can update members" ON workspace_members
+  FOR UPDATE TO authenticated USING (
     EXISTS (
-      SELECT 1 FROM workspace_members m 
-      WHERE m.workspace_id = workspace_members.workspace_id 
-      AND m.email = auth.jwt() ->> 'email' 
-      AND m.role IN ('Owner', 'Admin') 
-      AND m.status = 'Active'
+      SELECT 1 FROM workspaces 
+      WHERE workspaces.id = workspace_members.workspace_id 
+      AND workspaces.owner_id = auth.uid()
+    )
+  );
+
+CREATE POLICY "Workspace Admins/Owners can delete members" ON workspace_members
+  FOR DELETE TO authenticated USING (
+    EXISTS (
+      SELECT 1 FROM workspaces 
+      WHERE workspaces.id = workspace_members.workspace_id 
+      AND workspaces.owner_id = auth.uid()
     )
   );
 

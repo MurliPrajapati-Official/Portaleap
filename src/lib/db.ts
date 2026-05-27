@@ -708,8 +708,16 @@ class SupabaseDatabase {
 
   async getActiveWorkspace(): Promise<Workspace | null> {
     if (!supabase) return mockDb.getActiveWorkspace();
-    const list = await this.getWorkspaces();
-    if (list.length === 0) return null;
+    let list = await this.getWorkspaces();
+    if (list.length === 0) {
+      try {
+        const defaultWs = await this.createWorkspace("Personal Workspace");
+        list = [defaultWs];
+      } catch (err) {
+        console.error("Failed to automatically create default workspace:", err);
+        return null;
+      }
+    }
     
     let activeId = localStorage.getItem('agencyflow_active_workspace_id');
     const match = list.find(w => w.id === activeId);
@@ -881,11 +889,11 @@ class SupabaseDatabase {
     const ws = await this.getActiveWorkspace();
     if (!ws) return [];
     
-    // Fetch documents owned by the active workspace
+    // Fetch documents owned by the active workspace OR orphaned documents owned by the user (workspace_id IS NULL)
     const { data: ownedDocs, error: err1 } = await supabase
       .from('documents')
       .select('*')
-      .eq('workspace_id', ws.id);
+      .or(`workspace_id.eq.${ws.id},and(workspace_id.is.null,owner_id.eq.${user.id})`);
       
     if (err1) throw err1;
       

@@ -11,7 +11,7 @@ import Privacy from './pages/Privacy';
 import Terms from './pages/Terms';
 import { supabase, OWNER_EMAIL } from './lib/supabase';
 import { db } from './lib/db';
-import { X, Mail, Lock, Eye, EyeOff, AlertCircle, CheckCircle2, Menu, LayoutDashboard, Info, Shield, ScrollText, Tag, CreditCard, User } from 'lucide-react';
+import { X, Mail, Lock, Eye, EyeOff, AlertCircle, CheckCircle2, Menu, LayoutDashboard, Info, Shield, ScrollText, CreditCard } from 'lucide-react';
 
 function Layout({ children }: { children: React.ReactNode }) {
   const [isLoggedIn, setIsLoggedIn] = useState(false);
@@ -319,14 +319,10 @@ function Layout({ children }: { children: React.ReactNode }) {
             </Link>
           </div>
           <div className="nav-center" id="nav-links">
-            <Link to="/#features" className="nav-link">Features</Link>
             <Link to="/#pricing" className="nav-link">Pricing</Link>
             <Link to="/about" className="nav-link">About</Link>
             {isLoggedIn && (
-              <>
-                <Link to="/dashboard" className="nav-link">Dashboard</Link>
-                <Link to="/dashboard?tab=profile" className="nav-link">Profile Settings</Link>
-              </>
+              <Link to="/dashboard" className="nav-link">Dashboard</Link>
             )}
           </div>
           <div className="nav-right" style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
@@ -386,21 +382,6 @@ function Layout({ children }: { children: React.ReactNode }) {
                 }}>
                   {activePlan} Tier
                 </span>
-                <Link to="/dashboard?tab=profile" className="caption mute hover-link-profile" style={{ 
-                  background: 'var(--surface-elevated)', 
-                  padding: '6px 12px', 
-                  borderRadius: 'var(--rounded-full)', 
-                  border: '1px solid var(--hairline)',
-                  textDecoration: 'none',
-                  color: 'var(--mute)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '6px',
-                  transition: 'all 0.2s',
-                  cursor: 'pointer'
-                }}>
-                  <User size={13} style={{ color: 'var(--mute)' }} /> {userEmail}
-                </Link>
                 <button className="button-ghost" onClick={handleLogout} style={{ height: '32px', padding: '0 12px', fontSize: '13px' }}>Log out</button>
               </div>
             )}
@@ -430,14 +411,10 @@ function Layout({ children }: { children: React.ReactNode }) {
         </div>
 
         <div className="mobile-drawer-nav">
-          <Link to="/#features" onClick={closeMobileMenu}><Tag size={16} /> Features</Link>
           <Link to="/#pricing" onClick={closeMobileMenu}><CreditCard size={16} /> Pricing</Link>
           <Link to="/about" onClick={closeMobileMenu}><Info size={16} /> About Us</Link>
           {isLoggedIn && (
-            <>
-              <Link to="/dashboard" onClick={closeMobileMenu}><LayoutDashboard size={16} /> Dashboard</Link>
-              <Link to="/dashboard?tab=profile" onClick={closeMobileMenu}><User size={16} /> Profile Settings</Link>
-            </>
+            <Link to="/dashboard" onClick={closeMobileMenu}><LayoutDashboard size={16} /> Dashboard</Link>
           )}
 
           <div className="mobile-drawer-divider" />

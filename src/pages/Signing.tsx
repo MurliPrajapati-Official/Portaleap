@@ -297,6 +297,7 @@ export default function Signing() {
           <p className="subtitle text-center mt-sm">Please complete the required fields below.</p>
         </div>
 
+      <div className="scrollable-wrapper">
         <div className="email-mockup" id="client-document" style={{ position: 'relative', width: docDimensions.width, height: docDimensions.height, background: 'white', margin: '40px auto', color: 'black', overflow: 'hidden' }}>
           {document?.file_url ? (
             <PdfViewer url={document.file_url} onLoad={setDocDimensions} />
@@ -537,6 +538,7 @@ export default function Signing() {
             }
           })}
         </div>
+      </div>
 
         <div className="text-center mt-xl mb-xl">
           <button className="button-primary" onClick={submitDocument}>Submit Document</button>

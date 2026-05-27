@@ -669,6 +669,55 @@ class MockDatabase {
       this.save();
     }
   }
+
+  async changePassword(newPassword: string): Promise<void> {
+    console.log(`[Mock DB] Simulated password update to: ${newPassword}`);
+    return Promise.resolve();
+  }
+
+  async deleteAccount(userId: string): Promise<void> {
+    const user = this.data.users.find((u: any) => u.id === userId);
+    const email = user ? user.email : '';
+
+    // Delete workspaces owned by user
+    const ownedWs = this.data.workspaces.filter((w: any) => w.owner_id === userId);
+    const ownedWsIds = ownedWs.map((w: any) => w.id);
+
+    this.data.workspaces = this.data.workspaces.filter((w: any) => w.owner_id !== userId);
+    this.data.workspaceMembers = this.data.workspaceMembers.filter((m: any) => !ownedWsIds.includes(m.workspace_id) && m.user_id !== userId && m.email.toLowerCase() !== email.toLowerCase());
+    this.data.workspaceSubscriptions = this.data.workspaceSubscriptions.filter((s: any) => !ownedWsIds.includes(s.workspace_id));
+    this.data.subscriptionRequests = this.data.subscriptionRequests.filter((r: any) => !ownedWsIds.includes(r.workspace_id));
+    this.data.activityLogs = this.data.activityLogs.filter((log: any) => !ownedWsIds.includes(log.workspace_id));
+
+    // Delete documents owned by user or in owned workspaces
+    const ownedDocIds = this.data.documents
+      .filter((d: any) => d.owner_id === userId || ownedWsIds.includes(d.workspace_id))
+      .map((d: any) => d.id);
+
+    this.data.documents = this.data.documents.filter((d: any) => !ownedDocIds.includes(d.id));
+    this.data.tags = this.data.tags.filter((t: any) => !ownedDocIds.includes(t.document_id));
+    this.data.recipients = this.data.recipients.filter((r: any) => !ownedDocIds.includes(r.document_id));
+    this.data.responses = this.data.responses.filter((r: any) => {
+      const tag = this.data.tags.find((t: any) => t.id === r.tag_id);
+      return tag && !ownedDocIds.includes(tag.document_id);
+    });
+
+    // Delete team members owned by user
+    this.data.teamMembers = this.data.teamMembers.filter((tm: any) => tm.owner_id !== userId);
+
+    // Delete user
+    this.data.users = this.data.users.filter((u: any) => u.id !== userId);
+
+    this.save();
+
+    // Clear local storage auth
+    localStorage.removeItem('mock_is_logged_in');
+    localStorage.removeItem('mock_user_email');
+    localStorage.removeItem('agencyflow_active_workspace_id');
+    localStorage.removeItem('agencyflow_plan');
+    localStorage.removeItem(`agencyflow_sent_count_${userId}`);
+    localStorage.removeItem(`agencyflow_branding_${userId}`);
+  }
 }
 
 const mockDb = new MockDatabase();
@@ -1369,6 +1418,38 @@ class SupabaseDatabase {
     
     const { data: { publicUrl } } = supabase.storage.from('documents').getPublicUrl(filePath);
     return publicUrl;
+  }
+
+  async changePassword(newPassword: string): Promise<void> {
+    if (!supabase) return mockDb.changePassword(newPassword);
+    const { error } = await supabase.auth.updateUser({ password: newPassword });
+    if (error) throw error;
+  }
+
+  async deleteAccount(userId: string): Promise<void> {
+    if (!supabase) return mockDb.deleteAccount(userId);
+    
+    // Get user details
+    const email = await this.getUserEmail(userId);
+
+    // 1. Delete all team members owned by user
+    const { error: tmErr } = await supabase.from('team_members').delete().eq('owner_id', userId);
+    if (tmErr) console.warn("Failed to delete owned team members:", tmErr);
+
+    // 2. Delete all documents owned by user
+    const { error: docErr } = await supabase.from('documents').delete().eq('owner_id', userId);
+    if (docErr) console.warn("Failed to delete owned documents:", docErr);
+
+    // 3. Delete memberships in other workspaces
+    const { error: memErr } = await supabase.from('workspace_members').delete().or(`user_id.eq.${userId},email.eq.${email}`);
+    if (memErr) console.warn("Failed to delete workspace memberships:", memErr);
+
+    // 4. Delete workspaces owned by user (cascades to memberships, subscriptions, requests, logs)
+    const { error: wsErr } = await supabase.from('workspaces').delete().eq('owner_id', userId);
+    if (wsErr) console.warn("Failed to delete owned workspaces:", wsErr);
+
+    // 5. Sign out
+    await supabase.auth.signOut();
   }
 }
 

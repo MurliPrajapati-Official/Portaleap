@@ -16,7 +16,12 @@ import {
   Copy,
   Trash2,
   X,
-  Palette
+  Palette,
+  User as UserIcon,
+  Lock,
+  Shield,
+  Eye,
+  EyeOff
 } from 'lucide-react';
 
 
@@ -25,7 +30,7 @@ export default function Dashboard() {
   const navigate = useNavigate();
   const [docs, setDocs] = useState<Document[]>([]);
   const [isUploading, setIsUploading] = useState(false);
-  const [activeTab, setActiveTab] = useState<'documents' | 'templates' | 'team' | 'activity' | 'branding' | 'approvals'>('documents');
+  const [activeTab, setActiveTab] = useState<'documents' | 'templates' | 'team' | 'activity' | 'branding' | 'approvals' | 'profile'>('documents');
 
   // Workspace states
   const [workspaces, setWorkspaces] = useState<any[]>([]);
@@ -62,6 +67,78 @@ export default function Dashboard() {
   const [timeRange, setTimeRange] = useState<'1w' | '1m' | '3m' | '5m'>('1m');
   const [logSearch, setLogSearch] = useState('');
   const [logFilterType, setLogFilterType] = useState<'all' | 'document' | 'signing' | 'invite' | 'template'>('all');
+
+  // Profile settings states
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [showNewPassword, setShowNewPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [isUpdatingPassword, setIsUpdatingPassword] = useState(false);
+  const [passwordError, setPasswordError] = useState<string | null>(null);
+  const [passwordSuccess, setPasswordSuccess] = useState<string | null>(null);
+
+  // Deletion states
+  const [deleteEmailVerification, setDeleteEmailVerification] = useState('');
+  const [isDeletingAccount, setIsDeletingAccount] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+
+  const handlePasswordChange = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setIsUpdatingPassword(true);
+    setPasswordError(null);
+    setPasswordSuccess(null);
+
+    if (!newPassword || newPassword.length < 6) {
+      setPasswordError("Password must be at least 6 characters long.");
+      setIsUpdatingPassword(false);
+      return;
+    }
+
+    if (newPassword !== confirmPassword) {
+      setPasswordError("Passwords do not match.");
+      setIsUpdatingPassword(false);
+      return;
+    }
+
+    try {
+      await db.changePassword(newPassword);
+      setPasswordSuccess("Password updated successfully!");
+      setNewPassword('');
+      setConfirmPassword('');
+    } catch (err: any) {
+      console.error(err);
+      setPasswordError(err.message || "Failed to update password. Please try again.");
+    } finally {
+      setIsUpdatingPassword(false);
+    }
+  };
+
+  const handleDeleteAccount = async () => {
+    if (!currentUser) return;
+    if (deleteEmailVerification.trim().toLowerCase() !== currentUser.email.toLowerCase()) {
+      setDeleteError("Email verification does not match your account email.");
+      return;
+    }
+
+    if (!window.confirm("CRITICAL WARNING: Are you absolutely certain you want to delete your account? All workspaces, templates, team records, documents, and logs will be permanently deleted! This action is irreversible.")) {
+      return;
+    }
+
+    setIsDeletingAccount(true);
+    setDeleteError(null);
+
+    try {
+      await db.deleteAccount(currentUser.id);
+      alert("Your account and all associated data have been permanently purged. Redirecting you to home page.");
+      navigate('/');
+      window.location.reload();
+    } catch (err: any) {
+      console.error(err);
+      setDeleteError(err.message || "Failed to delete account. Please try again.");
+    } finally {
+      setIsDeletingAccount(false);
+    }
+  };
 
   const loadData = useCallback(async () => {
     const user = await db.getUser();
@@ -466,120 +543,10 @@ export default function Dashboard() {
 
       {/* Glassmorphic Navigation Tabs */}
       <div style={{ maxWidth: '1000px', margin: '0 auto', padding: '0 var(--xl)' }}>
-        <div style={{
-          display: 'flex',
-          gap: '8px',
-          background: 'rgba(255, 255, 255, 0.02)',
-          padding: '6px',
-          borderRadius: '12px',
-          border: '1px solid var(--hairline)',
-          marginBottom: '40px',
-          width: 'fit-content'
-        }}>
-          <button
-            onClick={() => setActiveTab('documents')}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '8px',
-              height: '38px',
-              padding: '0 16px',
-              borderRadius: '8px',
-              fontSize: '13px',
-              fontWeight: 500,
-              transition: 'all 0.2s',
-              background: activeTab === 'documents' ? 'var(--primary)' : 'transparent',
-              color: activeTab === 'documents' ? 'var(--primary-on)' : 'var(--mute)',
-              border: 'none',
-              cursor: 'pointer'
-            }}
-          >
-            <FileText size={16} /> Documents
-          </button>
-          <button
-            onClick={() => setActiveTab('templates')}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '8px',
-              height: '38px',
-              padding: '0 16px',
-              borderRadius: '8px',
-              fontSize: '13px',
-              fontWeight: 500,
-              transition: 'all 0.2s',
-              background: activeTab === 'templates' ? 'var(--primary)' : 'transparent',
-              color: activeTab === 'templates' ? 'var(--primary-on)' : 'var(--mute)',
-              border: 'none',
-              cursor: 'pointer'
-            }}
-          >
-            <Layers size={16} /> Templates
-          </button>
-          <button
-            onClick={() => setActiveTab('team')}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '8px',
-              height: '38px',
-              padding: '0 16px',
-              borderRadius: '8px',
-              fontSize: '13px',
-              fontWeight: 500,
-              transition: 'all 0.2s',
-              background: activeTab === 'team' ? 'var(--primary)' : 'transparent',
-              color: activeTab === 'team' ? 'var(--primary-on)' : 'var(--mute)',
-              border: 'none',
-              cursor: 'pointer'
-            }}
-          >
-            <Users size={16} /> Team Members
-          </button>
-          <button
-            onClick={() => setActiveTab('activity')}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '8px',
-              height: '38px',
-              padding: '0 16px',
-              borderRadius: '8px',
-              fontSize: '13px',
-              fontWeight: 500,
-              transition: 'all 0.2s',
-              background: activeTab === 'activity' ? 'var(--primary)' : 'transparent',
-              color: activeTab === 'activity' ? 'var(--primary-on)' : 'var(--mute)',
-              border: 'none',
-              cursor: 'pointer'
-            }}
-          >
-            <Activity size={16} /> Activity Logs
-          </button>
-          <button
-            onClick={() => setActiveTab('branding')}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '8px',
-              height: '38px',
-              padding: '0 16px',
-              borderRadius: '8px',
-              fontSize: '13px',
-              fontWeight: 500,
-              transition: 'all 0.2s',
-              background: activeTab === 'branding' ? 'var(--primary)' : 'transparent',
-              color: activeTab === 'branding' ? 'var(--primary-on)' : 'var(--mute)',
-              border: 'none',
-              cursor: 'pointer'
-            }}
-          >
-            <Palette size={16} /> Custom Branding
-          </button>
-          
-          {currentUser?.email === OWNER_EMAIL && (
+        <div className="dashboard-tabs-container">
+          <div className="dashboard-tabs">
             <button
-              onClick={() => setActiveTab('approvals')}
+              onClick={() => setActiveTab('documents')}
               style={{
                 display: 'flex',
                 alignItems: 'center',
@@ -590,15 +557,139 @@ export default function Dashboard() {
                 fontSize: '13px',
                 fontWeight: 500,
                 transition: 'all 0.2s',
-                background: activeTab === 'approvals' ? 'var(--accent-orange)' : 'transparent',
-                color: activeTab === 'approvals' ? 'black' : 'var(--mute)',
+                background: activeTab === 'documents' ? 'var(--primary)' : 'transparent',
+                color: activeTab === 'documents' ? 'var(--primary-on)' : 'var(--mute)',
                 border: 'none',
                 cursor: 'pointer'
               }}
             >
-              👑 UPI Approvals ({pendingRequests.length})
+              <FileText size={16} /> Documents
             </button>
-          )}
+            <button
+              onClick={() => setActiveTab('templates')}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '8px',
+                height: '38px',
+                padding: '0 16px',
+                borderRadius: '8px',
+                fontSize: '13px',
+                fontWeight: 500,
+                transition: 'all 0.2s',
+                background: activeTab === 'templates' ? 'var(--primary)' : 'transparent',
+                color: activeTab === 'templates' ? 'var(--primary-on)' : 'var(--mute)',
+                border: 'none',
+                cursor: 'pointer'
+              }}
+            >
+              <Layers size={16} /> Templates
+            </button>
+            <button
+              onClick={() => setActiveTab('team')}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '8px',
+                height: '38px',
+                padding: '0 16px',
+                borderRadius: '8px',
+                fontSize: '13px',
+                fontWeight: 500,
+                transition: 'all 0.2s',
+                background: activeTab === 'team' ? 'var(--primary)' : 'transparent',
+                color: activeTab === 'team' ? 'var(--primary-on)' : 'var(--mute)',
+                border: 'none',
+                cursor: 'pointer'
+              }}
+            >
+              <Users size={16} /> Team Members
+            </button>
+            <button
+              onClick={() => setActiveTab('activity')}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '8px',
+                height: '38px',
+                padding: '0 16px',
+                borderRadius: '8px',
+                fontSize: '13px',
+                fontWeight: 500,
+                transition: 'all 0.2s',
+                background: activeTab === 'activity' ? 'var(--primary)' : 'transparent',
+                color: activeTab === 'activity' ? 'var(--primary-on)' : 'var(--mute)',
+                border: 'none',
+                cursor: 'pointer'
+              }}
+            >
+              <Activity size={16} /> Activity Logs
+            </button>
+            <button
+              onClick={() => setActiveTab('branding')}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '8px',
+                height: '38px',
+                padding: '0 16px',
+                borderRadius: '8px',
+                fontSize: '13px',
+                fontWeight: 500,
+                transition: 'all 0.2s',
+                background: activeTab === 'branding' ? 'var(--primary)' : 'transparent',
+                color: activeTab === 'branding' ? 'var(--primary-on)' : 'var(--mute)',
+                border: 'none',
+                cursor: 'pointer'
+              }}
+            >
+              <Palette size={16} /> Custom Branding
+            </button>
+
+            <button
+              onClick={() => setActiveTab('profile')}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '8px',
+                height: '38px',
+                padding: '0 16px',
+                borderRadius: '8px',
+                fontSize: '13px',
+                fontWeight: 500,
+                transition: 'all 0.2s',
+                background: activeTab === 'profile' ? 'var(--primary)' : 'transparent',
+                color: activeTab === 'profile' ? 'var(--primary-on)' : 'var(--mute)',
+                border: 'none',
+                cursor: 'pointer'
+              }}
+            >
+              <UserIcon size={16} /> Profile & Security
+            </button>
+            
+            {currentUser?.email === OWNER_EMAIL && (
+              <button
+                onClick={() => setActiveTab('approvals')}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '8px',
+                  height: '38px',
+                  padding: '0 16px',
+                  borderRadius: '8px',
+                  fontSize: '13px',
+                  fontWeight: 500,
+                  transition: 'all 0.2s',
+                  background: activeTab === 'approvals' ? 'var(--accent-orange)' : 'transparent',
+                  color: activeTab === 'approvals' ? 'black' : 'var(--mute)',
+                  border: 'none',
+                  cursor: 'pointer'
+                }}
+              >
+                👑 UPI Approvals ({pendingRequests.length})
+              </button>
+            )}
+          </div>
         </div>
       </div>
 
@@ -820,7 +911,7 @@ export default function Dashboard() {
         </button>
       </div>
 
-      <div style={{ background: 'var(--surface-card)', borderRadius: 'var(--rounded-lg)', border: '1px solid var(--hairline)', overflow: 'hidden', opacity: currentPlan === 'Free' ? 0.65 : 1 }}>
+      <div className="scrollable-wrapper" style={{ background: 'var(--surface-card)', borderRadius: 'var(--rounded-lg)', border: '1px solid var(--hairline)', opacity: currentPlan === 'Free' ? 0.65 : 1 }}>
         <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
           <thead>
             <tr style={{ borderBottom: '1px solid var(--hairline-strong)', background: 'rgba(255,255,255,0.01)' }}>
@@ -1396,7 +1487,7 @@ export default function Dashboard() {
           </button>
         </div>
       ) : (
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '32px', alignItems: 'start' }}>
+        <div className="two-column-responsive-grid">
           {/* Configuration Form */}
           <div style={{ background: 'var(--surface-card)', border: '1px solid var(--hairline)', borderRadius: '12px', padding: '28px' }}>
             <h4 className="body-md font-semibold mb-md" style={{ color: 'var(--ink)' }}>Branding Assets</h4>
@@ -1656,6 +1747,195 @@ export default function Dashboard() {
                 )}
               </tbody>
             </table>
+          </div>
+        </div>
+      )}
+
+      {/* 7. PROFILE & SECURITY TAB */}
+      {activeTab === 'profile' && (
+        <div style={{ maxWidth: '1000px', margin: '0 auto', padding: '0 var(--xl) var(--section)', animation: 'fadeIn 0.25s ease-out' }}>
+          <h3 className="heading-sm mb-lg">Profile & Security</h3>
+
+          <div className="two-column-responsive-grid" style={{ gap: '32px' }}>
+            {/* Column 1: Account Info & Password Update */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '32px' }}>
+              {/* Account Details Card */}
+              <div style={{ background: 'var(--surface-card)', border: '1px solid var(--hairline)', borderRadius: '12px', padding: '28px' }}>
+                <h4 className="body-md font-semibold mb-md" style={{ color: 'var(--ink)', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <UserIcon size={18} className="mute" /> Account Overview
+                </h4>
+                
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid var(--divider-soft)', paddingBottom: '12px' }}>
+                    <span className="caption mute">Email Address</span>
+                    <span className="body-sm font-semibold" style={{ color: 'var(--ink)' }}>{currentUser?.email}</span>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid var(--divider-soft)', paddingBottom: '12px' }}>
+                    <span className="caption mute">Subscription Tier</span>
+                    <span className="caption font-medium" style={{
+                      background: currentPlan === 'Free' ? 'rgba(255,255,255,0.05)' : currentPlan === 'Starter' ? 'rgba(59, 158, 255, 0.1)' : 'rgba(255, 128, 31, 0.15)',
+                      color: currentPlan === 'Free' ? 'var(--mute)' : currentPlan === 'Starter' ? 'var(--accent-blue)' : 'var(--accent-orange)',
+                      border: `1px solid ${currentPlan === 'Free' ? 'var(--hairline)' : currentPlan === 'Starter' ? 'rgba(59, 158, 255, 0.25)' : 'rgba(255, 128, 31, 0.3)'}`,
+                      padding: '2px 8px',
+                      borderRadius: '99px',
+                      fontSize: '10px',
+                      textTransform: 'uppercase'
+                    }}>
+                      {currentPlan}
+                    </span>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid var(--divider-soft)', paddingBottom: '12px' }}>
+                    <span className="caption mute">Active Workspace</span>
+                    <span className="body-sm font-medium" style={{ color: 'var(--ink)' }}>{activeWorkspace?.name || 'Personal Workspace'}</span>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                    <span className="caption mute">Designated Role</span>
+                    <span className="body-sm font-medium" style={{ color: 'var(--mute)' }}>
+                      {currentUser?.email === OWNER_EMAIL ? '👑 System Owner' : '💼 Agency Associate'}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Change Password Card */}
+              <div style={{ background: 'var(--surface-card)', border: '1px solid var(--hairline)', borderRadius: '12px', padding: '28px' }}>
+                <h4 className="body-md font-semibold mb-md" style={{ color: 'var(--ink)', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <Lock size={18} className="mute" /> Update Security Credentials
+                </h4>
+
+                {passwordError && (
+                  <div style={{ background: 'rgba(255, 32, 71, 0.08)', border: '1px solid rgba(255, 32, 71, 0.2)', padding: '10px 14px', borderRadius: '8px', marginBottom: '16px', color: 'var(--accent-red)', display: 'flex', gap: '8px' }} className="caption">
+                    <span>⚠</span>
+                    <span>{passwordError}</span>
+                  </div>
+                )}
+
+                {passwordSuccess && (
+                  <div style={{ background: 'rgba(17, 255, 153, 0.08)', border: '1px solid rgba(17, 255, 153, 0.2)', padding: '10px 14px', borderRadius: '8px', marginBottom: '16px', color: 'var(--accent-green)', display: 'flex', gap: '8px' }} className="caption">
+                    <span>✓</span>
+                    <span>{passwordSuccess}</span>
+                  </div>
+                )}
+
+                <form onSubmit={handlePasswordChange} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                    <label className="caption mute font-medium">New Password</label>
+                    <div style={{ position: 'relative' }}>
+                      <input
+                        type={showNewPassword ? 'text' : 'password'}
+                        className="text-input"
+                        placeholder="Enter new password (min 6 characters)"
+                        value={newPassword}
+                        onChange={(e) => setNewPassword(e.target.value)}
+                        required
+                        disabled={isUpdatingPassword}
+                        style={{ background: 'rgba(255,255,255,0.02)', borderColor: 'rgba(255,255,255,0.08)', paddingRight: '40px', width: '100%' }}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowNewPassword(!showNewPassword)}
+                        style={{ position: 'absolute', right: '12px', top: '50%', transform: 'translateY(-50%)', color: 'var(--mute)', background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}
+                      >
+                        {showNewPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                    <label className="caption mute font-medium">Confirm New Password</label>
+                    <div style={{ position: 'relative' }}>
+                      <input
+                        type={showConfirmPassword ? 'text' : 'password'}
+                        className="text-input"
+                        placeholder="Verify new password"
+                        value={confirmPassword}
+                        onChange={(e) => setConfirmPassword(e.target.value)}
+                        required
+                        disabled={isUpdatingPassword}
+                        style={{ background: 'rgba(255,255,255,0.02)', borderColor: 'rgba(255,255,255,0.08)', paddingRight: '40px', width: '100%' }}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                        style={{ position: 'absolute', right: '12px', top: '50%', transform: 'translateY(-50%)', color: 'var(--mute)', background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}
+                      >
+                        {showConfirmPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                      </button>
+                    </div>
+                  </div>
+
+                  <button
+                    type="submit"
+                    className="button-primary w-full"
+                    disabled={isUpdatingPassword || !newPassword}
+                    style={{ height: '40px', marginTop: '8px' }}
+                  >
+                    {isUpdatingPassword ? 'Updating Password...' : 'Save New Password'}
+                  </button>
+                </form>
+              </div>
+            </div>
+
+            {/* Column 2: Danger Zone */}
+            <div>
+              <div style={{
+                background: 'rgba(255, 32, 71, 0.01)',
+                border: '1px solid rgba(255, 32, 71, 0.15)',
+                borderRadius: '12px',
+                padding: '28px',
+                boxShadow: '0 8px 32px rgba(255, 32, 71, 0.02)'
+              }}>
+                <h4 className="body-md font-semibold" style={{ color: 'var(--accent-red)', display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '14px' }}>
+                  <Shield size={18} /> Danger Zone
+                </h4>
+                
+                <p className="body-sm mute" style={{ lineHeight: '1.6', marginBottom: '20px' }}>
+                  Deleting your account will permanently purge your workspace subscriptions, client documents, signatures, custom white-label templates, and team member assignments. 
+                  <strong style={{ color: 'var(--ink)', display: 'block', marginTop: '8px' }}>This action is absolute, irreversible, and compliant with global GDPR deletion mandates.</strong>
+                </p>
+
+                {deleteError && (
+                  <div style={{ background: 'rgba(255, 32, 71, 0.08)', border: '1px solid rgba(255, 32, 71, 0.2)', padding: '10px 14px', borderRadius: '8px', marginBottom: '16px', color: 'var(--accent-red)', display: 'flex', gap: '8px' }} className="caption">
+                    <span>⚠</span>
+                    <span>{deleteError}</span>
+                  </div>
+                )}
+
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                    <label className="caption mute font-medium">To confirm, type your account email below:</label>
+                    <p className="caption font-semibold" style={{ color: 'var(--ink)', marginBottom: '4px', userSelect: 'all' }}>{currentUser?.email}</p>
+                    <input
+                      type="text"
+                      className="text-input"
+                      placeholder="Enter email address exactly"
+                      value={deleteEmailVerification}
+                      onChange={(e) => setDeleteEmailVerification(e.target.value)}
+                      disabled={isDeletingAccount}
+                      style={{ background: 'rgba(255, 32, 71, 0.02)', borderColor: 'rgba(255, 32, 71, 0.1)' }}
+                    />
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={handleDeleteAccount}
+                    disabled={isDeletingAccount || deleteEmailVerification.trim().toLowerCase() !== currentUser?.email?.toLowerCase()}
+                    className="button-primary w-full"
+                    style={{
+                      height: '42px',
+                      background: deleteEmailVerification.trim().toLowerCase() === currentUser?.email?.toLowerCase() ? 'var(--accent-red)' : 'rgba(255, 32, 71, 0.05)',
+                      color: deleteEmailVerification.trim().toLowerCase() === currentUser?.email?.toLowerCase() ? 'white' : 'var(--accent-red)',
+                      borderColor: 'transparent',
+                      cursor: deleteEmailVerification.trim().toLowerCase() === currentUser?.email?.toLowerCase() ? 'pointer' : 'not-allowed',
+                      fontWeight: 600,
+                      transition: 'all 0.2s'
+                    }}
+                  >
+                    {isDeletingAccount ? 'Purging Account Data...' : 'Purge Data & Delete Account'}
+                  </button>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       )}

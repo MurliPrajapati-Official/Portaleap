@@ -113,20 +113,21 @@ export default function Viewer() {
       </div>
 
       {/* PDF Canvas Overlaying the Client Responses */}
-      <div 
-        className="email-mockup" 
-        id="completed-document-viewer" 
-        style={{ 
-          position: 'relative', 
-          width: docDimensions.width, 
-          height: docDimensions.height, 
-          background: 'white', 
-          margin: '0 auto', 
-          color: 'black', 
-          overflow: 'hidden',
-          boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.5)'
-        }}
-      >
+      <div className="scrollable-wrapper">
+        <div 
+          className="email-mockup" 
+          id="completed-document-viewer" 
+          style={{ 
+            position: 'relative', 
+            width: docDimensions.width, 
+            height: docDimensions.height, 
+            background: 'white', 
+            margin: '0 auto', 
+            color: 'black', 
+            overflow: 'hidden',
+            boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.5)'
+          }}
+        >
         {document.file_url ? (
           <PdfViewer url={document.file_url} onLoad={setDocDimensions} />
         ) : (
@@ -390,6 +391,7 @@ export default function Viewer() {
           }
         })}
       </div>
+    </div>
     </section>
   );
 }

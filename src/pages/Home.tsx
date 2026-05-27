@@ -30,6 +30,7 @@ export default function Home() {
   // Load user and plan state for stateful bypass buttons
   const [currentUser, setCurrentUser] = useState<any>(null);
   const [currentPlan, setCurrentPlan] = useState<string>('Free');
+  const [isAnnual, setIsAnnual] = useState(false);
 
   useEffect(() => {
     db.getUser().then(user => {
@@ -287,12 +288,47 @@ export default function Home() {
       <div id="pricing" className="section-padding" style={{ paddingTop: 0, paddingBottom: '96px', position: 'relative' }}>
         <div className="glow-orange" style={{ top: '30%', width: '600px', height: '600px', pointerEvents: 'none' }}></div>
 
-        <div style={{ textAlign: 'center', marginBottom: '64px', position: 'relative', zIndex: 2 }}>
+        <div style={{ textAlign: 'center', marginBottom: '40px', position: 'relative', zIndex: 2 }}>
           <span className="badge-pill" style={{ margin: '0 0 16px 0', background: 'rgba(59, 158, 255, 0.1)', color: 'var(--accent-blue)', border: '1px solid rgba(59, 158, 255, 0.2)' }}>Plans & Pricing</span>
           <h2 className="display-xl" style={{ marginBottom: '16px' }}>Simple, transparent pricing.</h2>
           <p className="subtitle mute" style={{ fontSize: '18px', maxWidth: '600px', margin: '0 auto' }}>
             Choose the plan that fits your business scale. No hidden fees or complex contracts.
           </p>
+        </div>
+
+        {/* Premium billing toggle */}
+        <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '12px', marginBottom: '48px', position: 'relative', zIndex: 3 }}>
+          <span style={{ fontSize: '14px', color: !isAnnual ? 'var(--ink)' : 'var(--mute)', fontWeight: !isAnnual ? 600 : 500 }}>Monthly Billing</span>
+          <button
+            onClick={() => setIsAnnual(!isAnnual)}
+            style={{
+              width: '48px',
+              height: '24px',
+              borderRadius: '99px',
+              background: 'rgba(255,255,255,0.06)',
+              border: '1px solid var(--hairline-strong)',
+              position: 'relative',
+              cursor: 'pointer',
+              padding: 0
+            }}
+          >
+            <div style={{
+              width: '16px',
+              height: '16px',
+              borderRadius: '50%',
+              background: 'var(--accent-orange)',
+              position: 'absolute',
+              top: '3px',
+              left: isAnnual ? '27px' : '3px',
+              transition: 'left 0.25s cubic-bezier(0.4, 0, 0.2, 1)'
+            }} />
+          </button>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '14px', color: isAnnual ? 'var(--ink)' : 'var(--mute)', fontWeight: isAnnual ? 600 : 500 }}>
+            Yearly Billing
+            <span style={{ background: 'rgba(255, 128, 31, 0.15)', color: 'var(--accent-orange)', fontSize: '10px', fontWeight: 'bold', padding: '2px 8px', borderRadius: '4px' }}>
+              SAVE 20%
+            </span>
+          </span>
         </div>
 
         <div className="feature-grid" style={{ zIndex: 2 }}>
@@ -319,8 +355,11 @@ export default function Home() {
           <div className="feature-card" style={{ display: 'flex', flexDirection: 'column', height: '100%', justifyContent: 'space-between', background: 'rgba(10, 10, 12, 0.5)', backdropFilter: 'blur(10px)' }}>
             <div>
               <span className="caption mute font-medium" style={{ textTransform: 'uppercase', letterSpacing: '1px' }}>Starter</span>
-              <h3 className="display-xl" style={{ fontSize: '40px', margin: '16px 0 8px' }}>₹499<span className="caption mute" style={{ fontSize: '14px', fontWeight: 'normal' }}> / month</span></h3>
-              <p className="caption mute mb-lg">For growing agencies & freelancers.</p>
+              <h3 className="display-xl" style={{ fontSize: '40px', margin: '16px 0 8px' }}>
+                {isAnnual ? '₹399' : '₹499'}
+                <span className="caption mute" style={{ fontSize: '14px', fontWeight: 'normal' }}> / month</span>
+              </h3>
+              <p className="caption mute mb-lg">{isAnnual ? 'Billed annually as ₹4,788/yr' : 'Billed monthly'}</p>
 
               <ul style={{ listStyle: 'none', padding: 0, margin: '24px 0', display: 'flex', flexDirection: 'column', gap: '12px' }} className="body-sm">
                 <li style={{ display: 'flex', alignItems: 'center', gap: '8px' }}><span style={{ color: 'var(--accent-green)' }}>✓</span> 100 documents / month</li>
@@ -350,8 +389,11 @@ export default function Home() {
             </div>
             <div>
               <span className="caption font-medium" style={{ color: 'var(--accent-orange)', textTransform: 'uppercase', letterSpacing: '1px' }}>Agency</span>
-              <h3 className="display-xl" style={{ fontSize: '40px', margin: '16px 0 8px' }}>₹1,499<span className="caption mute" style={{ fontSize: '14px', fontWeight: 'normal' }}> / month</span></h3>
-              <p className="caption mute mb-lg">For scaling businesses & teams.</p>
+              <h3 className="display-xl" style={{ fontSize: '40px', margin: '16px 0 8px' }}>
+                {isAnnual ? '₹1,199' : '₹1,499'}
+                <span className="caption mute" style={{ fontSize: '14px', fontWeight: 'normal' }}> / month</span>
+              </h3>
+              <p className="caption mute mb-lg">{isAnnual ? 'Billed annually as ₹14,388/yr' : 'Billed monthly'}</p>
 
               <ul style={{ listStyle: 'none', padding: 0, margin: '24px 0', display: 'flex', flexDirection: 'column', gap: '12px' }} className="body-sm">
                 <li style={{ display: 'flex', alignItems: 'center', gap: '8px' }}><span style={{ color: 'var(--accent-orange)' }}>✓</span> Unlimited documents</li>
@@ -409,6 +451,83 @@ export default function Home() {
               🚀 Under Development
             </button>
           </div>
+        </div>
+      </div>
+
+      {/* ============ TESTIMONIALS & TRUST GRID ============ */}
+      <div className="section-padding" style={{ paddingTop: '40px', paddingBottom: '40px', position: 'relative' }}>
+        <div className="glow-blue" style={{ bottom: '10%', opacity: 0.3 }}></div>
+        <div style={{ textAlign: 'center', marginBottom: '48px', position: 'relative', zIndex: 2 }}>
+          <span className="badge-pill" style={{ background: 'rgba(59, 158, 255, 0.1)', color: 'var(--accent-blue)', border: '1px solid rgba(59, 158, 255, 0.2)' }}>Success Stories</span>
+          <h2 className="display-xl" style={{ marginBottom: '16px' }}>Loved by agency founders.</h2>
+          <p className="subtitle mute" style={{ fontSize: '18px', maxWidth: '500px', margin: '0 auto' }}>
+            Hear how modern product teams and client directors close deals faster.
+          </p>
+        </div>
+
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '24px', maxWidth: '1000px', margin: '0 auto', position: 'relative', zIndex: 2 }}>
+          {[
+            {
+              quote: "We slashed our client onboarding cycle from 3 days to under 15 minutes. Our clients love how simple the e-signing process is—no registration, just click and tap.",
+              author: "Taha Jaffri",
+              title: "Creative Director at Nexus Design",
+              avatarBg: "rgba(59, 158, 255, 0.1)",
+              avatarColor: "var(--accent-blue)"
+            },
+            {
+              quote: "Moving from expensive DocuSign plans to AgencyFlow saved us thousands annually. The white-labeling is extremely polished and completely integrates with our email.",
+              author: "Sarah Jenkins",
+              title: "Founder of Jenkins Growth Lab",
+              avatarBg: "rgba(255, 128, 31, 0.1)",
+              avatarColor: "var(--accent-orange)"
+            },
+            {
+              quote: "The manual UPI and automated card payment flow matches exactly how we work with international and domestic teams. Simple, compliant, and highly reliable.",
+              author: "Murli Prajapati",
+              title: "Tech Lead at OmniFlow",
+              avatarBg: "rgba(17, 255, 153, 0.1)",
+              avatarColor: "var(--accent-green)"
+            }
+          ].map((item, i) => (
+            <div key={i} style={{
+              background: 'var(--surface-card)',
+              border: '1px solid var(--hairline-strong)',
+              borderRadius: 'var(--rounded-lg)',
+              padding: '32px',
+              display: 'flex',
+              flexDirection: 'column',
+              justifyContent: 'space-between',
+              boxShadow: '0 10px 30px -10px rgba(0,0,0,0.3)',
+              position: 'relative'
+            }}>
+              <span style={{ fontSize: '40px', color: 'rgba(255,255,255,0.03)', position: 'absolute', top: '16px', left: '16px', fontWeight: 'bold', fontFamily: 'serif' }}>“</span>
+              <p className="body-sm mute" style={{ lineHeight: '1.7', fontStyle: 'italic', position: 'relative', zIndex: 2, marginBottom: '24px' }}>
+                "{item.quote}"
+              </p>
+              
+              <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                <div style={{
+                  width: '38px',
+                  height: '38px',
+                  borderRadius: '50%',
+                  background: item.avatarBg,
+                  color: item.avatarColor,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  fontWeight: 'bold',
+                  fontSize: '14px',
+                  border: `1px solid ${item.avatarColor}20`
+                }}>
+                  {item.author.charAt(0)}
+                </div>
+                <div>
+                  <h4 className="body-sm font-semibold" style={{ color: 'var(--ink)', margin: 0 }}>{item.author}</h4>
+                  <p className="caption mute" style={{ margin: 0, fontSize: '11px' }}>{item.title}</p>
+                </div>
+              </div>
+            </div>
+          ))}
         </div>
       </div>
 
@@ -567,11 +686,13 @@ export default function Home() {
         <div style={{ maxWidth: '700px', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '8px', position: 'relative', zIndex: 2 }}>
           {[
             { q: 'Is my data secure?', a: 'Absolutely. All data is encrypted in transit with TLS 1.3 and at rest in our secure cloud storage. We never read or analyze your document content. Your uploaded files and client signatures are private and only accessible to you.' },
+            { q: 'Are my documents protected by Row-Level Security?', a: 'Yes. We use advanced PostgreSQL Row-Level Security (RLS) policies. Every client sign, document upload, and team invitation query is strictly validated against auth scopes so your private contracts can never be leaked to third parties.' },
             { q: 'Can I use my own branding?', a: 'Yes! On paid plans (Starter, Agency, Business), you can upload your own logo, set a custom support email, and completely remove all AgencyFlow branding from client-facing documents and signing pages.' },
             { q: 'How many documents can I send?', a: 'The Free plan allows 5 documents per month. Starter gives you 100 documents/month. Agency and above are unlimited. All plans include unlimited templates.' },
             { q: 'Do my clients need to create an account?', a: 'No — that\'s the whole point. Clients receive a secure link, open it in their browser, fill in their details, and sign. No downloads, no registration, no friction.' },
-            { q: 'What payment methods do you support?', a: 'We accept all major credit and debit cards through our secure payment processor. We never store your card details on our servers — all payment data is handled by our PCI-compliant payment partner.' },
-            { q: 'Can I cancel my subscription anytime?', a: 'Yes, you can cancel at any time from your account settings. Your plan will remain active until the end of the current billing period. We do not charge cancellation fees.' }
+            { q: 'How does the 14-day refund guarantee work?', a: 'If you aren\'t completely satisfied with your paid plan, email our support within 14 days of upgrade. We will refund 100% of your payment immediately, no questions asked.' },
+            { q: 'What payment methods do you support?', a: 'We accept all major UPI applications and PayPal card payments through our PCI-compliant manual and automated channels. All data is fully protected.' },
+            { q: 'Can I cancel or change my plan anytime?', a: 'Absolutely. You can change your plan, switch between monthly/yearly billing, or cancel subscription anytime from your profile settings page.' }
           ].map((faq, i) => (
             <div key={i} style={{
               background: openFaq === i ? 'rgba(255,255,255,0.03)' : 'var(--surface-card)',
@@ -684,9 +805,12 @@ export default function Home() {
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginTop: '12px', background: 'rgba(255,255,255,0.02)', padding: '12px', borderRadius: '8px', border: '1px solid var(--hairline)' }}>
                     <div>
                       <p className="body-sm font-medium" style={{ color: 'var(--ink)' }}>AgencyFlow {checkoutPlan}</p>
-                      <p className="caption mute">Monthly Subscription</p>
+                      <p className="caption mute">{isAnnual ? 'Billed Annually (20% Savings)' : 'Monthly Subscription'}</p>
                     </div>
-                    <p className="heading-md" style={{ color: 'var(--ink)' }}>{checkoutPrice}<span className="caption mute" style={{ fontWeight: 'normal' }}>/mo</span></p>
+                    <p className="heading-md" style={{ color: 'var(--ink)' }}>
+                      {checkoutPlan === 'Starter' ? (isAnnual ? '₹399' : '₹499') : (isAnnual ? '₹1,199' : '₹1,499')}
+                      <span className="caption mute" style={{ fontWeight: 'normal' }}>/mo</span>
+                    </p>
                   </div>
                 </div>
 
@@ -736,18 +860,24 @@ export default function Home() {
                   {paymentMethod === 'upi' ? (
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
                       {/* UPI QR Display */}
-                      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '10px', background: 'rgba(255,255,255,0.02)', border: '1px solid var(--hairline)', padding: '16px', borderRadius: '8px' }}>
-                        <p className="caption mute text-center" style={{ fontSize: '11px', margin: 0 }}>Scan QR code using GooglePay, PhonePe, Paytm, or BHIM</p>
-                        
-                        <img 
-                          src={`https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${encodeURIComponent(`upi://pay?pa=${UPI_ID}&pn=Murli%20Prajapati&am=${checkoutPlan === 'Starter' ? '499' : '1499'}&cu=INR&tn=AgencyFlow%2520${checkoutPlan}`)}`}
-                          alt="UPI Payment QR Code" 
-                          style={{ width: '130px', height: '130px', border: '4px solid white', borderRadius: '4px' }} 
-                        />
-                        
-                        <p className="body-sm font-semibold" style={{ color: 'var(--ink)', margin: 0 }}>UPI: {UPI_ID}</p>
-                        <p className="caption mute" style={{ fontSize: '11px', margin: 0 }}>Amount: ₹{checkoutPlan === 'Starter' ? '499' : '1499'} INR</p>
-                      </div>
+                      {(() => {
+                        const calculatedAmount = checkoutPlan === 'Starter' ? (isAnnual ? 4788 : 499) : (isAnnual ? 14388 : 1499);
+                        const labelText = isAnnual ? `₹${calculatedAmount} INR (Annual)` : `₹${calculatedAmount} INR (Monthly)`;
+                        return (
+                          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '10px', background: 'rgba(255,255,255,0.02)', border: '1px solid var(--hairline)', padding: '16px', borderRadius: '8px' }}>
+                            <p className="caption mute text-center" style={{ fontSize: '11px', margin: 0 }}>Scan QR code using GooglePay, PhonePe, Paytm, or BHIM</p>
+                            
+                            <img 
+                              src={`https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${encodeURIComponent(`upi://pay?pa=${UPI_ID}&pn=Murli%20Prajapati&am=${calculatedAmount}&cu=INR&tn=AgencyFlow%2520${checkoutPlan}%2520${isAnnual ? 'Annual' : 'Monthly'}`)}`}
+                              alt="UPI Payment QR Code" 
+                              style={{ width: '130px', height: '130px', border: '4px solid white', borderRadius: '4px' }} 
+                            />
+                            
+                            <p className="body-sm font-semibold" style={{ color: 'var(--ink)', margin: 0 }}>UPI: {UPI_ID}</p>
+                            <p className="caption mute" style={{ fontSize: '11px', margin: 0 }}>Amount: {labelText}</p>
+                          </div>
+                        );
+                      })()}
 
                       <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
                         <label className="caption mute font-medium">Payer Name</label>

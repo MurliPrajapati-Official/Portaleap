@@ -97,6 +97,62 @@ function Layout({ children }: { children: React.ReactNode }) {
     updateActivePlan();
   }, [isLoggedIn, userEmail]);
 
+  // Dynamic SEO Page Title & Description Metadata updates
+  useEffect(() => {
+    let title = "AgencyFlow | Frictionless Client Onboarding & eSignatures";
+    let description = "Seamlessly upload contracts, drag signature tags, and send secure links to clients. White-labeled eSignatures for modern digital agencies.";
+
+    switch (location.pathname) {
+      case '/':
+        title = "AgencyFlow | Frictionless Client Onboarding & eSignatures";
+        description = "Seamlessly upload contracts, drag signature tags, and send secure links to clients. White-labeled eSignatures for modern digital agencies.";
+        break;
+      case '/dashboard':
+        title = "Dashboard | AgencyFlow Secure Workspace";
+        description = "Manage your client documents, team rosters, custom branding, and contract completion pipelines in your AgencyFlow workspace.";
+        break;
+      case '/about':
+        title = "About Us | The AgencyFlow Story";
+        description = "Designed by agency founders for modern client managers. Discover how we build frictionless onboarding portals.";
+        break;
+      case '/privacy':
+        title = "Privacy & Security Policy | AgencyFlow Trust Center";
+        description = "Understand how we protect your document security, encryption keys, and client data sovereignty.";
+        break;
+      case '/terms':
+        title = "Terms of Service | AgencyFlow Agreements";
+        description = "Review our legal terms, usage limits, and subscription contract rules.";
+        break;
+      case '/join':
+        title = "Accept Team Invitation | AgencyFlow";
+        description = "Complete your profile to accept the invitation and join your agency workspace on AgencyFlow.";
+        break;
+      default:
+        if (location.pathname.startsWith('/builder')) {
+          title = "Agreement Builder | AgencyFlow";
+          description = "Drag and drop signature, date, and text fields onto your PDF contract to prepare it for your clients.";
+        } else if (location.pathname.startsWith('/view')) {
+          title = "View Document | AgencyFlow Vault";
+          description = "Inspect completed and certified document records, signature audits, and activity histories.";
+        } else if (location.pathname.startsWith('/sign')) {
+          title = "Sign Document | AgencyFlow Secure Portal";
+          description = "Review and legally e-sign your onboarding document. SSL encrypted and fully compliant.";
+        }
+        break;
+    }
+
+    document.title = title;
+    
+    // Set meta description dynamically
+    let metaDesc = document.querySelector('meta[name="description"]');
+    if (!metaDesc) {
+      metaDesc = document.createElement('meta');
+      metaDesc.setAttribute('name', 'description');
+      document.head.appendChild(metaDesc);
+    }
+    metaDesc.setAttribute('content', description);
+  }, [location.pathname]);
+
   const handleLogout = async () => {
     if (supabase) {
       await supabase.auth.signOut();

@@ -790,7 +790,7 @@ export default function Builder() {
                     boxShadow: (isBeingDragged || isSelected) ? '0 4px 12px rgba(0,0,0,0.15)' : 'none',
                     transition: isBeingDragged ? 'none' : 'border-color 0.2s, background 0.2s',
                     zIndex: isBeingDragged ? 99 : 10,
-                    overflow: 'hidden'
+                    overflow: 'visible'
                   }}
                   onMouseDown={(e) => {
                     handleTagMouseDown(e, tag.id, tag.x, tag.y);
@@ -841,7 +841,8 @@ export default function Builder() {
                           color: '#000000',
                           wordBreak: 'break-word',
                           lineHeight: '1.2',
-                          userSelect: 'none'
+                          userSelect: 'none',
+                          overflow: 'hidden'
                         }}>
                           {content}
                         </div>
@@ -855,7 +856,21 @@ export default function Builder() {
                       return tag.type.charAt(0).toUpperCase() + tag.type.slice(1);
                     }
                   })()}
-                  <div className="delete-btn" onClick={() => removeTag(tag.id)} style={{ zIndex: 11 }}>
+                  <div 
+                    className="delete-btn" 
+                    onMouseDown={(e) => {
+                      e.stopPropagation();
+                    }}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      e.preventDefault();
+                      removeTag(tag.id);
+                      if (selectedTagId === tag.id) {
+                        setSelectedTagId(null);
+                      }
+                    }} 
+                    style={{ zIndex: 11 }}
+                  >
                     <X size={10} />
                   </div>
                 </div>

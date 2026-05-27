@@ -299,11 +299,11 @@ function Layout({ children }: { children: React.ReactNode }) {
 
   // Hide nav on signing page
   const isSigningRoute = location.pathname === '/sign';
-  // Check if current route is protected
+  // Check if current route is protected (workspace screens)
   const isProtectedRoute = location.pathname === '/dashboard' || location.pathname.startsWith('/builder') || location.pathname.startsWith('/view');
 
-  if (isSigningRoute) {
-    return <main id="app-container">{children}</main>;
+  if (isSigningRoute || (isProtectedRoute && isLoggedIn)) {
+    return <main id="app-container" style={{ minHeight: '100vh', background: 'var(--bg)' }}>{children}</main>;
   }
 
   // Close mobile menu on route change

@@ -3,7 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useDropzone } from 'react-dropzone';
 import { db, User, Document, Template, TeamMember, ActivityLog } from '../lib/db';
 import { emailService } from '../lib/email';
-import { OWNER_EMAIL } from '../lib/supabase';
+import { supabase, OWNER_EMAIL } from '../lib/supabase';
 import {
   FileText,
   CheckCircle,
@@ -21,7 +21,11 @@ import {
   Lock,
   Shield,
   Eye,
-  EyeOff
+  EyeOff,
+  Menu,
+  ChevronLeft,
+  ChevronRight,
+  LogOut
 } from 'lucide-react';
 
 
@@ -37,6 +41,41 @@ export default function Dashboard() {
       ? tabParam as any
       : 'documents'
   );
+
+  // Sidebar collapsible and responsive drawer states
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState<boolean>(() => {
+    return localStorage.getItem('agencyflow_sidebar_collapsed') === 'true';
+  });
+  const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState<boolean>(false);
+
+  const toggleSidebar = () => {
+    setIsSidebarCollapsed(prev => {
+      const next = !prev;
+      localStorage.setItem('agencyflow_sidebar_collapsed', String(next));
+      return next;
+    });
+  };
+
+  const handleLogout = async () => {
+    if (supabase) {
+      await supabase.auth.signOut();
+    } else {
+      localStorage.removeItem('mock_is_logged_in');
+      localStorage.removeItem('mock_user_email');
+    }
+    localStorage.removeItem('agencyflow_active_workspace_id');
+    navigate('/');
+    window.location.reload();
+  };
+
+  const getWorkspaceMonogram = (name?: string) => {
+    if (!name) return 'WS';
+    const words = name.trim().split(/\s+/);
+    if (words.length >= 2) {
+      return (words[0][0] + words[1][0]).toUpperCase();
+    }
+    return name.slice(0, 2).toUpperCase();
+  };
 
   // Workspace states
   const [workspaces, setWorkspaces] = useState<any[]>([]);
@@ -467,15 +506,35 @@ export default function Dashboard() {
   const limit = getPlanLimit(currentPlan);
 
   return (
-    <section className="page-section active">
-      <div className="dashboard-header" style={{ marginBottom: '32px', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', flexWrap: 'wrap', gap: '16px' }}>
-        <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '16px', flexWrap: 'wrap' }}>
-            <h2 className="display-xl" style={{ margin: 0 }}>Dashboard</h2>
-            
-            {/* Workspace Switcher */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', background: 'rgba(255,255,255,0.03)', border: '1px solid var(--hairline)', padding: '6px 12px', borderRadius: '8px' }}>
-              <span className="caption mute" style={{ fontSize: '10px', fontWeight: 600, letterSpacing: '0.5px' }}>WORKSPACE:</span>
+    <div className="dashboard-sidebar-layout">
+      {/* Mobile Drawer Backdrop */}
+      {isMobileSidebarOpen && (
+        <div className="dashboard-sidebar-backdrop" onClick={() => setIsMobileSidebarOpen(false)} />
+      )}
+
+      {/* Left Sidebar */}
+      <aside className={`dashboard-sidebar ${isSidebarCollapsed ? 'collapsed' : ''} ${isMobileSidebarOpen ? 'mobile-open' : ''}`}>
+        {/* Header */}
+        <div className="sidebar-header">
+          <div className="sidebar-brand">
+            <img src="/lib/logo.png" alt="AgencyFlow" style={{ display: isSidebarCollapsed ? 'none' : 'block', height: '42px', width: 'auto' }} />
+            {isSidebarCollapsed && (
+              <div className="sidebar-avatar" style={{ margin: '0 auto', background: 'linear-gradient(135deg, var(--accent-orange) 0%, #ff5e3a 100%)', color: '#000', fontWeight: 'bold' }}>
+                AF
+              </div>
+            )}
+          </div>
+          
+          <button className="sidebar-toggle-btn" onClick={toggleSidebar} title={isSidebarCollapsed ? "Expand Sidebar" : "Collapse Sidebar"}>
+            {isSidebarCollapsed ? <ChevronRight size={16} /> : <ChevronLeft size={16} />}
+          </button>
+        </div>
+
+        {/* Workspace Selector Section */}
+        {isSidebarCollapsed ? (
+          <div className="sidebar-workspace-section" style={{ display: 'flex', justifyContent: 'center', padding: '14px 0' }}>
+            <div className="sidebar-avatar" style={{ width: '32px', height: '32px', fontSize: '12px', background: 'var(--accent-blue)', boxShadow: '0 2px 8px rgba(59,158,255,0.2)', position: 'relative', cursor: 'pointer' }} title={`Active Workspace: ${activeWorkspace?.name || ''}`}>
+              {getWorkspaceMonogram(activeWorkspace?.name)}
               <select
                 value={activeWorkspace?.id || ''}
                 onChange={async (e) => {
@@ -490,13 +549,12 @@ export default function Dashboard() {
                   }
                 }}
                 style={{
-                  background: 'transparent',
-                  color: 'var(--ink)',
-                  border: 'none',
-                  fontSize: '13px',
-                  fontWeight: 600,
-                  outline: 'none',
-                  cursor: 'pointer'
+                  position: 'absolute',
+                  inset: 0,
+                  opacity: 0,
+                  cursor: 'pointer',
+                  width: '100%',
+                  height: '100%'
                 }}
               >
                 {workspaces.map(w => (
@@ -510,203 +568,234 @@ export default function Dashboard() {
               </select>
             </div>
           </div>
-          <p className="caption mute mt-xs">Manage onboarding pipelines, templates, and team workflows.</p>
-        </div>
+        ) : (
+          <div className="sidebar-workspace-section">
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+              <div className="sidebar-avatar" style={{ width: '28px', height: '28px', fontSize: '10px', background: 'var(--accent-blue)', boxShadow: '0 2px 8px rgba(59,158,255,0.2)', fontWeight: 'bold' }}>
+                {getWorkspaceMonogram(activeWorkspace?.name)}
+              </div>
+              <div style={{ flex: 1, minWidth: 0, position: 'relative' }}>
+                <select
+                  value={activeWorkspace?.id || ''}
+                  onChange={async (e) => {
+                    const val = e.target.value;
+                    if (val === '__new__') {
+                      const name = prompt("Enter new workspace name:");
+                      if (name?.trim()) {
+                        await db.createWorkspace(name.trim());
+                      }
+                    } else {
+                      await db.switchWorkspace(val);
+                    }
+                  }}
+                  style={{
+                    background: 'transparent',
+                    color: 'var(--ink)',
+                    border: 'none',
+                    fontSize: '13px',
+                    fontWeight: 600,
+                    outline: 'none',
+                    cursor: 'pointer',
+                    width: '100%',
+                    paddingRight: '16px'
+                  }}
+                >
+                  {workspaces.map(w => (
+                    <option key={w.id} value={w.id} style={{ background: '#0a0a0c', color: 'var(--ink)' }}>
+                      {w.name}
+                    </option>
+                  ))}
+                  <option value="__new__" style={{ background: '#0a0a0c', color: 'var(--accent-blue)', fontWeight: 'bold' }}>
+                    + Create Workspace
+                  </option>
+                </select>
+              </div>
+            </div>
+          </div>
+        )}
 
-        {/* Document Usage Tracker */}
-        <div style={{
-          background: 'rgba(255, 255, 255, 0.02)',
-          border: '1px solid var(--hairline)',
-          borderRadius: '12px',
-          padding: '12px 18px',
-          minWidth: '220px',
-          backdropFilter: 'blur(10px)',
-          boxShadow: '0 4px 12px rgba(0, 0, 0, 0.1)'
-        }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
-            <span className="caption mute font-medium" style={{ fontSize: '11px', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Document Usage</span>
-            <span className="body-sm font-medium" style={{ color: 'var(--ink)' }}>
-              {sentDocsCount}{limit === Infinity ? '' : ` / ${limit}`}
+        {/* Navigation Links */}
+        <nav className="sidebar-nav">
+          <button 
+            className={`sidebar-nav-item ${activeTab === 'documents' ? 'active' : ''}`}
+            onClick={() => { setActiveTab('documents'); setIsMobileSidebarOpen(false); }}
+          >
+            <FileText size={18} />
+            <span style={{ display: isSidebarCollapsed ? 'none' : 'inline' }}>Documents</span>
+            {isSidebarCollapsed && <span className="sidebar-tooltip">Documents</span>}
+          </button>
+          
+          <button 
+            className={`sidebar-nav-item ${activeTab === 'templates' ? 'active' : ''}`}
+            onClick={() => { setActiveTab('templates'); setIsMobileSidebarOpen(false); }}
+          >
+            <Layers size={18} />
+            <span style={{ display: isSidebarCollapsed ? 'none' : 'inline' }}>Templates</span>
+            {isSidebarCollapsed && <span className="sidebar-tooltip">Templates</span>}
+          </button>
+
+          <button 
+            className={`sidebar-nav-item ${activeTab === 'team' ? 'active' : ''}`}
+            onClick={() => { setActiveTab('team'); setIsMobileSidebarOpen(false); }}
+          >
+            <Users size={18} />
+            <span style={{ display: isSidebarCollapsed ? 'none' : 'inline' }}>Team Members</span>
+            {isSidebarCollapsed && <span className="sidebar-tooltip">Team Members</span>}
+          </button>
+
+          <button 
+            className={`sidebar-nav-item ${activeTab === 'activity' ? 'active' : ''}`}
+            onClick={() => { setActiveTab('activity'); setIsMobileSidebarOpen(false); }}
+          >
+            <Activity size={18} />
+            <span style={{ display: isSidebarCollapsed ? 'none' : 'inline' }}>Activity Logs</span>
+            {isSidebarCollapsed && <span className="sidebar-tooltip">Activity Logs</span>}
+          </button>
+
+          <button 
+            className={`sidebar-nav-item ${activeTab === 'branding' ? 'active' : ''}`}
+            onClick={() => { setActiveTab('branding'); setIsMobileSidebarOpen(false); }}
+          >
+            <Palette size={18} />
+            <span style={{ display: isSidebarCollapsed ? 'none' : 'inline' }}>Custom Branding</span>
+            {isSidebarCollapsed && <span className="sidebar-tooltip">Custom Branding</span>}
+          </button>
+
+          <button 
+            className={`sidebar-nav-item ${activeTab === 'profile' ? 'active' : ''}`}
+            onClick={() => { setActiveTab('profile'); setIsMobileSidebarOpen(false); }}
+          >
+            <UserIcon size={18} />
+            <span style={{ display: isSidebarCollapsed ? 'none' : 'inline' }}>Profile & Security</span>
+            {isSidebarCollapsed && <span className="sidebar-tooltip">Profile & Security</span>}
+          </button>
+
+          {currentUser?.email === OWNER_EMAIL && (
+            <button 
+              className={`sidebar-nav-item ${activeTab === 'approvals' ? 'active' : ''}`}
+              onClick={() => { setActiveTab('approvals'); setIsMobileSidebarOpen(false); }}
+              style={{ color: activeTab === 'approvals' ? 'var(--accent-orange)' : 'var(--accent-orange)', opacity: 0.9 }}
+            >
+              <Shield size={18} />
+              <span style={{ display: isSidebarCollapsed ? 'none' : 'inline' }}>
+                UPI Approvals {pendingRequests.length > 0 ? `(${pendingRequests.length})` : ''}
+              </span>
+              {isSidebarCollapsed && <span className="sidebar-tooltip">UPI Approvals ({pendingRequests.length})</span>}
+            </button>
+          )}
+        </nav>
+
+        {/* Footer profile card */}
+        <div className="sidebar-footer">
+          <div className="sidebar-profile-widget">
+            <div className="sidebar-avatar" style={{ background: 'linear-gradient(135deg, var(--accent-orange) 0%, #ff5e3a 100%)', color: 'black' }}>
+              {currentUser?.email ? currentUser.email.charAt(0).toUpperCase() : 'U'}
+            </div>
+            
+            <div className="sidebar-profile-info">
+              <span className="sidebar-profile-email" title={currentUser?.email || ''}>
+                {currentUser?.email || 'User'}
+              </span>
+              <span className="sidebar-profile-tier">
+                {currentPlan} Tier
+              </span>
+            </div>
+
+            <button 
+              onClick={handleLogout}
+              className="button-ghost"
+              style={{
+                padding: 0,
+                width: '32px',
+                height: '32px',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                background: 'transparent',
+                border: 'none',
+                color: 'var(--mute)',
+                cursor: 'pointer',
+                borderRadius: '50%'
+              }}
+              title="Log out"
+            >
+              <LogOut size={16} />
+            </button>
+          </div>
+        </div>
+      </aside>
+
+      {/* Main Workspace Frame */}
+      <div className="dashboard-workspace-main">
+        {/* Sticky Header Bar */}
+        <header className="dashboard-workspace-header">
+          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+            <button className="mobile-hamburger-btn" onClick={() => setIsMobileSidebarOpen(true)}>
+              <Menu size={20} />
+            </button>
+            <h2 className="heading-sm" style={{ margin: 0, display: 'flex', alignItems: 'center', gap: '8px', fontSize: '18px' }}>
+              {activeTab === 'documents' && <>📄 Documents Repository</>}
+              {activeTab === 'templates' && <>⚙️ Global Templates</>}
+              {activeTab === 'team' && <>👥 Team Roster</>}
+              {activeTab === 'activity' && <>📊 Analytics & Audit Trail</>}
+              {activeTab === 'branding' && <>🎨 Custom White-Labeling</>}
+              {activeTab === 'profile' && <>👤 Profile & Credentials</>}
+              {activeTab === 'approvals' && <>👑 UPI Approvals Queue ({pendingRequests.length})</>}
+            </h2>
+          </div>
+
+          {/* Dynamic document usage progress bar */}
+          <div style={{
+            background: 'rgba(255, 255, 255, 0.01)',
+            border: '1px solid var(--hairline)',
+            borderRadius: '10px',
+            padding: '8px 14px',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '12px',
+            minWidth: '200px'
+          }}>
+            <div style={{ flex: 1 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
+                <span className="caption mute" style={{ fontSize: '9px', textTransform: 'uppercase', letterSpacing: '0.5px', fontWeight: 600 }}>Plan Usage</span>
+                <span className="caption font-semibold" style={{ color: 'var(--ink)', fontSize: '10px' }}>
+                  {sentDocsCount}{limit === Infinity ? '' : ` / ${limit}`}
+                </span>
+              </div>
+              {limit !== Infinity ? (
+                <div style={{ width: '100%', height: '3px', background: 'rgba(255,255,255,0.06)', borderRadius: '1.5px', overflow: 'hidden' }}>
+                  <div style={{
+                    width: `${Math.min(100, (sentDocsCount / limit) * 100)}%`,
+                    height: '100%',
+                    background: (sentDocsCount / limit) >= 0.9 ? 'var(--accent-red)' : (sentDocsCount / limit) >= 0.7 ? 'var(--accent-orange)' : 'var(--accent-blue)',
+                    borderRadius: '1.5px'
+                  }} />
+                </div>
+              ) : (
+                <span className="caption" style={{ fontSize: '9px', color: 'var(--accent-green)', fontWeight: 600 }}>Unlimited</span>
+              )}
+            </div>
+            <span className="caption" style={{
+              background: currentPlan === 'Free' ? 'rgba(255,255,255,0.03)' : currentPlan === 'Starter' ? 'rgba(59, 158, 255, 0.08)' : 'rgba(255, 128, 31, 0.12)',
+              color: currentPlan === 'Free' ? 'var(--mute)' : currentPlan === 'Starter' ? 'var(--accent-blue)' : 'var(--accent-orange)',
+              border: `1px solid ${currentPlan === 'Free' ? 'var(--hairline)' : currentPlan === 'Starter' ? 'rgba(59, 158, 255, 0.2)' : 'rgba(255, 128, 31, 0.25)'}`,
+              padding: '2px 6px',
+              borderRadius: '6px',
+              fontSize: '9px',
+              textTransform: 'uppercase',
+              fontWeight: 'bold',
+              height: '18px',
+              display: 'flex',
+              alignItems: 'center'
+            }}>
+              {currentPlan}
             </span>
           </div>
-          
-          {limit !== Infinity ? (
-            <>
-              {/* Progress Bar */}
-              <div style={{ width: '100%', height: '4px', background: 'rgba(255,255,255,0.06)', borderRadius: '2px', overflow: 'hidden', marginBottom: '4px' }}>
-                <div style={{
-                  width: `${Math.min(100, (sentDocsCount / limit) * 100)}%`,
-                  height: '100%',
-                  background: (sentDocsCount / limit) >= 0.9 ? 'var(--accent-red)' : (sentDocsCount / limit) >= 0.7 ? 'var(--accent-orange)' : 'var(--accent-blue)',
-                  borderRadius: '2px',
-                  transition: 'width 0.3s ease'
-                }} />
-              </div>
-              <p className="caption mute" style={{ fontSize: '10px', margin: 0 }}>
-                {currentPlan} plan limit
-              </p>
-            </>
-          ) : (
-            <p className="caption mute" style={{ fontSize: '10px', margin: 0, color: 'var(--accent-green)' }}>
-              ✓ Unlimited documents on {currentPlan} plan
-            </p>
-          )}
-        </div>
-      </div>
+        </header>
 
-      {/* Glassmorphic Navigation Tabs */}
-      <div style={{ maxWidth: '1000px', margin: '0 auto', padding: '0 var(--xl)' }}>
-        <div className="dashboard-tabs-container">
-          <div className="dashboard-tabs">
-            <button
-              onClick={() => setActiveTab('documents')}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '8px',
-                height: '38px',
-                padding: '0 16px',
-                borderRadius: '8px',
-                fontSize: '13px',
-                fontWeight: 500,
-                transition: 'all 0.2s',
-                background: activeTab === 'documents' ? 'var(--primary)' : 'transparent',
-                color: activeTab === 'documents' ? 'var(--primary-on)' : 'var(--mute)',
-                border: 'none',
-                cursor: 'pointer'
-              }}
-            >
-              <FileText size={16} /> Documents
-            </button>
-            <button
-              onClick={() => setActiveTab('templates')}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '8px',
-                height: '38px',
-                padding: '0 16px',
-                borderRadius: '8px',
-                fontSize: '13px',
-                fontWeight: 500,
-                transition: 'all 0.2s',
-                background: activeTab === 'templates' ? 'var(--primary)' : 'transparent',
-                color: activeTab === 'templates' ? 'var(--primary-on)' : 'var(--mute)',
-                border: 'none',
-                cursor: 'pointer'
-              }}
-            >
-              <Layers size={16} /> Templates
-            </button>
-            <button
-              onClick={() => setActiveTab('team')}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '8px',
-                height: '38px',
-                padding: '0 16px',
-                borderRadius: '8px',
-                fontSize: '13px',
-                fontWeight: 500,
-                transition: 'all 0.2s',
-                background: activeTab === 'team' ? 'var(--primary)' : 'transparent',
-                color: activeTab === 'team' ? 'var(--primary-on)' : 'var(--mute)',
-                border: 'none',
-                cursor: 'pointer'
-              }}
-            >
-              <Users size={16} /> Team Members
-            </button>
-            <button
-              onClick={() => setActiveTab('activity')}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '8px',
-                height: '38px',
-                padding: '0 16px',
-                borderRadius: '8px',
-                fontSize: '13px',
-                fontWeight: 500,
-                transition: 'all 0.2s',
-                background: activeTab === 'activity' ? 'var(--primary)' : 'transparent',
-                color: activeTab === 'activity' ? 'var(--primary-on)' : 'var(--mute)',
-                border: 'none',
-                cursor: 'pointer'
-              }}
-            >
-              <Activity size={16} /> Activity Logs
-            </button>
-            <button
-              onClick={() => setActiveTab('branding')}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '8px',
-                height: '38px',
-                padding: '0 16px',
-                borderRadius: '8px',
-                fontSize: '13px',
-                fontWeight: 500,
-                transition: 'all 0.2s',
-                background: activeTab === 'branding' ? 'var(--primary)' : 'transparent',
-                color: activeTab === 'branding' ? 'var(--primary-on)' : 'var(--mute)',
-                border: 'none',
-                cursor: 'pointer'
-              }}
-            >
-              <Palette size={16} /> Custom Branding
-            </button>
-
-            <button
-              onClick={() => setActiveTab('profile')}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '8px',
-                height: '38px',
-                padding: '0 16px',
-                borderRadius: '8px',
-                fontSize: '13px',
-                fontWeight: 500,
-                transition: 'all 0.2s',
-                background: activeTab === 'profile' ? 'var(--primary)' : 'transparent',
-                color: activeTab === 'profile' ? 'var(--primary-on)' : 'var(--mute)',
-                border: 'none',
-                cursor: 'pointer'
-              }}
-            >
-              <UserIcon size={16} /> Profile & Security
-            </button>
-            
-            {currentUser?.email === OWNER_EMAIL && (
-              <button
-                onClick={() => setActiveTab('approvals')}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '8px',
-                  height: '38px',
-                  padding: '0 16px',
-                  borderRadius: '8px',
-                  fontSize: '13px',
-                  fontWeight: 500,
-                  transition: 'all 0.2s',
-                  background: activeTab === 'approvals' ? 'var(--accent-orange)' : 'transparent',
-                  color: activeTab === 'approvals' ? 'black' : 'var(--mute)',
-                  border: 'none',
-                  cursor: 'pointer'
-                }}
-              >
-                👑 UPI Approvals ({pendingRequests.length})
-              </button>
-            )}
-          </div>
-        </div>
-      </div>
-
-      {/* Tab Renderings */}
+        {/* Scrollable Viewport Content */}
+        <div style={{ flex: 1, padding: '32px 0 var(--section)', overflowY: 'auto' }}>
+          <div style={{ maxWidth: '1000px', margin: '0 auto', padding: '0 var(--xl)' }}>
 
       {/* 1. DOCUMENTS TAB */}
       {activeTab === 'documents' && (
@@ -2213,6 +2302,9 @@ export default function Dashboard() {
     </div>
   )
 }
-    </section >
+          </div>
+        </div>
+      </div>
+    </div>
   );
 }

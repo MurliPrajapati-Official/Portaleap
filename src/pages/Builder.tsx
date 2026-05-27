@@ -1,0 +1,967 @@
+import { useState, useEffect } from 'react';
+import { useParams, useNavigate } from 'react-router-dom';
+import { db, Tag } from '../lib/db';
+import { emailService } from '../lib/email';
+import { X } from 'lucide-react';
+import { PdfViewer } from '../components/PdfViewer';
+
+export default function Builder() {
+  const { id } = useParams<{ id: string }>();
+  const navigate = useNavigate();
+  const [tags, setTags] = useState<Tag[]>([]);
+  const [document, setDocument] = useState<any>(null);
+  const [docDimensions, setDocDimensions] = useState({ width: 640, height: 900 });
+  const [ownerPlan, setOwnerPlan] = useState<string>('Free');
+  const [currentUser, setCurrentUser] = useState<any>(null);
+
+  // Placed tags dragging / repositioning states
+  const [draggedTagId, setDraggedTagId] = useState<string | null>(null);
+  const [dragOffset, setDragOffset] = useState({ x: 0, y: 0 });
+
+  // Custom Send Email states
+  const [showEmailModal, setShowEmailModal] = useState(false);
+  const [clientEmail, setClientEmail] = useState('');
+  const [emailSubject, setEmailSubject] = useState('');
+  const [emailBody, setEmailBody] = useState('');
+  const [selectedTemplate, setSelectedTemplate] = useState<'standard' | 'invoice' | 'nda' | 'retainer'>('standard');
+  const [isSending, setIsSending] = useState(false);
+  const [sendSuccess, setSendSuccess] = useState(false);
+  const [mailPreviewLink, setMailPreviewLink] = useState<string | null>(null);
+
+  // Link system states
+  const [showLinkModal, setShowLinkModal] = useState(false);
+  const [isGeneratingLink, setIsGeneratingLink] = useState(false);
+  const [linkSuccess, setLinkSuccess] = useState(false);
+  const [generatedLink, setGeneratedLink] = useState('');
+
+  // Branding states
+  const [selectedTagId, setSelectedTagId] = useState<string | null>(null);
+  const [branding, setBranding] = useState({ logoUrl: '', email: '' });
+
+  useEffect(() => {
+    db.getUser().then(user => {
+      if (!user) {
+        navigate('/');
+        return;
+      }
+      setCurrentUser(user);
+      if (id) {
+        db.getDocument(id).then(async (doc) => {
+          if (!doc) {
+            navigate('/dashboard');
+            return;
+          }
+          const canEdit = await db.canEditDocument(doc.owner_id);
+          if (!canEdit) {
+            alert("You do not have permission to edit this document.");
+            navigate('/dashboard');
+            return;
+          }
+          setDocument(doc);
+          const plan = await db.getUserPlan(doc.owner_id);
+          setOwnerPlan(plan);
+
+          if (plan !== 'Free') {
+            const settings = await db.getBrandingSettings(doc.owner_id);
+            if (!settings.email) {
+              const ownerEmail = await db.getUserEmail(doc.owner_id);
+              settings.email = ownerEmail;
+            }
+            setBranding(settings);
+          }
+          
+          // Initialize email defaults
+          setEmailSubject(`✍️ Signature Requested: ${doc.title}`);
+          setEmailBody(`Please review and digitally sign the attached agreement. Click the link below to securely access the document and complete the required signature fields.`);
+        });
+        db.getTags(id).then(setTags);
+      }
+    });
+  }, [id, navigate]);
+
+  const handleTagMouseDown = (e: React.MouseEvent, tagId: string, tagX: number, tagY: number) => {
+    // If clicking delete button, do not trigger drag
+    if ((e.target as HTMLElement).closest('.delete-btn')) return;
+
+    e.preventDefault();
+    setDraggedTagId(tagId);
+    
+    const canvas = window.document.getElementById('builder-document');
+    if (!canvas) return;
+    const rect = canvas.getBoundingClientRect();
+    
+    setDragOffset({
+      x: e.clientX - rect.left - tagX,
+      y: e.clientY - rect.top - tagY
+    });
+  };
+
+  useEffect(() => {
+    const handleMouseMove = (e: MouseEvent) => {
+      if (!draggedTagId) return;
+      const canvas = window.document.getElementById('builder-document');
+      if (!canvas) return;
+      
+      const rect = canvas.getBoundingClientRect();
+      let newX = e.clientX - rect.left - dragOffset.x;
+      let newY = e.clientY - rect.top - dragOffset.y;
+      
+      // Bounding box constraints
+      const tag = tags.find(t => t.id === draggedTagId);
+      const tagWidth = tag?.width || 150;
+      const tagHeight = tag?.height || 40;
+      
+      newX = Math.max(0, Math.min(newX, rect.width - tagWidth));
+      newY = Math.max(0, Math.min(newY, rect.height - tagHeight));
+      
+      setTags(prev => prev.map(t => t.id === draggedTagId ? { ...t, x: newX, y: newY } : t));
+    };
+
+    const handleMouseUp = () => {
+      setDraggedTagId(null);
+    };
+
+    if (draggedTagId) {
+      window.addEventListener('mousemove', handleMouseMove);
+      window.addEventListener('mouseup', handleMouseUp);
+    }
+
+    return () => {
+      window.removeEventListener('mousemove', handleMouseMove);
+      window.removeEventListener('mouseup', handleMouseUp);
+    };
+  }, [draggedTagId, dragOffset, tags]);
+
+  const handleDragStart = (e: React.DragEvent, type: string) => {
+    e.dataTransfer.setData('text/plain', type);
+  };
+
+  const handleDrop = (e: React.DragEvent) => {
+    e.preventDefault();
+    const type = e.dataTransfer.getData('text/plain');
+    if (!type || !id) return;
+
+    const canvas = window.document.getElementById('builder-document');
+    if (!canvas) return;
+    const rect = canvas.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+
+    const newTag: Tag = {
+      id: `temp_${Date.now()}`,
+      document_id: id,
+      type, x, y, width: 150, height: 40, page: 1
+    };
+    
+    setTags([...tags, newTag]);
+  };
+
+  const removeTag = (tagId: string) => {
+    setTags(tags.filter(t => t.id !== tagId));
+  };
+
+  const EMAIL_TEMPLATES = {
+    standard: {
+      name: 'Standard Contract Request',
+      subject: '✍️ Signature Requested: [Document Title]',
+      body: 'Please review and digitally sign the attached agreement. Click the link below to securely access the document and complete the required signature fields.'
+    },
+    invoice: {
+      name: 'Invoice Signature & Approval',
+      subject: '🧾 Action Required: Approve and Sign Invoice for [Document Title]',
+      body: 'We have generated the official invoice for [Document Title]. Please review the billing line items, verify the payment terms, and sign below to approve and finalize this record.'
+    },
+    nda: {
+      name: 'Mutual Non-Disclosure Agreement',
+      subject: '🔒 Confidentiality: Mutual NDA Request for [Document Title]',
+      body: 'Prior to our upcoming discussions, please review and execute the mutual Non-Disclosure Agreement for [Document Title]. This ensures both parties protect confidential details disclosed during our operations.'
+    },
+    retainer: {
+      name: 'Service Retainer Agreement',
+      subject: '🤝 Service Agreement: Retainer Terms for [Document Title]',
+      body: 'Welcome! We are excited to collaborate. Please review the service agreement terms, project scope details, and recurring fee expectations in the retainer agreement below.'
+    }
+  };
+
+  const handleTemplateChange = (templateType: 'standard' | 'invoice' | 'nda' | 'retainer') => {
+    setSelectedTemplate(templateType);
+    const tmpl = EMAIL_TEMPLATES[templateType];
+    const docTitle = document?.title || 'Agreement';
+    setEmailSubject(tmpl.subject.replace('[Document Title]', docTitle));
+    setEmailBody(tmpl.body.replace('[Document Title]', docTitle));
+  };
+
+  const generateEmailHtml = (messageBody: string, signUrl: string, title: string) => {
+    const hasCustomLogo = ownerPlan !== 'Free' && !!branding.logoUrl;
+    const hasCustomEmail = ownerPlan !== 'Free' && !!branding.email;
+
+    const logoHtml = hasCustomLogo 
+      ? `<img src="${branding.logoUrl}" alt="Agency Logo" style="max-height: 36px; max-width: 180px; object-fit: contain;" />`
+      : (ownerPlan !== 'Free'
+        ? `<span style="display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 8px; background: #3b9eff; color: #fff; font-size: 18px; font-weight: bold; margin-right: 10px;">✍️</span>
+           <span style="font-size: 16px; font-weight: bold; color: #111111; letter-spacing: -0.5px;">Client Portal</span>`
+        : `<span style="display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 8px; background: #000; color: #fff; font-size: 18px; font-weight: bold; margin-right: 10px;">A</span>
+           <span style="font-size: 16px; font-weight: bold; color: #000; letter-spacing: -0.5px;">AgencyFlow</span>`);
+
+    const footerText = hasCustomEmail
+      ? `This secure signing link is unique to your client profile. If you have questions about this contract request, please contact us directly at <a href="mailto:${branding.email}" style="color: #3b9eff; text-decoration: underline;">${branding.email}</a>.`
+      : `This secure signing link is unique to your client profile. If you have questions about this contract request, please contact the sending agency directly.`;
+
+    return `
+      <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; color: #1c1d1f; max-width: 540px; margin: 20px auto; border: 1px solid #e1e4e6; padding: 32px; border-radius: 12px; background: #ffffff; box-shadow: 0 4px 12px rgba(0,0,0,0.03);">
+        <div style="display: flex; align-items: center; margin-bottom: 24px;">
+          ${logoHtml}
+        </div>
+        <h2 style="font-size: 22px; font-weight: 700; color: #111111; margin-bottom: 12px; letter-spacing: -0.5px;">${title}</h2>
+        <p style="font-size: 14px; color: #505256; line-height: 1.6; margin-bottom: 24px;">${messageBody.replace(/\n/g, '<br />')}</p>
+        <p style="margin: 28px 0 12px;">
+          <a href="${signUrl}" style="background-color: #000000; color: #ffffff; text-decoration: none; padding: 14px 28px; border-radius: 8px; font-weight: 600; font-size: 14px; display: inline-block; text-align: center; width: 100%; box-sizing: border-box; box-shadow: 0 4px 8px rgba(0,0,0,0.1);">Review & Sign Agreement</a>
+        </p>
+        <p style="color: #888e90; font-size: 12px; line-height: 1.5; margin-top: 32px; border-top: 1px solid #f1f3f5; padding-top: 20px;">${footerText}</p>
+      </div>
+    `;
+  };
+
+  const executeSendEmail = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!clientEmail) {
+      alert("Please enter a client email address.");
+      return;
+    }
+    
+    setIsSending(true);
+    try {
+      // Check limit if currently in Draft status (since it will transition to Sent)
+      if (document && document.status === 'Draft') {
+        const sentCount = await db.getSentDocumentsCount(document.owner_id);
+        const limit = ownerPlan === 'Free' ? 5 : ownerPlan === 'Starter' ? 100 : Infinity;
+        if (sentCount >= limit) {
+          const isOwner = currentUser?.email === 'murliprajapati228@gmail.com';
+          if (isOwner) {
+            alert(`You have reached the limit of ${limit} sent documents for your ${ownerPlan} plan. As the Owner, please change your plan on the Home page pricing grid to continue testing.`);
+          } else {
+            alert(`You have reached the limit of ${limit} sent documents for your ${ownerPlan} plan. Please upgrade to send more documents.`);
+          }
+          setIsSending(false);
+          return;
+        }
+      }
+
+      // Save tags
+      await db.clearTags(id!);
+      for (const t of tags) {
+        await db.addTag(id!, t.type, t.x, t.y, t.width, t.height, t.page);
+      }
+      
+      // Create recipient
+      const rec = await db.addRecipient(id!, clientEmail);
+      const baseUrl = window.location.origin;
+      let signUrl = `${baseUrl}/sign?token=${rec.token}`;
+      if (ownerPlan !== 'Free') {
+        signUrl += `&plan=${ownerPlan}`;
+        if (branding.email) {
+          signUrl += `&email=${encodeURIComponent(branding.email)}`;
+        }
+        if (branding.logoUrl && !branding.logoUrl.startsWith('data:image/')) {
+          signUrl += `&logo=${encodeURIComponent(branding.logoUrl)}`;
+        }
+      }
+      
+      // Format final body and send
+      const finalHtmlBody = generateEmailHtml(emailBody, signUrl, document?.title || 'Agreement');
+      const result = await emailService.send(clientEmail, emailSubject, finalHtmlBody, 'sign_request', signUrl);
+      
+      // Mark as sent
+      await db.updateDocumentStatus(id!, 'Sent');
+
+      if (result && result.previewUrl) {
+        setSendSuccess(true);
+        setMailPreviewLink(result.previewUrl);
+      } else {
+        setSendSuccess(true);
+        setTimeout(() => {
+          setShowEmailModal(false);
+          navigate('/dashboard');
+        }, 1500);
+      }
+    } catch (err: any) {
+      console.error(err);
+      alert("Failed to send signature request: " + err.message);
+    } finally {
+      setIsSending(false);
+    }
+  };
+
+  const executeGenerateLink = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!clientEmail) {
+      alert("Please enter a client email address.");
+      return;
+    }
+    
+    setIsGeneratingLink(true);
+    try {
+      // Check limit if currently in Draft status (since it will transition to Sent)
+      if (document && document.status === 'Draft') {
+        const sentCount = await db.getSentDocumentsCount(document.owner_id);
+        const limit = ownerPlan === 'Free' ? 5 : ownerPlan === 'Starter' ? 100 : Infinity;
+        if (sentCount >= limit) {
+          const isOwner = currentUser?.email === 'murliprajapati228@gmail.com';
+          if (isOwner) {
+            alert(`You have reached the limit of ${limit} sent documents for your ${ownerPlan} plan. As the Owner, please change your plan on the Home page pricing grid to continue testing.`);
+          } else {
+            alert(`You have reached the limit of ${limit} sent documents for your ${ownerPlan} plan. Please upgrade to send more documents.`);
+          }
+          setIsGeneratingLink(false);
+          return;
+        }
+      }
+
+      // Save tags
+      await db.clearTags(id!);
+      for (const t of tags) {
+        await db.addTag(id!, t.type, t.x, t.y, t.width, t.height, t.page);
+      }
+      
+      // Create recipient
+      const rec = await db.addRecipient(id!, clientEmail);
+      const baseUrl = window.location.origin;
+      let signUrl = `${baseUrl}/sign?token=${rec.token}`;
+      if (ownerPlan !== 'Free') {
+        signUrl += `&plan=${ownerPlan}`;
+        if (branding.email) {
+          signUrl += `&email=${encodeURIComponent(branding.email)}`;
+        }
+        if (branding.logoUrl && !branding.logoUrl.startsWith('data:image/')) {
+          signUrl += `&logo=${encodeURIComponent(branding.logoUrl)}`;
+        }
+      }
+      setGeneratedLink(signUrl);
+      
+      // Mark as sent
+      await db.updateDocumentStatus(id!, 'Sent');
+
+      setLinkSuccess(true);
+    } catch (err: any) {
+      console.error(err);
+      alert("Failed to generate signing link: " + err.message);
+    } finally {
+      setIsGeneratingLink(false);
+    }
+  };
+
+  return (
+    <section className="page-section active">
+      <div className="builder-layout">
+        <div className="builder-sidebar">
+          <h3 className="heading-sm">Smart Tags</h3>
+          <p className="caption mute mb-md">Drag these fields onto the document.</p>
+          
+          <div className="tag-tools" style={{ flex: 1, overflowY: 'auto' }}>
+            <div className="draggable-tag" draggable onDragStart={(e) => handleDragStart(e, 'signature')}>Signature Field</div>
+            <div className="draggable-tag" draggable onDragStart={(e) => handleDragStart(e, 'name')}>Full Name</div>
+            <div className="draggable-tag" draggable onDragStart={(e) => handleDragStart(e, 'date')}>Date</div>
+            <div className="draggable-tag" draggable onDragStart={(e) => handleDragStart(e, 'email')}>Email Address</div>
+            <div className="draggable-tag" draggable onDragStart={(e) => handleDragStart(e, 'checkbox')}>Checkbox</div>
+            <div className="draggable-tag" draggable onDragStart={(e) => handleDragStart(e, 'initials')}>Initials</div>
+            <div className="draggable-tag" draggable onDragStart={(e) => handleDragStart(e, 'phone')}>Phone Number</div>
+            <div className="draggable-tag" draggable onDragStart={(e) => handleDragStart(e, 'company')}>Company Name</div>
+            
+            {ownerPlan !== 'Free' && (
+              <>
+                <div 
+                  className="draggable-tag" 
+                  draggable 
+                  onDragStart={(e) => handleDragStart(e, 'logo')} 
+                  style={{ borderColor: 'rgba(255, 128, 31, 0.4)', background: 'rgba(255, 128, 31, 0.05)', color: 'var(--accent-orange)' }}
+                >
+                  🖼️ Agency Logo
+                </div>
+                <div 
+                  className="draggable-tag" 
+                  draggable 
+                  onDragStart={(e) => handleDragStart(e, 'branding_email')} 
+                  style={{ borderColor: 'rgba(255, 128, 31, 0.4)', background: 'rgba(255, 128, 31, 0.05)', color: 'var(--accent-orange)' }}
+                >
+                  ✉️ Agency Email
+                </div>
+              </>
+            )}
+
+            {selectedTagId && (
+              <div style={{
+                background: 'var(--surface-elevated)',
+                border: '1px solid var(--hairline-strong)',
+                borderRadius: '8px',
+                padding: '16px',
+                marginTop: '20px'
+              }}>
+                <h4 className="body-sm font-semibold" style={{ color: 'var(--ink)', marginBottom: '12px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <span>📐 Field Properties</span>
+                  <button 
+                    onClick={() => setSelectedTagId(null)} 
+                    style={{ color: 'var(--mute)', fontSize: '11px', textDecoration: 'underline' }}
+                  >
+                    Deselect
+                  </button>
+                </h4>
+                
+                {(() => {
+                  const selectedTag = tags.find(t => t.id === selectedTagId);
+                  if (!selectedTag) return null;
+                  
+                  return (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                        <span className="caption mute">Width: {selectedTag.width}px</span>
+                        <input 
+                          type="range" 
+                          min={30} 
+                          max={400} 
+                          value={selectedTag.width} 
+                          onChange={(e) => {
+                            const newWidth = parseInt(e.target.value, 10);
+                            setTags(prev => prev.map(t => t.id === selectedTagId ? { ...t, width: newWidth } : t));
+                          }}
+                          style={{ width: '100%', cursor: 'pointer' }}
+                        />
+                      </div>
+                      
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                        <span className="caption mute">Height: {selectedTag.height}px</span>
+                        <input 
+                          type="range" 
+                          min={15} 
+                          max={250} 
+                          value={selectedTag.height} 
+                          onChange={(e) => {
+                            const newHeight = parseInt(e.target.value, 10);
+                            setTags(prev => prev.map(t => t.id === selectedTagId ? { ...t, height: newHeight } : t));
+                          }}
+                          style={{ width: '100%', cursor: 'pointer' }}
+                        />
+                      </div>
+
+                      <button 
+                        className="button-ghost w-full" 
+                        style={{ borderColor: 'rgba(255, 32, 71, 0.2)', color: 'var(--accent-red)', height: '32px', fontSize: '12px' }}
+                        onClick={() => {
+                          removeTag(selectedTagId);
+                          setSelectedTagId(null);
+                        }}
+                      >
+                        Delete Field
+                      </button>
+                    </div>
+                  );
+                })()}
+              </div>
+            )}
+          </div>
+
+          <div className="builder-actions mt-xl" style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+            {ownerPlan === 'Free' ? (
+              <button 
+                className="button-primary w-full" 
+                onClick={() => {
+                  if (tags.length === 0) {
+                    alert("Please add at least one tag.");
+                    return;
+                  }
+                  setShowLinkModal(true);
+                }}
+              >
+                Save & Generate Link
+              </button>
+            ) : (
+              <>
+                <button 
+                  className="button-primary w-full" 
+                  onClick={() => {
+                    if (tags.length === 0) {
+                      alert("Please add at least one tag.");
+                      return;
+                    }
+                    setShowEmailModal(true);
+                  }}
+                >
+                  Save & Send Email
+                </button>
+                <button 
+                  className="button-outline w-full" 
+                  onClick={() => {
+                    if (tags.length === 0) {
+                      alert("Please add at least one tag.");
+                      return;
+                    }
+                    setShowLinkModal(true);
+                  }}
+                >
+                  Save & Generate Link
+                </button>
+              </>
+            )}
+            <button className="button-ghost w-full" style={{ border: '1px solid var(--hairline)' }} onClick={() => navigate('/dashboard')}>Cancel</button>
+          </div>
+        </div>
+        
+        <div className="builder-canvas-area" id="builder-canvas-container">
+          <div 
+            className="document-page" 
+            id="builder-document" 
+            style={{ position: 'relative', width: docDimensions.width, height: docDimensions.height, background: 'white', margin: '0 auto', boxShadow: '0 0 0 1px var(--hairline-strong)', overflow: 'hidden' }}
+            onDragOver={(e) => e.preventDefault()}
+            onDrop={handleDrop}
+          >
+            {document?.file_url ? (
+              <PdfViewer url={document.file_url} onLoad={setDocDimensions} />
+            ) : (
+              <div style={{ padding: 40, color: '#000' }}>
+                <h2>Service Agreement</h2>
+                <p>This document is a mockup of your uploaded PDF. In a real environment, this would render your PDF file via PDF.js.</p>
+                <br/><br/><br/><br/>
+                <p>Please review and sign below.</p>
+              </div>
+            )}
+
+            {ownerPlan === 'Free' && (
+              <div 
+                style={{
+                  position: 'absolute',
+                  top: '50%',
+                  left: '50%',
+                  transform: 'translate(-50%, -50%) rotate(-30deg)',
+                  pointerEvents: 'none',
+                  opacity: 0.12,
+                  zIndex: 2,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  width: '100%',
+                  userSelect: 'none'
+                }}
+              >
+                <img 
+                  src="/lib/logo.png" 
+                  alt="Watermark" 
+                  style={{
+                    width: '320px',
+                    height: 'auto',
+                    objectFit: 'contain',
+                    filter: 'invert(1)'
+                  }} 
+                />
+              </div>
+            )}
+
+            {tags.map(tag => {
+              const isBeingDragged = draggedTagId === tag.id;
+              const isSelected = selectedTagId === tag.id;
+              return (
+                <div 
+                  key={tag.id} 
+                  className="field-tag" 
+                  style={{ 
+                    left: tag.x, 
+                    top: tag.y, 
+                    width: tag.width, 
+                    height: tag.height,
+                    cursor: isBeingDragged ? 'grabbing' : 'grab',
+                    borderWidth: (isBeingDragged || isSelected) ? '2px' : '1px',
+                    borderColor: isBeingDragged ? 'var(--accent-orange)' : isSelected ? 'var(--accent-green)' : 'var(--accent-blue)',
+                    background: isBeingDragged ? 'rgba(255, 128, 31, 0.15)' : isSelected ? 'rgba(17, 255, 153, 0.1)' : 'rgba(59, 158, 255, 0.1)',
+                    boxShadow: (isBeingDragged || isSelected) ? '0 4px 12px rgba(0,0,0,0.15)' : 'none',
+                    transition: isBeingDragged ? 'none' : 'border-color 0.2s, background 0.2s',
+                    zIndex: isBeingDragged ? 99 : 10,
+                    overflow: 'hidden'
+                  }}
+                  onMouseDown={(e) => {
+                    handleTagMouseDown(e, tag.id, tag.x, tag.y);
+                    setSelectedTagId(tag.id);
+                  }}
+                >
+                  {tag.type === 'logo' ? (
+                    branding.logoUrl ? (
+                      <img 
+                        src={branding.logoUrl} 
+                        alt="Agency Logo" 
+                        style={{ width: '100%', height: '100%', objectFit: 'contain', pointerEvents: 'none' }} 
+                      />
+                    ) : (
+                      <span style={{ fontSize: '11px', fontWeight: 600 }}>🖼️ Agency Logo</span>
+                    )
+                  ) : tag.type === 'branding_email' ? (
+                    <span style={{ fontSize: '11px', fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', padding: '0 4px' }}>
+                      ✉️ {branding.email || 'Agency Email'}
+                    </span>
+                  ) : (
+                    tag.type.charAt(0).toUpperCase() + tag.type.slice(1)
+                  )}
+                  <div className="delete-btn" onClick={() => removeTag(tag.id)} style={{ zIndex: 11 }}>
+                    <X size={10} />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+
+      {showEmailModal && (
+        <div className="modal-overlay" style={{ background: 'rgba(0,0,0,0.85)', backdropFilter: 'blur(12px)', zIndex: 9999 }} onClick={() => setShowEmailModal(false)}>
+          <div
+            className="modal-card"
+            style={{
+              maxWidth: '560px',
+              padding: '32px',
+              position: 'relative',
+              background: 'rgba(10, 10, 12, 0.96)',
+              border: '1px solid rgba(255, 255, 255, 0.08)'
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              onClick={() => setShowEmailModal(false)}
+              style={{ position: 'absolute', top: '20px', right: '20px', color: 'var(--mute)', display: 'flex', alignItems: 'center', justifyContent: 'center', width: '32px', height: '32px', borderRadius: '50%', background: 'rgba(255,255,255,0.03)', border: '1px solid var(--hairline)' }}
+              className="button-ghost"
+            >
+              <X size={16} />
+            </button>
+
+            {sendSuccess ? (
+              <div style={{ textAlign: 'center', padding: '24px 0' }}>
+                <div style={{ background: 'rgba(17, 255, 153, 0.05)', width: '64px', height: '64px', borderRadius: '16px', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 24px', border: '1px solid rgba(17, 255, 153, 0.2)' }}>
+                  <span style={{ fontSize: '28px' }}>🚀</span>
+                </div>
+                <h3 className="heading-md" style={{ fontSize: '24px', color: 'var(--accent-green)', letterSpacing: '-0.5px' }}>Email Transmitted!</h3>
+                <p className="body-sm mute mt-sm mb-lg">
+                  The customized contract signature invitation has been successfully sent to <strong>{clientEmail}</strong>.
+                </p>
+
+                {mailPreviewLink ? (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                    <div style={{
+                      background: 'rgba(59, 158, 255, 0.05)',
+                      border: '1px solid rgba(59, 158, 255, 0.15)',
+                      borderRadius: '8px',
+                      padding: '14px',
+                      fontSize: '12px',
+                      color: 'var(--mute)',
+                      lineHeight: '1.5',
+                      textAlign: 'left'
+                    }}>
+                      💡 <strong>Developer Test Mode:</strong> Ethereal SMTP captured the email. Click below to view the actual received message, template layout, and check the signature link.
+                    </div>
+                    <a 
+                      href={mailPreviewLink} 
+                      target="_blank" 
+                      rel="noopener noreferrer" 
+                      className="button-primary w-full"
+                      style={{ 
+                        height: '42px', 
+                        display: 'flex', 
+                        alignItems: 'center', 
+                        justifyContent: 'center',
+                        textDecoration: 'none',
+                        background: 'var(--accent-blue)',
+                        color: 'black',
+                        fontWeight: 600
+                      }}
+                    >
+                      ✉️ View Received Email (Test Inbox)
+                    </a>
+                    <button
+                      onClick={() => {
+                        setShowEmailModal(false);
+                        setSendSuccess(false);
+                        setMailPreviewLink(null);
+                        navigate('/dashboard');
+                      }}
+                      className="button-outline w-full"
+                      style={{ height: '42px' }}
+                    >
+                      Close & Return to Dashboard
+                    </button>
+                  </div>
+                ) : (
+                  <p className="caption mute">Redirecting you to the dashboard...</p>
+                )}
+              </div>
+            ) : (
+              <div>
+                <h3 className="heading-md" style={{ marginBottom: '4px', fontSize: '22px', letterSpacing: '-0.5px' }}>Send Signature Request</h3>
+                <p className="caption mute mb-lg">Draft a customized email notification containing a secure signing link for your client.</p>
+
+                {ownerPlan === 'Free' && (
+                  <div style={{
+                    background: 'rgba(255, 128, 31, 0.08)',
+                    border: '1px solid rgba(255, 128, 31, 0.2)',
+                    borderRadius: '8px',
+                    padding: '12px 16px',
+                    marginBottom: '20px',
+                    fontSize: '12px',
+                    color: 'var(--accent-orange)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '8px'
+                  }}>
+                    <span>🔒</span>
+                    <span>
+                      {currentUser?.email === 'murliprajapati228@gmail.com' ? (
+                        <>
+                          <strong>Free Plan Restriction:</strong> Custom templates and content editing are locked. As the Owner, switch to <strong>Starter</strong> or higher on the Home page pricing grid to customize emails.
+                        </>
+                      ) : (
+                        <>
+                          <strong>Free Plan Restriction:</strong> Custom templates and content editing are locked. Upgrade to <strong>Starter</strong> or higher to customize emails.
+                        </>
+                      )}
+                    </span>
+                  </div>
+                )}
+
+                <form onSubmit={executeSendEmail} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                  <div style={{ display: 'flex', gap: '16px' }}>
+                    <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                      <label className="caption mute font-medium">Client Email Address</label>
+                      <input
+                        type="email"
+                        required
+                        className="text-input"
+                        placeholder="client@company.com"
+                        value={clientEmail}
+                        onChange={(e) => setClientEmail(e.target.value)}
+                        style={{ background: 'rgba(255,255,255,0.02)', borderColor: 'rgba(255,255,255,0.08)' }}
+                      />
+                    </div>
+                    
+                    <div style={{ width: '180px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                      <label className="caption mute font-medium">Select Template</label>
+                      <select
+                        value={selectedTemplate}
+                        onChange={(e) => handleTemplateChange(e.target.value as any)}
+                        className="text-input"
+                        disabled={ownerPlan === 'Free'}
+                        style={{ 
+                          background: 'rgba(10,10,12,0.95)', 
+                          color: 'var(--ink)', 
+                          borderColor: 'rgba(255,255,255,0.08)', 
+                          cursor: ownerPlan === 'Free' ? 'not-allowed' : 'pointer',
+                          opacity: ownerPlan === 'Free' ? 0.5 : 1
+                        }}
+                      >
+                        <option value="standard">Standard Request</option>
+                        <option value="invoice">Invoice Approval</option>
+                        <option value="nda">Mutual NDA</option>
+                        <option value="retainer">Service Retainer</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                    <label className="caption mute font-medium">Subject Line</label>
+                    <input
+                      type="text"
+                      required
+                      className="text-input"
+                      placeholder="Signature Request"
+                      value={emailSubject}
+                      onChange={(e) => setEmailSubject(e.target.value)}
+                      disabled={ownerPlan === 'Free'}
+                      style={{ 
+                        background: 'rgba(255,255,255,0.02)', 
+                        borderColor: 'rgba(255,255,255,0.08)',
+                        cursor: ownerPlan === 'Free' ? 'not-allowed' : 'text',
+                        opacity: ownerPlan === 'Free' ? 0.5 : 1
+                      }}
+                    />
+                  </div>
+
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                    <label className="caption mute font-medium">Message Body</label>
+                    <textarea
+                      required
+                      rows={5}
+                      className="text-input"
+                      placeholder="Add customized message for your client..."
+                      value={emailBody}
+                      onChange={(e) => setEmailBody(e.target.value)}
+                      disabled={ownerPlan === 'Free'}
+                      style={{ 
+                        background: 'rgba(255,255,255,0.02)', 
+                        borderColor: 'rgba(255,255,255,0.08)', 
+                        resize: 'none', 
+                        fontFamily: 'inherit',
+                        fontSize: '13px',
+                        lineHeight: '1.5',
+                        padding: '12px',
+                        cursor: ownerPlan === 'Free' ? 'not-allowed' : 'text',
+                        opacity: ownerPlan === 'Free' ? 0.5 : 1
+                      }}
+                    />
+                  </div>
+
+                  <div style={{ 
+                    background: 'rgba(255,255,255,0.02)', 
+                    border: '1px solid var(--hairline)', 
+                    borderRadius: '8px', 
+                    padding: '12px',
+                    fontSize: '11px',
+                    color: 'var(--mute)',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '4px'
+                  }}>
+                    <span style={{ fontWeight: 500, color: 'var(--ink)' }}>🔗 System-Injected Button:</span>
+                    <span>A prominent <strong>"Review & Sign Agreement"</strong> button leading to the client signing page will be appended automatically.</span>
+                  </div>
+
+                  <div style={{ display: 'flex', gap: '12px', marginTop: '12px' }}>
+                    <button
+                      type="submit"
+                      disabled={isSending}
+                      className="button-primary"
+                      style={{ flex: 1, height: '42px' }}
+                    >
+                      {isSending ? 'Sending Request...' : 'Send Signature Invitation'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setShowEmailModal(false)}
+                      className="button-outline"
+                      style={{ height: '42px', padding: '0 20px' }}
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </form>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {showLinkModal && (
+        <div className="modal-overlay" style={{ background: 'rgba(0,0,0,0.85)', backdropFilter: 'blur(12px)', zIndex: 9999 }} onClick={() => { setShowLinkModal(false); setLinkSuccess(false); setGeneratedLink(''); }}>
+          <div
+            className="modal-card"
+            style={{
+              maxWidth: '460px',
+              padding: '32px',
+              position: 'relative',
+              background: 'rgba(10, 10, 12, 0.96)',
+              border: '1px solid rgba(255, 255, 255, 0.08)'
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              onClick={() => { setShowLinkModal(false); setLinkSuccess(false); setGeneratedLink(''); }}
+              style={{ position: 'absolute', top: '20px', right: '20px', color: 'var(--mute)', display: 'flex', alignItems: 'center', justifyContent: 'center', width: '32px', height: '32px', borderRadius: '50%', background: 'rgba(255,255,255,0.03)', border: '1px solid var(--hairline)' }}
+              className="button-ghost"
+            >
+              <X size={16} />
+            </button>
+
+            {linkSuccess ? (
+              <div style={{ textAlign: 'center', padding: '16px 0' }}>
+                <div style={{ background: 'rgba(17, 255, 153, 0.05)', width: '64px', height: '64px', borderRadius: '16px', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 24px', border: '1px solid rgba(17, 255, 153, 0.2)' }}>
+                  <span style={{ fontSize: '28px' }}>🔗</span>
+                </div>
+                <h3 className="heading-md" style={{ fontSize: '22px', color: 'var(--accent-green)', letterSpacing: '-0.5px' }}>Link Generated!</h3>
+                <p className="caption mute mt-sm mb-lg">
+                  The secure client signing link is ready. Copy it below to share it with your client.
+                </p>
+
+                <div style={{ display: 'flex', gap: '8px', marginBottom: '24px' }}>
+                  <input
+                    type="text"
+                    readOnly
+                    className="text-input"
+                    value={generatedLink}
+                    style={{ flex: 1, background: 'rgba(255,255,255,0.02)', borderColor: 'rgba(255,255,255,0.08)', fontSize: '13px' }}
+                  />
+                  <button
+                    onClick={() => {
+                      navigator.clipboard.writeText(generatedLink);
+                      alert("Signing link copied to clipboard!");
+                    }}
+                    className="button-primary"
+                    style={{ height: '40px', padding: '0 16px', fontSize: '13px' }}
+                  >
+                    Copy
+                  </button>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowLinkModal(false);
+                    setLinkSuccess(false);
+                    setGeneratedLink('');
+                    navigate('/dashboard');
+                  }}
+                  className="button-outline w-full"
+                  style={{ height: '42px' }}
+                >
+                  Return to Dashboard
+                </button>
+              </div>
+            ) : (
+              <div>
+                <h3 className="heading-md" style={{ marginBottom: '4px', fontSize: '22px', letterSpacing: '-0.5px' }}>Generate Signing Link</h3>
+                <p className="caption mute mb-lg">Generate a secure signing URL for your client to sign the document manually.</p>
+
+                <form onSubmit={executeGenerateLink} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                    <label className="caption mute font-medium">Client Email Address</label>
+                    <input
+                      type="email"
+                      required
+                      className="text-input"
+                      placeholder="client@company.com"
+                      value={clientEmail}
+                      onChange={(e) => setClientEmail(e.target.value)}
+                      style={{ background: 'rgba(255,255,255,0.02)', borderColor: 'rgba(255,255,255,0.08)' }}
+                    />
+                  </div>
+
+                  <div style={{ 
+                    background: 'rgba(255,255,255,0.02)', 
+                    border: '1px solid var(--hairline)', 
+                    borderRadius: '8px', 
+                    padding: '12px',
+                    fontSize: '11px',
+                    color: 'var(--mute)',
+                    marginTop: '8px'
+                  }}>
+                    <span>Note: No email invitation will be transmitted. You will receive a secure signature link to share directly.</span>
+                  </div>
+
+                  <div style={{ display: 'flex', gap: '12px', marginTop: '16px' }}>
+                    <button
+                      type="submit"
+                      disabled={isGeneratingLink}
+                      className="button-primary"
+                      style={{ flex: 1, height: '42px' }}
+                    >
+                      {isGeneratingLink ? 'Generating Link...' : 'Generate Secure Link'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => { setShowLinkModal(false); setLinkSuccess(false); setGeneratedLink(''); }}
+                      className="button-outline"
+                      style={{ height: '42px', padding: '0 20px' }}
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </form>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}

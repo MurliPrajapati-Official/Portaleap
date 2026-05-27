@@ -1,0 +1,178 @@
+-- Run this in your Supabase SQL Editor to upgrade your DB for Phase B SaaS Infrastructure
+
+-- 1. Create Workspaces Table
+CREATE TABLE IF NOT EXISTS workspaces (
+  id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+  name TEXT NOT NULL,
+  owner_id UUID REFERENCES auth.users(id) ON DELETE CASCADE NOT NULL,
+  created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
+);
+
+-- 2. Create Workspace Members Table (RBAC)
+CREATE TABLE IF NOT EXISTS workspace_members (
+  id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+  workspace_id UUID REFERENCES workspaces(id) ON DELETE CASCADE NOT NULL,
+  user_id UUID REFERENCES auth.users(id) ON DELETE SET NULL,
+  email TEXT NOT NULL,
+  role TEXT NOT NULL DEFAULT 'Member', -- 'Owner', 'Admin', 'Member', 'Viewer'
+  status TEXT NOT NULL DEFAULT 'Pending', -- 'Active', 'Pending'
+  created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL,
+  UNIQUE(workspace_id, email)
+);
+
+-- 3. Create Subscriptions Table (Cache active workspace plan tier)
+CREATE TABLE IF NOT EXISTS workspace_subscriptions (
+  id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+  workspace_id UUID REFERENCES workspaces(id) ON DELETE CASCADE UNIQUE NOT NULL,
+  plan TEXT NOT NULL DEFAULT 'Free', -- 'Free', 'Starter', 'Agency'
+  status TEXT NOT NULL DEFAULT 'Active', -- 'Active', 'Past Due', 'Canceled'
+  expires_at TIMESTAMP WITH TIME ZONE,
+  updated_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
+);
+
+-- 4. Create Subscription Requests Table (For Manual UPI / PayPal status processing)
+CREATE TABLE IF NOT EXISTS subscription_requests (
+  id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+  workspace_id UUID REFERENCES workspaces(id) ON DELETE CASCADE NOT NULL,
+  user_id UUID REFERENCES auth.users(id) ON DELETE SET NULL,
+  plan TEXT NOT NULL, -- 'Starter', 'Agency'
+  payment_method TEXT NOT NULL, -- 'UPI', 'PayPal'
+  transaction_id TEXT NOT NULL UNIQUE, -- UTR transaction ID or PayPal ID
+  status TEXT NOT NULL DEFAULT 'Pending', -- 'Pending', 'Approved', 'Rejected'
+  created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
+);
+
+-- 5. Add Workspace Scope to Documents & Templates
+ALTER TABLE documents ADD COLUMN IF NOT EXISTS workspace_id UUID REFERENCES workspaces(id) ON DELETE CASCADE;
+ALTER TABLE templates ADD COLUMN IF NOT EXISTS workspace_id UUID REFERENCES workspaces(id) ON DELETE CASCADE;
+
+-- 6. Enable Row Level Security (RLS)
+ALTER TABLE workspaces ENABLE ROW LEVEL SECURITY;
+ALTER TABLE workspace_members ENABLE ROW LEVEL SECURITY;
+ALTER TABLE workspace_subscriptions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE subscription_requests ENABLE ROW LEVEL SECURITY;
+
+-- 7. RLS Policies for Workspaces
+CREATE POLICY "Users can view workspaces they are member of" ON workspaces
+  FOR SELECT USING (
+    auth.uid() = owner_id OR 
+    EXISTS (
+      SELECT 1 FROM workspace_members 
+      WHERE workspace_members.workspace_id = workspaces.id 
+      AND workspace_members.email = auth.jwt() ->> 'email' 
+      AND workspace_members.status = 'Active'
+    )
+  );
+
+CREATE POLICY "Owners can manage workspaces" ON workspaces
+  FOR ALL USING (auth.uid() = owner_id);
+
+-- 8. RLS Policies for Workspace Members
+CREATE POLICY "Members can view workspace members list" ON workspace_members
+  FOR SELECT USING (
+    EXISTS (
+      SELECT 1 FROM workspaces 
+      WHERE workspaces.id = workspace_members.workspace_id 
+      AND (
+        workspaces.owner_id = auth.uid() OR 
+        EXISTS (
+          SELECT 1 FROM workspace_members m 
+          WHERE m.workspace_id = workspaces.id 
+          AND m.email = auth.jwt() ->> 'email' 
+          AND m.status = 'Active'
+        )
+      )
+    )
+  );
+
+CREATE POLICY "Workspace Admins/Owners can manage members" ON workspace_members
+  FOR ALL USING (
+    EXISTS (
+      SELECT 1 FROM workspaces 
+      WHERE workspaces.id = workspace_members.workspace_id 
+      AND workspaces.owner_id = auth.uid()
+    ) OR EXISTS (
+      SELECT 1 FROM workspace_members m 
+      WHERE m.workspace_id = workspace_members.workspace_id 
+      AND m.email = auth.jwt() ->> 'email' 
+      AND m.role IN ('Owner', 'Admin') 
+      AND m.status = 'Active'
+    )
+  );
+
+-- 9. RLS Policies for Workspace Subscriptions
+CREATE POLICY "Members can read workspace subscription info" ON workspace_subscriptions
+  FOR SELECT USING (
+    EXISTS (
+      SELECT 1 FROM workspaces 
+      WHERE workspaces.id = workspace_subscriptions.workspace_id 
+      AND (
+        workspaces.owner_id = auth.uid() OR 
+        EXISTS (
+          SELECT 1 FROM workspace_members 
+          WHERE workspace_members.workspace_id = workspaces.id 
+          AND workspace_members.email = auth.jwt() ->> 'email' 
+          AND workspace_members.status = 'Active'
+        )
+      )
+    )
+  );
+
+-- 10. RLS Policies for Subscription Requests (Manual Approval Queue)
+CREATE POLICY "Users can submit subscription requests" ON subscription_requests
+  FOR INSERT WITH CHECK (auth.uid() = user_id);
+
+CREATE POLICY "Users can view their own requests" ON subscription_requests
+  FOR SELECT USING (auth.uid() = user_id);
+
+-- Murli Prajapati (or any system owner) can view and approve all requests
+CREATE POLICY "Site owner can manage all subscription requests" ON subscription_requests
+  FOR ALL USING (
+    auth.jwt() ->> 'email' = 'murliprajapati228@gmail.com'
+  );
+
+-- 11. Update Documents RLS for Workspaces
+DROP POLICY IF EXISTS "Users can manage own documents" ON documents;
+CREATE POLICY "Workspace members can manage documents" ON documents
+  FOR ALL USING (
+    EXISTS (
+      SELECT 1 FROM workspaces 
+      WHERE workspaces.id = documents.workspace_id 
+      AND (
+        workspaces.owner_id = auth.uid() OR 
+        EXISTS (
+          SELECT 1 FROM workspace_members 
+          WHERE workspace_members.workspace_id = workspaces.id 
+          AND workspace_members.email = auth.jwt() ->> 'email' 
+          AND workspace_members.status = 'Active' 
+          AND workspace_members.role IN ('Owner', 'Admin', 'Member')
+        )
+      )
+    )
+  );
+
+-- Helper triggers to automatically sync workspace creation with owner membership
+CREATE OR REPLACE FUNCTION public.handle_new_workspace()
+RETURNS TRIGGER AS $$
+BEGIN
+  -- Insert owner as member
+  INSERT INTO public.workspace_members (workspace_id, user_id, email, role, status)
+  VALUES (
+    NEW.id, 
+    NEW.owner_id, 
+    (SELECT email FROM auth.users WHERE id = NEW.owner_id),
+    'Owner',
+    'Active'
+  );
+
+  -- Create free subscription default
+  INSERT INTO public.workspace_subscriptions (workspace_id, plan, status)
+  VALUES (NEW.id, 'Free', 'Active');
+  
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+
+CREATE OR REPLACE TRIGGER on_workspace_created
+  AFTER INSERT ON public.workspaces
+  FOR EACH ROW EXECUTE FUNCTION public.handle_new_workspace();

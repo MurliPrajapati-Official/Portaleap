@@ -1,0 +1,1902 @@
+import { useState, useEffect, useCallback } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useDropzone } from 'react-dropzone';
+import { db, User, Document, Template, TeamMember, ActivityLog } from '../lib/db';
+import { emailService } from '../lib/email';
+import {
+  FileText,
+  CheckCircle,
+  Clock,
+  UploadCloud,
+  Layers,
+  Users,
+  Activity,
+  UserPlus,
+  Copy,
+  Trash2,
+  X,
+  Palette
+} from 'lucide-react';
+
+
+
+export default function Dashboard() {
+  const navigate = useNavigate();
+  const [docs, setDocs] = useState<Document[]>([]);
+  const [isUploading, setIsUploading] = useState(false);
+  const [activeTab, setActiveTab] = useState<'documents' | 'templates' | 'team' | 'activity' | 'branding' | 'approvals'>('documents');
+
+  // Workspace states
+  const [workspaces, setWorkspaces] = useState<any[]>([]);
+  const [activeWorkspace, setActiveWorkspace] = useState<any>(null);
+  const [pendingRequests, setPendingRequests] = useState<any[]>([]);
+
+  // Roster states
+  const [templates, setTemplates] = useState<Template[]>([]);
+  const [teamMembers, setTeamMembers] = useState<TeamMember[]>([]);
+  const [showInviteModal, setShowInviteModal] = useState(false);
+  const [inviteEmail, setInviteEmail] = useState('');
+  const [inviteRole, setInviteRole] = useState<'Admin' | 'Member' | 'Viewer'>('Member');
+  const [inviteStep, setInviteStep] = useState<'form' | 'sent'>('form');
+  const [lastInviteData, setLastInviteData] = useState<{
+    email: string;
+    name: string;
+    role: string;
+    url: string;
+  } | null>(null);
+
+  // Log states
+  const [activities, setActivities] = useState<ActivityLog[]>([]);
+  const [currentUser, setCurrentUser] = useState<User | null>(null);
+  const [currentPlan, setCurrentPlan] = useState<string>('Free');
+  const [showUpgradeModal, setShowUpgradeModal] = useState(false);
+  const [sentDocsCount, setSentDocsCount] = useState<number>(0);
+
+  // Branding states
+  const [brandingLogo, setBrandingLogo] = useState('');
+  const [brandingEmail, setBrandingEmail] = useState('');
+  const [isBrandingSaving, setIsBrandingSaving] = useState(false);
+
+  // Analytics and Audit Log filters
+  const [timeRange, setTimeRange] = useState<'1w' | '1m' | '3m' | '5m'>('1m');
+  const [logSearch, setLogSearch] = useState('');
+  const [logFilterType, setLogFilterType] = useState<'all' | 'document' | 'signing' | 'invite' | 'template'>('all');
+
+  const loadData = useCallback(async () => {
+    const user = await db.getUser();
+    setCurrentUser(user);
+    if (!user) return;
+
+    // Load workspaces
+    const wsList = await db.getWorkspaces();
+    setWorkspaces(wsList);
+    const active = await db.getActiveWorkspace();
+    setActiveWorkspace(active);
+
+    if (active) {
+      const plan = await db.getUserPlan(user.id);
+      setCurrentPlan(plan);
+
+      const sentCount = await db.getSentDocumentsCount(user.id);
+      setSentDocsCount(sentCount);
+
+      const settings = await db.getBrandingSettings(user.id);
+      setBrandingLogo(settings.logoUrl || '');
+      setBrandingEmail(settings.email || '');
+
+      const docsList = await db.getDocuments();
+      setDocs(docsList);
+
+      const templatesList = await db.getTemplates();
+      setTemplates(templatesList);
+
+      const teamList = await db.getTeamMembers();
+      setTeamMembers(teamList);
+
+      const logsList = await db.getActivityLogs();
+      setActivities(logsList);
+
+      if (user.email === 'murliprajapati228@gmail.com') {
+        const reqs = await db.getPendingSubscriptionRequests();
+        setPendingRequests(reqs);
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    loadData();
+
+    const handleSwitch = () => {
+      loadData();
+    };
+
+    window.addEventListener('workspace-switched', handleSwitch);
+    window.addEventListener('plan-updated', handleSwitch);
+
+    // Setup visual status polling loop on localhost
+    const intervalId = setInterval(async () => {
+      const freshDocs = await db.getDocuments();
+      setDocs(freshDocs);
+
+      const user = await db.getUser();
+      if (user?.email === 'murliprajapati228@gmail.com') {
+        const reqs = await db.getPendingSubscriptionRequests();
+        setPendingRequests(reqs);
+      }
+    }, 4000);
+
+    return () => {
+      window.removeEventListener('workspace-switched', handleSwitch);
+      window.removeEventListener('plan-updated', handleSwitch);
+      clearInterval(intervalId);
+    };
+  }, [loadData]);
+
+  const copySentLink = async (docId: string) => {
+    try {
+      const recs = await db.getRecipients(docId);
+      if (recs && recs.length > 0) {
+        const token = recs[0].token;
+        const baseUrl = window.location.origin;
+        let url = `${baseUrl}/sign?token=${token}`;
+        
+        if (currentUser) {
+          const plan = await db.getUserPlan(currentUser.id);
+          const settings = await db.getBrandingSettings(currentUser.id);
+          if (plan !== 'Free') {
+            url += `&plan=${plan}`;
+            if (settings.email) {
+              url += `&email=${encodeURIComponent(settings.email)}`;
+            }
+            if (settings.logoUrl && !settings.logoUrl.startsWith('data:image/')) {
+              url += `&logo=${encodeURIComponent(settings.logoUrl)}`;
+            }
+          }
+        }
+        
+        await navigator.clipboard.writeText(url);
+
+        // Log event
+        const newLog = await db.addActivityLog({
+          event: `Signing link generated and copied for Document ID: ${docId}`,
+          type: 'document'
+        });
+        setActivities(prev => [newLog, ...prev]);
+
+        alert("Client signing link copied to clipboard!");
+      } else {
+        alert("No recipient found for this document.");
+      }
+    } catch (err) {
+      console.error(err);
+      alert("Failed to copy signing link.");
+    }
+  };
+
+  const deleteDocument = async (docId: string) => {
+    if (!window.confirm("Are you sure you want to delete this document?")) return;
+    try {
+      await db.deleteDocument(docId);
+      setDocs(prev => prev.filter(d => d.id !== docId));
+
+      const newLog = await db.addActivityLog({
+        event: `Draft document deleted from active repository`,
+        type: 'document'
+      });
+      setActivities(prev => [newLog, ...prev]);
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  const onDrop = useCallback(async (acceptedFiles: File[]) => {
+    const file = acceptedFiles[0];
+    if (!file) return;
+
+    setIsUploading(true);
+    try {
+      const user = await db.getUser();
+      if (!user) {
+        alert("Please log in first");
+        setIsUploading(false);
+        return;
+      }
+
+      const fileUrl = await db.uploadPdf(file);
+      const doc = await db.createDocument(user.id, file.name.replace('.pdf', ''), fileUrl);
+      setDocs(prev => [...prev, doc]);
+
+      // Update activity logs
+      const newLog = await db.addActivityLog({
+        event: `New document "${doc.title}" uploaded to active workspace`,
+        type: 'document'
+      });
+      setActivities(prev => [newLog, ...prev]);
+
+      navigate(`/builder/${doc.id}`);
+    } catch (err: any) {
+      console.error(err);
+      alert(`Failed to upload document: ${err.message || String(err)}`);
+    } finally {
+      setIsUploading(false);
+    }
+  }, [navigate]);
+
+  const { getRootProps, getInputProps, isDragActive } = useDropzone({
+    onDrop,
+    accept: { 'application/pdf': ['.pdf'] },
+    maxFiles: 1
+  });
+
+  const [isUploadingLogo, setIsUploadingLogo] = useState(false);
+
+  const onLogoDrop = useCallback(async (acceptedFiles: File[]) => {
+    const file = acceptedFiles[0];
+    if (!file) return;
+    setIsUploadingLogo(true);
+    try {
+      const url = await db.uploadLogo(file);
+      setBrandingLogo(url);
+    } catch (err: any) {
+      console.error(err);
+      alert("Failed to upload logo: " + err.message);
+    } finally {
+      setIsUploadingLogo(false);
+    }
+  }, []);
+
+  const {
+    getRootProps: getLogoRootProps,
+    getInputProps: getLogoInputProps,
+    isDragActive: isLogoDragActive
+  } = useDropzone({
+    onDrop: onLogoDrop,
+    accept: { 'image/png': ['.png'], 'image/jpeg': ['.jpg', '.jpeg'] },
+    maxFiles: 1
+  });
+
+  const getStatusColor = (status: string) => {
+    if (status === 'Sent') return 'var(--accent-orange)';
+    if (status === 'Signed') return 'var(--accent-green)';
+    return 'var(--mute)';
+  };
+
+  // Clone Template Action
+  const handleUseTemplate = async (templateName: string) => {
+    try {
+      const user = await db.getUser();
+      if (!user) {
+        alert("Please log in to use templates");
+        return;
+      }
+
+      const clonedTitle = `${templateName} (Cloned Draft)`;
+      const doc = await db.createDocument(user.id, clonedTitle);
+
+      // Seed a few default tags for template preview
+      await db.addTag(doc.id, 'signature', 120, 720, 160, 48, 1);
+      await db.addTag(doc.id, 'date', 340, 720, 140, 36, 1);
+      await db.addTag(doc.id, 'text', 120, 640, 200, 36, 1);
+
+      // Update logs
+      const newLog = await db.addActivityLog({
+        event: `Template contract "${templateName}" successfully cloned and saved as Draft`,
+        type: 'template'
+      });
+      setActivities(prev => [newLog, ...prev]);
+
+      // Redirect to builder
+      navigate(`/builder/${doc.id}`);
+    } catch (err: any) {
+      console.error(err);
+      alert("Failed to clone contract template: " + err.message);
+    }
+  };
+
+  // Roster Invitation Action
+  const handleInviteSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (currentPlan === 'Free') {
+      alert("You cannot add team members on the Free plan. Please upgrade your subscription.");
+      return;
+    }
+    
+    const currentMemberCount = teamMembers.length;
+    const maxMembers = currentPlan === 'Starter' ? 1 : currentPlan === 'Agency' ? 5 : currentPlan === 'Business' ? 10 : 0;
+    
+    if (currentMemberCount >= maxMembers) {
+      alert(`Roster Limit Reached: Your current plan (${currentPlan}) only allows up to ${maxMembers} team member(s). Please upgrade your subscription to add more colleagues.`);
+      return;
+    }
+
+    if (!inviteEmail) {
+      alert("Please fill in email address.");
+      return;
+    }
+
+    const emailName = inviteEmail.split('@')[0];
+    const derivedName = emailName.charAt(0).toUpperCase() + emailName.slice(1);
+
+    const newColleague: Omit<TeamMember, 'id'> = { name: derivedName, email: inviteEmail, role: inviteRole, status: 'Pending' };
+    db.addTeamMember(newColleague).then(member => {
+      setTeamMembers(prev => [...prev, member]);
+      
+      // Generate actual join invitation link
+      const baseUrl = window.location.origin;
+      const inviteUrl = `${baseUrl}/join?email=${encodeURIComponent(inviteEmail)}&name=${encodeURIComponent(derivedName)}&role=${inviteRole}`;
+      
+      // Send invitation email
+      emailService.sendTeamInviteEmail(inviteEmail, derivedName, inviteUrl);
+      
+      setLastInviteData({
+        email: inviteEmail,
+        name: derivedName,
+        role: inviteRole,
+        url: inviteUrl
+      });
+      setInviteStep('sent');
+    });
+
+    // Update Activity timeline
+    const newLog: Omit<ActivityLog, 'id' | 'time'> = { event: `Invitation link generated & sent to team invitee: ${inviteEmail}`, type: 'invite' };
+    db.addActivityLog(newLog).then(log => setActivities(prev => [log, ...prev]));
+
+    // Reset form field
+    setInviteEmail('');
+  };
+
+  const getPlanLimit = (plan: string): number => {
+    if (plan === 'Free') return 5;
+    if (plan === 'Starter') return 100;
+    return Infinity;
+  };
+
+  const limit = getPlanLimit(currentPlan);
+
+  return (
+    <section className="page-section active">
+      <div className="dashboard-header" style={{ marginBottom: '32px', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', flexWrap: 'wrap', gap: '16px' }}>
+        <div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '16px', flexWrap: 'wrap' }}>
+            <h2 className="display-xl" style={{ margin: 0 }}>Dashboard</h2>
+            
+            {/* Workspace Switcher */}
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', background: 'rgba(255,255,255,0.03)', border: '1px solid var(--hairline)', padding: '6px 12px', borderRadius: '8px' }}>
+              <span className="caption mute" style={{ fontSize: '10px', fontWeight: 600, letterSpacing: '0.5px' }}>WORKSPACE:</span>
+              <select
+                value={activeWorkspace?.id || ''}
+                onChange={async (e) => {
+                  const val = e.target.value;
+                  if (val === '__new__') {
+                    const name = prompt("Enter new workspace name:");
+                    if (name?.trim()) {
+                      await db.createWorkspace(name.trim());
+                    }
+                  } else {
+                    await db.switchWorkspace(val);
+                  }
+                }}
+                style={{
+                  background: 'transparent',
+                  color: 'var(--ink)',
+                  border: 'none',
+                  fontSize: '13px',
+                  fontWeight: 600,
+                  outline: 'none',
+                  cursor: 'pointer'
+                }}
+              >
+                {workspaces.map(w => (
+                  <option key={w.id} value={w.id} style={{ background: '#0a0a0c', color: 'var(--ink)' }}>
+                    {w.name}
+                  </option>
+                ))}
+                <option value="__new__" style={{ background: '#0a0a0c', color: 'var(--accent-blue)', fontWeight: 'bold' }}>
+                  + Create Workspace
+                </option>
+              </select>
+            </div>
+          </div>
+          <p className="caption mute mt-xs">Manage onboarding pipelines, templates, and team workflows.</p>
+        </div>
+
+        {/* Document Usage Tracker */}
+        <div style={{
+          background: 'rgba(255, 255, 255, 0.02)',
+          border: '1px solid var(--hairline)',
+          borderRadius: '12px',
+          padding: '12px 18px',
+          minWidth: '220px',
+          backdropFilter: 'blur(10px)',
+          boxShadow: '0 4px 12px rgba(0, 0, 0, 0.1)'
+        }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
+            <span className="caption mute font-medium" style={{ fontSize: '11px', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Document Usage</span>
+            <span className="body-sm font-medium" style={{ color: 'var(--ink)' }}>
+              {sentDocsCount}{limit === Infinity ? '' : ` / ${limit}`}
+            </span>
+          </div>
+          
+          {limit !== Infinity ? (
+            <>
+              {/* Progress Bar */}
+              <div style={{ width: '100%', height: '4px', background: 'rgba(255,255,255,0.06)', borderRadius: '2px', overflow: 'hidden', marginBottom: '4px' }}>
+                <div style={{
+                  width: `${Math.min(100, (sentDocsCount / limit) * 100)}%`,
+                  height: '100%',
+                  background: (sentDocsCount / limit) >= 0.9 ? 'var(--accent-red)' : (sentDocsCount / limit) >= 0.7 ? 'var(--accent-orange)' : 'var(--accent-blue)',
+                  borderRadius: '2px',
+                  transition: 'width 0.3s ease'
+                }} />
+              </div>
+              <p className="caption mute" style={{ fontSize: '10px', margin: 0 }}>
+                {currentPlan} plan limit
+              </p>
+            </>
+          ) : (
+            <p className="caption mute" style={{ fontSize: '10px', margin: 0, color: 'var(--accent-green)' }}>
+              ✓ Unlimited documents on {currentPlan} plan
+            </p>
+          )}
+        </div>
+      </div>
+
+      {/* Glassmorphic Navigation Tabs */}
+      <div style={{ maxWidth: '1000px', margin: '0 auto', padding: '0 var(--xl)' }}>
+        <div style={{
+          display: 'flex',
+          gap: '8px',
+          background: 'rgba(255, 255, 255, 0.02)',
+          padding: '6px',
+          borderRadius: '12px',
+          border: '1px solid var(--hairline)',
+          marginBottom: '40px',
+          width: 'fit-content'
+        }}>
+          <button
+            onClick={() => setActiveTab('documents')}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '8px',
+              height: '38px',
+              padding: '0 16px',
+              borderRadius: '8px',
+              fontSize: '13px',
+              fontWeight: 500,
+              transition: 'all 0.2s',
+              background: activeTab === 'documents' ? 'var(--primary)' : 'transparent',
+              color: activeTab === 'documents' ? 'var(--primary-on)' : 'var(--mute)',
+              border: 'none',
+              cursor: 'pointer'
+            }}
+          >
+            <FileText size={16} /> Documents
+          </button>
+          <button
+            onClick={() => setActiveTab('templates')}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '8px',
+              height: '38px',
+              padding: '0 16px',
+              borderRadius: '8px',
+              fontSize: '13px',
+              fontWeight: 500,
+              transition: 'all 0.2s',
+              background: activeTab === 'templates' ? 'var(--primary)' : 'transparent',
+              color: activeTab === 'templates' ? 'var(--primary-on)' : 'var(--mute)',
+              border: 'none',
+              cursor: 'pointer'
+            }}
+          >
+            <Layers size={16} /> Templates
+          </button>
+          <button
+            onClick={() => setActiveTab('team')}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '8px',
+              height: '38px',
+              padding: '0 16px',
+              borderRadius: '8px',
+              fontSize: '13px',
+              fontWeight: 500,
+              transition: 'all 0.2s',
+              background: activeTab === 'team' ? 'var(--primary)' : 'transparent',
+              color: activeTab === 'team' ? 'var(--primary-on)' : 'var(--mute)',
+              border: 'none',
+              cursor: 'pointer'
+            }}
+          >
+            <Users size={16} /> Team Members
+          </button>
+          <button
+            onClick={() => setActiveTab('activity')}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '8px',
+              height: '38px',
+              padding: '0 16px',
+              borderRadius: '8px',
+              fontSize: '13px',
+              fontWeight: 500,
+              transition: 'all 0.2s',
+              background: activeTab === 'activity' ? 'var(--primary)' : 'transparent',
+              color: activeTab === 'activity' ? 'var(--primary-on)' : 'var(--mute)',
+              border: 'none',
+              cursor: 'pointer'
+            }}
+          >
+            <Activity size={16} /> Activity Logs
+          </button>
+          <button
+            onClick={() => setActiveTab('branding')}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '8px',
+              height: '38px',
+              padding: '0 16px',
+              borderRadius: '8px',
+              fontSize: '13px',
+              fontWeight: 500,
+              transition: 'all 0.2s',
+              background: activeTab === 'branding' ? 'var(--primary)' : 'transparent',
+              color: activeTab === 'branding' ? 'var(--primary-on)' : 'var(--mute)',
+              border: 'none',
+              cursor: 'pointer'
+            }}
+          >
+            <Palette size={16} /> Custom Branding
+          </button>
+          
+          {currentUser?.email === 'murliprajapati228@gmail.com' && (
+            <button
+              onClick={() => setActiveTab('approvals')}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '8px',
+                height: '38px',
+                padding: '0 16px',
+                borderRadius: '8px',
+                fontSize: '13px',
+                fontWeight: 500,
+                transition: 'all 0.2s',
+                background: activeTab === 'approvals' ? 'var(--accent-orange)' : 'transparent',
+                color: activeTab === 'approvals' ? 'black' : 'var(--mute)',
+                border: 'none',
+                cursor: 'pointer'
+              }}
+            >
+              👑 UPI Approvals ({pendingRequests.length})
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Tab Renderings */}
+
+      {/* 1. DOCUMENTS TAB */}
+      {activeTab === 'documents' && (
+        <div className="dashboard-grid" style={{ animation: 'fadeIn 0.25s ease-out' }}>
+          <div {...getRootProps()} className="doc-card" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', borderStyle: 'dashed', borderColor: isDragActive ? 'var(--accent-blue)' : 'var(--hairline-strong)', cursor: 'pointer', background: isDragActive ? 'rgba(59, 158, 255, 0.05)' : 'var(--surface-card)' }}>
+            <input {...getInputProps()} />
+            {isUploading ? (
+              <p className="mute">Uploading...</p>
+            ) : (
+              <>
+                <UploadCloud size={32} className="mute mb-sm" />
+                <h3 className="heading-sm">Upload Document</h3>
+                <p className="caption mute text-center mt-xs">Drag & drop a PDF here, or click to select</p>
+              </>
+            )}
+          </div>
+
+          {docs.map(doc => {
+            const isOwner = doc.owner_id === currentUser?.id;
+            return (
+              <div 
+                className="doc-card" 
+                key={doc.id} 
+                onClick={() => {
+                  if (isOwner) {
+                    if (doc.status === 'Draft') {
+                      navigate(`/builder/${doc.id}`);
+                    } else {
+                      navigate(`/view/${doc.id}`);
+                    }
+                  } else {
+                    if (doc.status === 'Sent' && doc.recipient_token) {
+                      navigate(`/sign?token=${doc.recipient_token}`);
+                    } else {
+                      navigate(`/view/${doc.id}`);
+                    }
+                  }
+                }}
+                style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', position: 'relative' }}
+              >
+                <div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '12px' }}>
+                    <h3 className="heading-sm" style={{ display: 'flex', alignItems: 'center', gap: '8px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '70%' }}>
+                      <FileText size={18} style={{ flexShrink: 0 }} /> {doc.title}
+                    </h3>
+                    <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
+                      {!isOwner && (
+                        <span className="badge-pill" style={{ margin: 0, background: 'rgba(59, 158, 255, 0.1)', color: 'var(--accent-blue)', border: '1px solid rgba(59, 158, 255, 0.2)', fontSize: '10px', textTransform: 'uppercase', fontWeight: 'bold' }}>
+                          Received
+                        </span>
+                      )}
+                      <span className="badge-pill" style={{ margin: 0, background: getStatusColor(doc.status), color: 'black', fontSize: '11px', fontWeight: 'bold' }}>
+                        {doc.status}
+                      </span>
+                    </div>
+                  </div>
+                  <p className="caption mute mt-xs">Created: {new Date(doc.created_at).toLocaleDateString()}</p>
+                </div>
+
+                <div className="mt-md" style={{ display: 'flex', gap: '8px', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <div style={{ display: 'flex', gap: '8px' }}>
+                    {isOwner ? (
+                      <>
+                        {doc.status === 'Signed' && (
+                          <button className="button-ghost" style={{ height: '28px', fontSize: '12px', padding: '4px 8px' }} onClick={(e) => { e.stopPropagation(); navigate(`/view/${doc.id}`); }}>
+                            <CheckCircle size={14} style={{ marginRight: '4px', color: 'var(--accent-green)' }} /> View Signed
+                          </button>
+                        )}
+                        {doc.status === 'Sent' && (
+                          <div style={{ display: 'flex', gap: '6px' }} onClick={(e) => e.stopPropagation()}>
+                            <button className="button-ghost" style={{ height: '28px', fontSize: '12px', padding: '4px 8px' }} onClick={() => navigate(`/view/${doc.id}`)}>
+                              View Doc
+                            </button>
+                            <button className="button-outline" style={{ height: '28px', fontSize: '12px', padding: '4px 8px', borderColor: 'var(--accent-orange)', color: 'var(--accent-orange)' }} onClick={() => copySentLink(doc.id)}>
+                              Copy Link
+                            </button>
+                          </div>
+                        )}
+                        {doc.status === 'Draft' && (
+                          <button className="button-outline" style={{ height: '28px', fontSize: '12px', padding: '4px 8px' }} onClick={(e) => { e.stopPropagation(); navigate(`/builder/${doc.id}`); }}>
+                            <Clock size={14} style={{ marginRight: '4px' }} /> Edit Draft
+                          </button>
+                        )}
+                      </>
+                    ) : (
+                      <>
+                        {doc.status === 'Sent' && doc.recipient_token && (
+                          <button className="button-primary" style={{ height: '28px', fontSize: '12px', padding: '4px 12px' }} onClick={(e) => { e.stopPropagation(); navigate(`/sign?token=${doc.recipient_token}`); }}>
+                            Sign Now
+                          </button>
+                        )}
+                        {doc.status === 'Signed' && (
+                          <button className="button-ghost" style={{ height: '28px', fontSize: '12px', padding: '4px 8px' }} onClick={(e) => { e.stopPropagation(); navigate(`/view/${doc.id}`); }}>
+                            View Document
+                          </button>
+                        )}
+                      </>
+                    )}
+                  </div>
+
+                  {isOwner && (
+                    <button
+                      onClick={(e) => { e.stopPropagation(); deleteDocument(doc.id); }}
+                      style={{ background: 'none', border: 'none', color: 'var(--accent-red)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+                      title="Delete Document"
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* 2. TEMPLATES TAB */}
+      {activeTab === 'templates' && (
+        <div className="dashboard-grid" style={{ animation: 'fadeIn 0.25s ease-out' }}>
+          {templates.map(t => (
+            <div key={t.id} className="doc-card" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', height: '100%' }}>
+              <div>
+                <span className="caption font-medium" style={{ color: 'var(--accent-blue)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>{t.category}</span>
+                <h3 className="heading-sm mt-xs" style={{ fontSize: '18px' }}>{t.name}</h3>
+                <p className="caption mute mt-sm" style={{ lineHeight: '1.5' }}>{t.description}</p>
+              </div>
+              <button className="button-outline w-full mt-lg" onClick={() => handleUseTemplate(t.name)} style={{ height: '34px', fontSize: '12px' }}>
+                <Copy size={12} style={{ marginRight: '6px' }} /> Clone & Edit Template
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+
+{/* 3. TEAM MEMBERS TAB */ }
+{
+  activeTab === 'team' && (
+    <div style={{ maxWidth: '1000px', margin: '0 auto', padding: '0 var(--xl) var(--section)', animation: 'fadeIn 0.25s ease-out' }}>
+      {currentPlan === 'Free' && (
+        <div style={{
+          background: 'rgba(255, 128, 31, 0.03)',
+          border: '1px solid rgba(255, 128, 31, 0.15)',
+          borderRadius: '8px',
+          padding: '16px 20px',
+          marginBottom: '24px',
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          gap: '16px'
+        }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+            <Users size={18} style={{ color: 'var(--accent-orange)' }} />
+            <p className="body-sm mute" style={{ margin: 0 }}>
+              {currentUser?.email === 'murliprajapati228@gmail.com' ? (
+                <>
+                  You are currently testing the <strong>Free Tier</strong> as the site Owner. Switch your plan instantly to test other tiers.
+                </>
+              ) : (
+                <>
+                  You are currently on the <strong>Free Tier</strong>. Upgrade to <strong>Agency</strong> or <strong>Business</strong> to invite team members and collaborate.
+                </>
+              )}
+            </p>
+          </div>
+          <button 
+            className="button-primary" 
+            onClick={() => navigate('/#pricing')}
+            style={{ 
+              height: '30px', 
+              fontSize: '12px', 
+              padding: '0 12px', 
+              background: 'var(--accent-orange)', 
+              color: 'black', 
+              border: 'none',
+              fontWeight: 600,
+              cursor: 'pointer'
+            }}
+          >
+            {currentUser?.email === 'murliprajapati228@gmail.com' ? 'Switch Plan (Owner Bypass)' : 'Upgrade Plan'}
+          </button>
+        </div>
+      )}
+
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
+        <div>
+          <h3 className="heading-sm">Agency Roster</h3>
+          {currentPlan !== 'Free' && (
+            <p className="caption mute mt-xs">
+              Roster slots utilized: <strong>{teamMembers.length}</strong> of <strong>{currentPlan === 'Starter' ? 1 : currentPlan === 'Agency' ? 5 : 10}</strong> slots on {currentPlan} tier.
+            </p>
+          )}
+        </div>
+        <button 
+          className="button-primary" 
+          onClick={() => {
+            if (currentPlan === 'Free') {
+              setShowUpgradeModal(true);
+            } else {
+              setShowInviteModal(true);
+            }
+          }} 
+          style={{ 
+            height: '34px', 
+            fontSize: '13px', 
+            display: 'flex', 
+            alignItems: 'center', 
+            gap: '6px',
+            background: currentPlan === 'Free' ? 'rgba(255,255,255,0.05)' : undefined,
+            color: currentPlan === 'Free' ? 'var(--mute)' : undefined,
+            border: currentPlan === 'Free' ? '1px solid var(--hairline)' : undefined,
+            cursor: 'pointer'
+          }}
+        >
+          <UserPlus size={14} /> Invite Colleague
+        </button>
+      </div>
+
+      <div style={{ background: 'var(--surface-card)', borderRadius: 'var(--rounded-lg)', border: '1px solid var(--hairline)', overflow: 'hidden', opacity: currentPlan === 'Free' ? 0.65 : 1 }}>
+        <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
+          <thead>
+            <tr style={{ borderBottom: '1px solid var(--hairline-strong)', background: 'rgba(255,255,255,0.01)' }}>
+              <th style={{ padding: '16px 20px', fontSize: '12px', color: 'var(--mute)', fontWeight: 600 }}>NAME</th>
+              <th style={{ padding: '16px 20px', fontSize: '12px', color: 'var(--mute)', fontWeight: 600 }}>EMAIL</th>
+              <th style={{ padding: '16px 20px', fontSize: '12px', color: 'var(--mute)', fontWeight: 600 }}>ROLE</th>
+              <th style={{ padding: '16px 20px', fontSize: '12px', color: 'var(--mute)', fontWeight: 600 }}>STATUS</th>
+              <th style={{ padding: '16px 20px', fontSize: '12px', color: 'var(--mute)', fontWeight: 600, textAlign: 'right' }}>ACTIONS</th>
+            </tr>
+          </thead>
+          <tbody>
+            {teamMembers.map(member => (
+              <tr key={member.id} style={{ borderBottom: '1px solid var(--divider-soft)', transition: 'background 0.2s' }} className="table-row-hover">
+                <td style={{ padding: '16px 20px', fontSize: '14px', color: 'var(--ink)', fontWeight: 500 }}>{member.name}</td>
+                <td style={{ padding: '16px 20px', fontSize: '14px', color: 'var(--mute)' }}>{member.email}</td>
+                <td style={{ padding: '16px 20px', fontSize: '13px' }}>
+                  <span style={{ background: 'rgba(255,255,255,0.04)', padding: '4px 8px', borderRadius: '4px', border: '1px solid var(--hairline)' }}>{member.role}</span>
+                </td>
+                <td style={{ padding: '16px 20px', fontSize: '13px' }}>
+                  <span style={{
+                    color: member.status === 'Active' ? 'var(--accent-green)' : 'var(--accent-orange)',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '6px',
+                    fontWeight: 500
+                  }}>
+                    <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: member.status === 'Active' ? 'var(--accent-green)' : 'var(--accent-orange)' }}></span>
+                    {member.status}
+                  </span>
+                </td>
+                <td style={{ padding: '16px 20px', fontSize: '13px', textAlign: 'right' }}>
+                  {member.status === 'Pending' && (
+                    <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end' }}>
+                      <button 
+                        onClick={async () => {
+                          const baseUrl = window.location.origin;
+                          const inviteUrl = `${baseUrl}/join?email=${encodeURIComponent(member.email)}&name=${encodeURIComponent(member.name)}&role=${member.role}`;
+                          await navigator.clipboard.writeText(inviteUrl);
+                          alert("Invitation link copied to clipboard!");
+                        }}
+                        className="button-outline"
+                        style={{ height: '28px', fontSize: '11px', padding: '4px 8px' }}
+                      >
+                        Copy Invite Link
+                      </button>
+                      <button 
+                        onClick={async () => {
+                          if (window.confirm(`Are you sure you want to cancel the invitation for ${member.email}?`)) {
+                            try {
+                              await db.deleteTeamMember(member.id);
+                              setTeamMembers(prev => prev.filter(m => m.id !== member.id));
+                              
+                              // Log activity
+                              const newLog = await db.addActivityLog({
+                                event: `Invitation for ${member.email} canceled`,
+                                type: 'invite'
+                              });
+                              setActivities(prev => [newLog, ...prev]);
+                            } catch (err: any) {
+                              alert("Failed to cancel invitation: " + err.message);
+                            }
+                          }
+                        }}
+                        className="button-ghost"
+                        style={{ height: '28px', fontSize: '11px', padding: '4px 8px', color: 'var(--accent-red)' }}
+                      >
+                        Cancel Invite
+                      </button>
+                    </div>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  )
+}
+
+{/* 4. ACTIVITY LOGS TAB */ }
+{
+  activeTab === 'activity' && (
+    <div style={{ maxWidth: '1000px', margin: '0 auto', padding: '0 var(--xl) var(--section)', animation: 'fadeIn 0.25s ease-out' }}>
+      
+      {(currentPlan === 'Free' || currentPlan === 'Starter') ? (
+        <div style={{
+          background: 'rgba(255, 255, 255, 0.02)',
+          border: '1px solid var(--hairline-strong)',
+          borderRadius: '12px',
+          padding: '48px',
+          textAlign: 'center',
+          maxWidth: '560px',
+          margin: '0 auto',
+          position: 'relative',
+          overflow: 'hidden'
+        }}>
+          {/* Lock Background Glow */}
+          <div style={{
+            position: 'absolute',
+            top: '-50px',
+            left: '50%',
+            transform: 'translateX(-50%)',
+            width: '200px',
+            height: '200px',
+            background: 'radial-gradient(circle, rgba(59,158,255,0.1) 0%, rgba(59,158,255,0) 70%)',
+            pointerEvents: 'none'
+          }}></div>
+
+          <div style={{
+            background: 'rgba(59, 158, 255, 0.1)',
+            border: '1px solid rgba(59, 158, 255, 0.2)',
+            color: 'var(--accent-blue)',
+            width: '56px',
+            height: '56px',
+            borderRadius: '14px',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            margin: '0 auto 20px'
+          }}>
+            <span style={{ fontSize: '24px' }}>📊</span>
+          </div>
+
+          <h4 className="heading-md" style={{ fontSize: '20px', marginBottom: '8px' }}>Analytics & Audit Trail is Locked</h4>
+          <p className="body-sm mute" style={{ lineHeight: '1.6', marginBottom: '24px' }}>
+            Activity tracking is <strong>active in the background</strong> since day one! Upgrade your account to <strong>Agency</strong> or <strong>Business</strong> to unlock the Google Analytics-style dashboard, view custom time-range metrics, and check the comprehensive contract audit logs.
+          </p>
+
+          <button
+            onClick={() => navigate('/#pricing')}
+            className="button-primary"
+            style={{
+              padding: '10px 24px',
+              background: 'var(--accent-blue)',
+              color: 'white',
+              fontWeight: 600,
+              boxShadow: '0 0 15px rgba(59,158,255,0.2)',
+              border: 'none',
+              cursor: 'pointer',
+              borderRadius: '6px'
+            }}
+          >
+            {currentUser?.email === 'murliprajapati228@gmail.com' ? 'Switch Plan (Owner Bypass)' : 'Upgrade Now'}
+          </button>
+        </div>
+      ) : (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '32px' }}>
+          
+          {/* Header & Time Filter */}
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px' }}>
+            <div>
+              <h3 className="heading-sm">Activity Dashboard</h3>
+              <p className="caption mute mt-xs">Real-time statistics & visual conversion pipeline metrics.</p>
+            </div>
+            
+            {/* Time filter selectors */}
+            <div style={{ display: 'flex', background: 'rgba(255,255,255,0.03)', border: '1px solid var(--hairline)', padding: '2px', borderRadius: '8px' }}>
+              {(['1w', '1m', '3m', '5m'] as const).map(range => (
+                <button
+                  key={range}
+                  onClick={() => setTimeRange(range)}
+                  style={{
+                    height: '28px',
+                    padding: '0 12px',
+                    borderRadius: '6px',
+                    fontSize: '11px',
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                    background: timeRange === range ? 'var(--primary)' : 'transparent',
+                    color: timeRange === range ? 'var(--primary-on)' : 'var(--mute)',
+                    border: 'none',
+                    transition: 'all 0.15s'
+                  }}
+                >
+                  {range === '1w' ? '1 Week' : range === '1m' ? '1 Month' : range === '3m' ? '3 Months' : '5 Months'}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Calculate Analytics Data */}
+          {(() => {
+            const chartIntervals = (() => {
+              const now = Date.now();
+              let intervals: { label: string; created: number; signed: number; empty: number }[] = [];
+              
+              if (timeRange === '1w') {
+                const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+                for (let i = 6; i >= 0; i--) {
+                  const d = new Date(now - i * 24 * 60 * 60 * 1000);
+                  const dayLabel = days[d.getDay()];
+                  
+                  const actualCreated = docs.filter(doc => {
+                    const createdTime = new Date(doc.created_at).getTime();
+                    return new Date(createdTime).toDateString() === d.toDateString();
+                  });
+                  const actualSigned = actualCreated.filter(doc => doc.status === 'Signed').length;
+                  const actualCreatedCount = actualCreated.length;
+                  
+                  intervals.push({
+                    label: dayLabel,
+                    created: actualCreatedCount,
+                    signed: actualSigned,
+                    empty: Math.max(0, actualCreatedCount - actualSigned)
+                  });
+                }
+              } else if (timeRange === '1m') {
+                for (let i = 4; i >= 0; i--) {
+                  const start = now - (i + 1) * 6 * 24 * 60 * 60 * 1000;
+                  const end = now - i * 6 * 24 * 60 * 60 * 1000;
+                  const label = `Wk ${5 - i}`;
+                  
+                  const actualCreated = docs.filter(doc => {
+                    const t = new Date(doc.created_at).getTime();
+                    return t >= start && t < end;
+                  });
+                  const actualSigned = actualCreated.filter(doc => doc.status === 'Signed').length;
+                  
+                  intervals.push({
+                    label,
+                    created: actualCreated.length,
+                    signed: actualSigned,
+                    empty: Math.max(0, actualCreated.length - actualSigned)
+                  });
+                }
+              } else if (timeRange === '3m') {
+                for (let i = 5; i >= 0; i--) {
+                  const start = now - (i + 1) * 15 * 24 * 60 * 60 * 1000;
+                  const end = now - i * 15 * 24 * 60 * 60 * 1000;
+                  const label = `Period ${6 - i}`;
+                  
+                  const actualCreated = docs.filter(doc => {
+                    const t = new Date(doc.created_at).getTime();
+                    return t >= start && t < end;
+                  });
+                  const actualSigned = actualCreated.filter(doc => doc.status === 'Signed').length;
+                  
+                  intervals.push({
+                    label,
+                    created: actualCreated.length,
+                    signed: actualSigned,
+                    empty: Math.max(0, actualCreated.length - actualSigned)
+                  });
+                }
+              } else {
+                const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+                for (let i = 4; i >= 0; i--) {
+                  const d = new Date();
+                  d.setMonth(d.getMonth() - i);
+                  const monthLabel = months[d.getMonth()];
+                  
+                  const actualCreated = docs.filter(doc => {
+                    const docDate = new Date(doc.created_at);
+                    return docDate.getMonth() === d.getMonth() && docDate.getFullYear() === d.getFullYear();
+                  });
+                  const actualSigned = actualCreated.filter(doc => doc.status === 'Signed').length;
+                  
+                  intervals.push({
+                    label: monthLabel,
+                    created: actualCreated.length,
+                    signed: actualSigned,
+                    empty: Math.max(0, actualCreated.length - actualSigned)
+                  });
+                }
+              }
+              return intervals;
+            })();
+
+            const totalCreated = chartIntervals.reduce((sum, item) => sum + item.created, 0);
+            const totalSigned = chartIntervals.reduce((sum, item) => sum + item.signed, 0);
+            const totalEmpty = chartIntervals.reduce((sum, item) => sum + item.empty, 0);
+            const completionRate = totalCreated > 0 ? Math.round((totalSigned / totalCreated) * 100) : 0;
+            const maxVal = Math.max(...chartIntervals.map(item => item.created), 10);
+
+            // Generate coordinates for SVG paths
+            const width = 500;
+            const height = 160;
+            
+            const createdPoints = chartIntervals.map((item, idx) => {
+              const x = (idx / (chartIntervals.length - 1)) * 430 + 35;
+              const y = 135 - (item.created / maxVal) * 105;
+              return { x, y };
+            });
+            const createdPath = createdPoints.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x} ${p.y}`).join(' ');
+            const createdAreaPath = `${createdPath} L ${createdPoints[createdPoints.length - 1].x} 135 L ${createdPoints[0].x} 135 Z`;
+
+            const signedPoints = chartIntervals.map((item, idx) => {
+              const x = (idx / (chartIntervals.length - 1)) * 430 + 35;
+              const y = 135 - (item.signed / maxVal) * 105;
+              return { x, y };
+            });
+            const signedPath = signedPoints.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x} ${p.y}`).join(' ');
+            const signedAreaPath = `${signedPath} L ${signedPoints[signedPoints.length - 1].x} 135 L ${signedPoints[0].x} 135 Z`;
+
+            // Filter audit logs list dynamically based on queries
+            const filteredLogs = activities.filter(log => {
+              const matchesSearch = log.event.toLowerCase().includes(logSearch.toLowerCase());
+              const matchesType = logFilterType === 'all' || log.type === logFilterType;
+              return matchesSearch && matchesType;
+            });
+
+            return (
+              <>
+                {/* Analytics Counters */}
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '20px' }}>
+                  
+                  <div style={{ background: 'var(--surface-card)', border: '1px solid var(--hairline)', borderRadius: '12px', padding: '20px 24px', position: 'relative', overflow: 'hidden' }}>
+                    <div style={{ position: 'absolute', top: 0, right: 0, width: '4px', height: '100%', background: 'var(--accent-blue)' }} />
+                    <span className="caption mute font-medium" style={{ textTransform: 'uppercase', letterSpacing: '0.5px' }}>Total Created</span>
+                    <h3 className="display-xl mt-xs" style={{ fontSize: '32px', margin: '8px 0 2px' }}>{totalCreated}</h3>
+                    <p className="caption mute" style={{ fontSize: '11px' }}>Documents drafted & sent in timeframe</p>
+                  </div>
+                  
+                  <div style={{ background: 'var(--surface-card)', border: '1px solid var(--hairline)', borderRadius: '12px', padding: '20px 24px', position: 'relative', overflow: 'hidden' }}>
+                    <div style={{ position: 'absolute', top: 0, right: 0, width: '4px', height: '100%', background: 'var(--accent-green)' }} />
+                    <span className="caption mute font-medium" style={{ textTransform: 'uppercase', letterSpacing: '0.5px' }}>Documents Signed</span>
+                    <h3 className="display-xl mt-xs" style={{ fontSize: '32px', margin: '8px 0 2px', color: 'var(--accent-green)' }}>{totalSigned}</h3>
+                    <p className="caption mute" style={{ fontSize: '11px' }}>Successfully certified client signatures</p>
+                  </div>
+
+                  <div style={{ background: 'var(--surface-card)', border: '1px solid var(--hairline)', borderRadius: '12px', padding: '20px 24px', position: 'relative', overflow: 'hidden' }}>
+                    <div style={{ position: 'absolute', top: 0, right: 0, width: '4px', height: '100%', background: 'var(--stone)' }} />
+                    <span className="caption mute font-medium" style={{ textTransform: 'uppercase', letterSpacing: '0.5px' }}>Drafts & Pending</span>
+                    <h3 className="display-xl mt-xs" style={{ fontSize: '32px', margin: '8px 0 2px' }}>{totalEmpty}</h3>
+                    <p className="caption mute" style={{ fontSize: '11px' }}>Unsigned draft or active contracts</p>
+                  </div>
+
+                  <div style={{ background: 'var(--surface-card)', border: '1px solid var(--hairline)', borderRadius: '12px', padding: '20px 24px', position: 'relative', overflow: 'hidden' }}>
+                    <div style={{ position: 'absolute', top: 0, right: 0, width: '4px', height: '100%', background: 'var(--accent-orange)' }} />
+                    <span className="caption mute font-medium" style={{ textTransform: 'uppercase', letterSpacing: '0.5px' }}>Conversion Rate</span>
+                    <h3 className="display-xl mt-xs" style={{ fontSize: '32px', margin: '8px 0 2px', color: 'var(--accent-orange)' }}>{completionRate}%</h3>
+                    <p className="caption mute" style={{ fontSize: '11px' }}>Completed conversion funnel ratio</p>
+                  </div>
+
+                </div>
+
+                {/* Visual Chart Card */}
+                <div style={{ background: 'var(--surface-card)', border: '1px solid var(--hairline)', borderRadius: '12px', padding: '24px 28px' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
+                    <h4 className="body-md font-semibold" style={{ color: 'var(--ink)' }}>Activity Funnel Pipeline Trend</h4>
+                    
+                    {/* Legend */}
+                    <div style={{ display: 'flex', gap: '16px', alignItems: 'center' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                        <span style={{ display: 'inline-block', width: '10px', height: '10px', borderRadius: '50%', background: 'var(--accent-blue)' }} />
+                        <span className="caption mute" style={{ fontSize: '11px' }}>Created</span>
+                      </div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                        <span style={{ display: 'inline-block', width: '10px', height: '10px', borderRadius: '50%', background: 'var(--accent-green)' }} />
+                        <span className="caption mute" style={{ fontSize: '11px' }}>Signed</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* SVG Chart */}
+                  <div style={{ position: 'relative', width: '100%', height: `${height}px` }}>
+                    <svg viewBox={`0 0 ${width} ${height}`} width="100%" height="100%" preserveAspectRatio="none" style={{ overflow: 'visible' }}>
+                      
+                      {/* Grid lines */}
+                      <line x1="35" y1="30" x2="465" y2="30" stroke="rgba(255,255,255,0.03)" strokeWidth="1" strokeDasharray="3,3" />
+                      <line x1="35" y1="65" x2="465" y2="65" stroke="rgba(255,255,255,0.03)" strokeWidth="1" strokeDasharray="3,3" />
+                      <line x1="35" y1="100" x2="465" y2="100" stroke="rgba(255,255,255,0.03)" strokeWidth="1" strokeDasharray="3,3" />
+                      <line x1="35" y1="135" x2="465" y2="135" stroke="rgba(255,255,255,0.08)" strokeWidth="1" />
+
+                      {/* Created Area & Stroke */}
+                      <path d={createdAreaPath} fill="rgba(59, 158, 255, 0.04)" />
+                      <path d={createdPath} fill="none" stroke="var(--accent-blue)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+
+                      {/* Signed Area & Stroke */}
+                      <path d={signedAreaPath} fill="rgba(17, 255, 153, 0.03)" />
+                      <path d={signedPath} fill="none" stroke="var(--accent-green)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+
+                      {/* Data point markers */}
+                      {createdPoints.map((p, idx) => (
+                        <g key={`c-pt-${idx}`}>
+                          <circle cx={p.x} cy={p.y} r="4" fill="#0c0d10" stroke="var(--accent-blue)" strokeWidth="2" style={{ transition: 'all 0.15s', cursor: 'pointer' }} />
+                          <circle cx={p.x} cy={p.y} r="8" fill="var(--accent-blue)" opacity="0" style={{ transition: 'all 0.15s', cursor: 'pointer' }} className="chart-dot" />
+                        </g>
+                      ))}
+                      
+                      {signedPoints.map((p, idx) => (
+                        <g key={`s-pt-${idx}`}>
+                          <circle cx={p.x} cy={p.y} r="3" fill="#0c0d10" stroke="var(--accent-green)" strokeWidth="1.5" style={{ transition: 'all 0.15s', cursor: 'pointer' }} />
+                          <circle cx={p.x} cy={p.y} r="6" fill="var(--accent-green)" opacity="0" style={{ transition: 'all 0.15s', cursor: 'pointer' }} className="chart-dot" />
+                        </g>
+                      ))}
+
+                      {/* Horizontal bottom labels */}
+                      {chartIntervals.map((item, idx) => {
+                        const x = (idx / (chartIntervals.length - 1)) * 430 + 35;
+                        return (
+                          <text 
+                            key={`lbl-${idx}`} 
+                            x={x} 
+                            y="154" 
+                            fill="var(--mute)" 
+                            fontSize="8" 
+                            textAnchor="middle" 
+                            fontWeight="500" 
+                            style={{ letterSpacing: '0.3px', opacity: 0.7 }}
+                          >
+                            {item.label}
+                          </text>
+                        );
+                      })}
+
+                      {/* Left vertical Y axis labels */}
+                      <text x="24" y="33" fill="var(--mute)" fontSize="8" textAnchor="end" opacity="0.6">{maxVal}</text>
+                      <text x="24" y="85" fill="var(--mute)" fontSize="8" textAnchor="end" opacity="0.6">{Math.round(maxVal / 2)}</text>
+                      <text x="24" y="138" fill="var(--mute)" fontSize="8" textAnchor="end" opacity="0.6">0</text>
+
+                    </svg>
+                  </div>
+                </div>
+
+                {/* Filterable Audit Trail List */}
+                <div style={{ background: 'var(--surface-card)', border: '1px solid var(--hairline)', borderRadius: '12px', padding: '28px' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px', flexWrap: 'wrap', gap: '16px' }}>
+                    <h4 className="body-md font-semibold" style={{ color: 'var(--ink)' }}>Contract Audit Trail</h4>
+                    
+                    {/* Keyword search bar */}
+                    <input 
+                      type="text" 
+                      placeholder="🔍 Search audit logs..." 
+                      className="text-input" 
+                      value={logSearch}
+                      onChange={(e) => setLogSearch(e.target.value)}
+                      style={{ 
+                        maxWidth: '240px', 
+                        height: '32px', 
+                        fontSize: '12px', 
+                        padding: '0 12px', 
+                        background: 'rgba(255,255,255,0.02)', 
+                        borderColor: 'rgba(255,255,255,0.08)' 
+                      }} 
+                    />
+                  </div>
+
+                  {/* Category Filter Pills */}
+                  <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginBottom: '24px', borderBottom: '1px solid var(--divider-soft)', paddingBottom: '16px' }}>
+                    {(['all', 'document', 'signing', 'invite', 'template'] as const).map(type => (
+                      <button
+                        key={type}
+                        onClick={() => setLogFilterType(type)}
+                        style={{
+                          height: '26px',
+                          padding: '0 12px',
+                          borderRadius: '99px',
+                          fontSize: '11px',
+                          fontWeight: 500,
+                          cursor: 'pointer',
+                          background: logFilterType === type ? 'rgba(255, 255, 255, 0.08)' : 'transparent',
+                          color: logFilterType === type ? 'var(--ink)' : 'var(--mute)',
+                          border: logFilterType === type ? '1px solid rgba(255,255,255,0.15)' : '1px solid transparent',
+                          transition: 'all 0.15s'
+                        }}
+                      >
+                        {type === 'all' ? 'All Types' : type === 'document' ? '📄 Document Uploads' : type === 'signing' ? '✍️ Client Signings' : type === 'invite' ? '✉️ Team Invites' : '⚙️ Template Clones'}
+                      </button>
+                    ))}
+                  </div>
+
+                  {/* Logs list */}
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', position: 'relative', paddingLeft: '24px', minHeight: '120px' }}>
+                    {/* Vertical timeline line */}
+                    {filteredLogs.length > 0 && (
+                      <div style={{ position: 'absolute', left: '7px', top: '8px', bottom: '8px', width: '1px', background: 'var(--hairline-strong)' }}></div>
+                    )}
+
+                    {filteredLogs.length > 0 ? (
+                      filteredLogs.map(log => (
+                        <div key={log.id} style={{ position: 'relative', display: 'flex', flexDirection: 'column', gap: '4px', animation: 'fadeIn 0.2s ease-out' }}>
+                          {/* Timeline Dot */}
+                          <div style={{
+                            position: 'absolute',
+                            left: '-23px',
+                            top: '6px',
+                            width: '9px',
+                            height: '9px',
+                            borderRadius: '50%',
+                            background: log.type === 'signing' ? 'var(--accent-green)' : log.type === 'document' ? 'var(--accent-blue)' : log.type === 'template' ? 'var(--accent-orange)' : 'var(--accent-yellow)',
+                            boxShadow: `0 0 10px ${log.type === 'signing' ? 'var(--accent-green)' : 'var(--accent-blue)'}`
+                          }}></div>
+
+                          <p className="body-sm" style={{ color: 'var(--ink)', lineHeight: '1.4' }}>{log.event}</p>
+                          <span className="caption mute" style={{ fontSize: '11px' }}>{log.time}</span>
+                        </div>
+                      ))
+                    ) : (
+                      <div style={{ textAlign: 'center', padding: '40px 0', color: 'var(--mute)' }} className="body-sm">
+                        No matching activity logs found.
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </>
+            );
+          })()}
+
+        </div>
+      )}
+
+    </div>
+  )
+}
+
+{/* 5. CUSTOM BRANDING TAB */}
+{
+  activeTab === 'branding' && (
+    <div style={{ maxWidth: '1000px', margin: '0 auto', padding: '0 var(--xl) var(--section)', animation: 'fadeIn 0.25s ease-out' }}>
+      <h3 className="heading-sm mb-lg">Custom Branding</h3>
+
+      {currentPlan === 'Free' ? (
+        <div style={{
+          background: 'rgba(255, 255, 255, 0.02)',
+          border: '1px solid var(--hairline-strong)',
+          borderRadius: '12px',
+          padding: '40px',
+          textAlign: 'center',
+          maxWidth: '560px',
+          margin: '0 auto',
+          position: 'relative',
+          overflow: 'hidden'
+        }}>
+          {/* Lock Background Glow */}
+          <div style={{
+            position: 'absolute',
+            top: '-50px',
+            left: '50%',
+            transform: 'translateX(-50%)',
+            width: '200px',
+            height: '200px',
+            background: 'radial-gradient(circle, rgba(255,128,31,0.1) 0%, rgba(255,128,31,0) 70%)',
+            pointerEvents: 'none'
+          }}></div>
+
+          <div style={{
+            background: 'rgba(255, 128, 31, 0.1)',
+            border: '1px solid rgba(255, 128, 31, 0.2)',
+            color: 'var(--accent-orange)',
+            width: '56px',
+            height: '56px',
+            borderRadius: '14px',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            margin: '0 auto 20px'
+          }}>
+            <span style={{ fontSize: '24px' }}>🔒</span>
+          </div>
+
+          <h4 className="heading-md" style={{ fontSize: '20px', marginBottom: '8px' }}>Custom Branding is Locked</h4>
+          <p className="body-sm mute" style={{ lineHeight: '1.6', marginBottom: '24px' }}>
+            Upgrade your account to <strong>Starter</strong>, <strong>Agency</strong>, or <strong>Business</strong> to unlock custom branding. Upload your business logo, display your contact email to signees, and remove the AgencyFlow watermark from documents.
+          </p>
+
+          <button
+            onClick={() => navigate('/#pricing')}
+            className="button-primary"
+            style={{
+              padding: '10px 24px',
+              background: 'var(--accent-orange)',
+              color: 'black',
+              fontWeight: 600,
+              boxShadow: '0 0 15px rgba(255,128,31,0.2)',
+              border: 'none',
+              cursor: 'pointer',
+              borderRadius: '6px'
+            }}
+          >
+            {currentUser?.email === 'murliprajapati228@gmail.com' ? 'Switch Plan (Owner Bypass)' : 'Upgrade Now'}
+          </button>
+        </div>
+      ) : (
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '32px', alignItems: 'start' }}>
+          {/* Configuration Form */}
+          <div style={{ background: 'var(--surface-card)', border: '1px solid var(--hairline)', borderRadius: '12px', padding: '28px' }}>
+            <h4 className="body-md font-semibold mb-md" style={{ color: 'var(--ink)' }}>Branding Assets</h4>
+            
+            <form onSubmit={async (e) => {
+              e.preventDefault();
+              if (!currentUser) return;
+              setIsBrandingSaving(true);
+              try {
+                await db.saveBrandingSettings(currentUser.id, {
+                  logoUrl: brandingLogo,
+                  email: brandingEmail
+                });
+                
+                // Add activity log
+                await db.addActivityLog({
+                  event: `Custom branding assets updated (Logo and contact email)`,
+                  type: 'document'
+                });
+                
+                alert("Branding settings saved successfully!");
+              } catch (err: any) {
+                alert("Failed to save branding settings: " + err.message);
+              } finally {
+                setIsBrandingSaving(false);
+              }
+            }} style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+              
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                <label className="caption mute font-medium">Agency Logo</label>
+                <div 
+                  {...getLogoRootProps()} 
+                  style={{
+                    border: '1px dashed var(--hairline-strong)',
+                    borderRadius: '8px',
+                    padding: '20px',
+                    textAlign: 'center',
+                    cursor: 'pointer',
+                    background: isLogoDragActive ? 'rgba(59, 158, 255, 0.05)' : 'rgba(255, 255, 255, 0.01)',
+                    borderColor: isLogoDragActive ? 'var(--accent-blue)' : 'var(--hairline-strong)',
+                    transition: 'all 0.2s',
+                    position: 'relative',
+                    minHeight: '110px',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'center',
+                    justifyContent: 'center'
+                  }}
+                >
+                  <input {...getLogoInputProps()} />
+                  {isUploadingLogo ? (
+                    <span className="caption mute">Uploading logo image...</span>
+                  ) : brandingLogo ? (
+                    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '8px' }}>
+                      <img 
+                        src={brandingLogo} 
+                        alt="Uploaded Brand Logo" 
+                        style={{ maxHeight: '50px', maxWidth: '100%', objectFit: 'contain', background: 'rgba(255,255,255,0.05)', padding: '6px', borderRadius: '4px' }} 
+                      />
+                      <span className="caption mute" style={{ fontSize: '10px' }}>
+                        Drag & drop a new file to change logo
+                      </span>
+                    </div>
+                  ) : (
+                    <>
+                      <span style={{ fontSize: '20px', marginBottom: '4px' }}>🖼️</span>
+                      <span className="body-sm font-medium" style={{ color: 'var(--ink)' }}>
+                        {isLogoDragActive ? 'Drop image here' : 'Drop PNG or JPEG file'}
+                      </span>
+                      <span className="caption mute" style={{ fontSize: '10px', marginTop: '2px' }}>
+                        or click to browse local files
+                      </span>
+                    </>
+                  )}
+                </div>
+              </div>
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                <label className="caption mute font-medium">Agency Logo URL (Alternative)</label>
+                <input
+                  type="url"
+                  placeholder="https://yourdomain.com/logo.png"
+                  className="text-input"
+                  value={brandingLogo}
+                  onChange={(e) => setBrandingLogo(e.target.value)}
+                  style={{ background: 'rgba(255,255,255,0.02)', borderColor: 'rgba(255,255,255,0.08)' }}
+                />
+                <span className="caption mute" style={{ fontSize: '11px' }}>
+                  Provide a direct link to a hosted PNG/SVG/JPG logo image if you prefer not to upload.
+                </span>
+              </div>
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                <label className="caption mute font-medium">Support/Contact Email Address</label>
+                <input
+                  type="email"
+                  placeholder="support@youragency.com"
+                  className="text-input"
+                  value={brandingEmail}
+                  onChange={(e) => setBrandingEmail(e.target.value)}
+                  style={{ background: 'rgba(255,255,255,0.02)', borderColor: 'rgba(255,255,255,0.08)' }}
+                />
+                <span className="caption mute" style={{ fontSize: '11px' }}>
+                  This email will be displayed on the client signing portal for feedback/questions.
+                </span>
+              </div>
+
+              <button
+                type="submit"
+                className="button-primary w-full"
+                disabled={isBrandingSaving}
+                style={{ height: '40px', marginTop: '12px' }}
+              >
+                {isBrandingSaving ? 'Saving Assets...' : 'Save Branding Assets'}
+              </button>
+            </form>
+          </div>
+
+          {/* Live Signing Preview */}
+          <div style={{ background: 'rgba(255,255,255,0.01)', border: '1px solid var(--hairline-strong)', borderRadius: '12px', padding: '28px' }}>
+            <h4 className="body-md font-semibold mb-sm" style={{ color: 'var(--ink)' }}>Live Signing Portal Preview</h4>
+            <p className="caption mute mb-lg">This is how your clients will see your portal header when signing documents.</p>
+
+            <div style={{
+              background: '#0a0a0c',
+              border: '1px solid rgba(255,255,255,0.05)',
+              borderRadius: '8px',
+              padding: '20px',
+              boxShadow: '0 8px 24px rgba(0,0,0,0.3)'
+            }}>
+              {/* Header preview */}
+              <div style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                borderBottom: '1px solid rgba(255,255,255,0.08)',
+                paddingBottom: '12px',
+                marginBottom: '40px'
+              }}>
+                <div style={{ display: 'flex', alignItems: 'center' }}>
+                  {brandingLogo ? (
+                    <img 
+                      src={brandingLogo} 
+                      alt="Agency Logo" 
+                      style={{ height: '24px', width: 'auto', objectFit: 'contain' }} 
+                      onError={(e) => {
+                        (e.target as HTMLImageElement).src = '/lib/logo.png';
+                      }}
+                    />
+                  ) : (
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                      <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: '20px', height: '20px', borderRadius: '4px', background: 'rgba(255,255,255,0.05)', border: '1px solid var(--hairline)', color: '#fff', fontSize: '11px', fontWeight: 'bold' }}>📄</span>
+                      <span style={{ fontSize: '12px', fontWeight: 'bold', color: '#fff', letterSpacing: '-0.3px' }}>Client Portal</span>
+                    </div>
+                  )}
+                </div>
+                
+                {brandingEmail ? (
+                  <span className="caption" style={{ color: 'var(--accent-blue)', textDecoration: 'underline', fontSize: '11px', cursor: 'default' }}>
+                    Contact: {brandingEmail}
+                  </span>
+                ) : (
+                  <span className="caption mute" style={{ fontSize: '11px' }}>
+                    Contact: {currentUser?.email || 'support@agencyclientportal.com'}
+                  </span>
+                )}
+              </div>
+
+              {/* Body mock */}
+              <div style={{ textAlign: 'center', padding: '12px 0 24px' }}>
+                <div style={{ width: '40px', height: '48px', border: '1px dashed rgba(255,255,255,0.2)', borderRadius: '4px', margin: '0 auto 12px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>📄</div>
+                <div style={{ height: '8px', width: '120px', background: 'rgba(255,255,255,0.1)', borderRadius: '4px', margin: '0 auto 8px' }}></div>
+                <div style={{ height: '6px', width: '80px', background: 'rgba(255,255,255,0.05)', borderRadius: '3px', margin: '0 auto 20px' }}></div>
+                <div style={{ height: '30px', width: '140px', background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '6px', margin: '0 auto' }}></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+    {/* 6. UPI APPROVALS TAB */}
+    {activeTab === 'approvals' && (
+        <div style={{ maxWidth: '1000px', margin: '0 auto', padding: '0 var(--xl) var(--section)', animation: 'fadeIn 0.25s ease-out' }}>
+          <h3 className="heading-sm mb-xs">👑 Manual UPI Approvals Queue</h3>
+          <p className="caption mute mb-lg">Verify incoming UTR/transaction numbers in your bank statements, then approve corresponding plan upgrades.</p>
+
+          <div style={{ background: 'var(--surface-card)', borderRadius: 'var(--rounded-lg)', border: '1px solid var(--hairline)', overflow: 'hidden' }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
+              <thead>
+                <tr style={{ borderBottom: '1px solid var(--hairline-strong)', background: 'rgba(255,255,255,0.01)' }}>
+                  <th style={{ padding: '16px 20px', fontSize: '12px', color: 'var(--mute)', fontWeight: 600 }}>USER EMAIL</th>
+                  <th style={{ padding: '16px 20px', fontSize: '12px', color: 'var(--mute)', fontWeight: 600 }}>PLAN</th>
+                  <th style={{ padding: '16px 20px', fontSize: '12px', color: 'var(--mute)', fontWeight: 600 }}>METHOD</th>
+                  <th style={{ padding: '16px 20px', fontSize: '12px', color: 'var(--mute)', fontWeight: 600 }}>TRANSACTION ID (UTR)</th>
+                  <th style={{ padding: '16px 20px', fontSize: '12px', color: 'var(--mute)', fontWeight: 600, textAlign: 'right' }}>ACTIONS</th>
+                </tr>
+              </thead>
+              <tbody>
+                {pendingRequests.length === 0 ? (
+                  <tr>
+                    <td colSpan={5} style={{ padding: '40px', textAlign: 'center', color: 'var(--mute)' }} className="body-sm">
+                      No pending subscription upgrade requests.
+                    </td>
+                  </tr>
+                ) : (
+                  pendingRequests.map(req => (
+                    <tr key={req.id} style={{ borderBottom: '1px solid var(--divider-soft)' }} className="table-row-hover">
+                      <td style={{ padding: '16px 20px', fontSize: '14px', color: 'var(--ink)' }}>{req.user_email}</td>
+                      <td style={{ padding: '16px 20px', fontSize: '14px', color: 'var(--ink)', fontWeight: 600 }}>{req.plan}</td>
+                      <td style={{ padding: '16px 20px', fontSize: '14px', color: 'var(--mute)' }}>{req.payment_method}</td>
+                      <td style={{ padding: '16px 20px', fontSize: '14px', color: 'var(--accent-blue)', fontFamily: 'monospace', letterSpacing: '0.5px' }}>{req.transaction_id}</td>
+                      <td style={{ padding: '16px 20px', textAlign: 'right' }}>
+                        <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end' }}>
+                          <button
+                            onClick={async () => {
+                              if (window.confirm(`Approve upgrade to ${req.plan} for ${req.user_email}?`)) {
+                                try {
+                                  await db.approveSubscriptionRequest(req.id);
+                                  setPendingRequests(prev => prev.filter(r => r.id !== req.id));
+                                  // Refresh user data
+                                  await loadData();
+                                  alert("Workspace upgraded successfully!");
+                                } catch (err: any) {
+                                  alert("Error: " + err.message);
+                                }
+                              }
+                            }}
+                            className="button-primary"
+                            style={{ height: '28px', fontSize: '12px', padding: '4px 12px', background: 'var(--accent-green)', color: 'black', fontWeight: 600, cursor: 'pointer' }}
+                          >
+                            Approve
+                          </button>
+                          <button
+                            onClick={async () => {
+                              if (window.confirm(`Reject request from ${req.user_email}?`)) {
+                                try {
+                                  await db.rejectSubscriptionRequest(req.id);
+                                  setPendingRequests(prev => prev.filter(r => r.id !== req.id));
+                                  alert("Request rejected.");
+                                } catch (err: any) {
+                                  alert("Error: " + err.message);
+                                }
+                              }
+                            }}
+                            className="button-ghost"
+                            style={{ height: '28px', fontSize: '12px', padding: '4px 12px', color: 'var(--accent-red)', cursor: 'pointer' }}
+                          >
+                            Reject
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+{/* SIMULATED TEAM INVITATION MODAL */ }
+{
+  showInviteModal && (
+    <div className="modal-overlay" style={{ background: 'rgba(0,0,0,0.85)', backdropFilter: 'blur(12px)', zIndex: 9999 }} onClick={() => { setShowInviteModal(false); setInviteStep('form'); }}>
+      <div
+        className="modal-card"
+        style={{
+          maxWidth: inviteStep === 'sent' ? '540px' : '420px',
+          padding: '32px',
+          position: 'relative',
+          background: 'rgba(10, 10, 12, 0.96)',
+          border: '1px solid rgba(255, 255, 255, 0.08)',
+          transition: 'all 0.3s'
+        }}
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Close Button */}
+        <button
+          onClick={() => { setShowInviteModal(false); setInviteStep('form'); }}
+          style={{ position: 'absolute', top: '20px', right: '20px', color: 'var(--mute)', display: 'flex', alignItems: 'center', justifyContent: 'center', width: '32px', height: '32px', borderRadius: '50%', background: 'rgba(255,255,255,0.03)', border: '1px solid var(--hairline)' }}
+          className="button-ghost"
+        >
+          <X size={16} />
+        </button>
+
+        {inviteStep === 'form' ? (
+          <>
+            <h3 className="heading-md" style={{ marginBottom: '8px', fontSize: '22px', letterSpacing: '-0.5px' }}>Invite Colleague</h3>
+            <p className="caption mute mb-lg">Add members to your team to collaborate on document onboarding flows.</p>
+
+            <form onSubmit={handleInviteSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                <label className="caption mute font-medium">Email Address</label>
+                <input
+                  type="email"
+                  className="text-input"
+                  placeholder="elena@agencyflow.com"
+                  value={inviteEmail}
+                  onChange={(e) => setInviteEmail(e.target.value)}
+                  required
+                  style={{ background: 'rgba(255,255,255,0.02)', borderColor: 'rgba(255,255,255,0.08)' }}
+                />
+              </div>
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                <label className="caption mute font-medium">Roster Role</label>
+                <select
+                  value={inviteRole}
+                  onChange={(e) => setInviteRole(e.target.value as any)}
+                  className="text-input"
+                  style={{ background: 'rgba(10,10,12,0.95)', color: 'var(--ink)', borderColor: 'rgba(255,255,255,0.08)', cursor: 'pointer' }}
+                >
+                  <option value="Member">Member (Edit & Send)</option>
+                  <option value="Viewer">Viewer (Read-Only Audit)</option>
+                  <option value="Admin">Admin (Full Control)</option>
+                </select>
+              </div>
+
+              <button
+                type="submit"
+                className="button-primary w-full"
+                style={{ height: '40px', marginTop: '8px' }}
+              >
+                Send Roster Invitation
+              </button>
+            </form>
+          </>
+        ) : (
+          lastInviteData && (
+            <div style={{ animation: 'fadeIn 0.2s ease-out' }}>
+              <h3 className="heading-md" style={{ marginBottom: '8px', fontSize: '20px', letterSpacing: '-0.5px', color: 'var(--accent-green)' }}>
+                ✓ Invitation Created & Emailed
+              </h3>
+              <p className="caption mute mb-lg">An invitation email has been simulated and sent. You can also share the direct registration link below.</p>
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginBottom: '20px' }}>
+                <label className="caption mute font-medium">Direct Invite Link</label>
+                <div style={{ display: 'flex', gap: '8px' }}>
+                  <input
+                    type="text"
+                    readOnly
+                    className="text-input"
+                    value={lastInviteData.url}
+                    style={{ flex: 1, background: 'rgba(255,255,255,0.02)', borderColor: 'rgba(255,255,255,0.08)', fontSize: '12px' }}
+                  />
+                  <button
+                    onClick={() => {
+                      navigator.clipboard.writeText(lastInviteData.url);
+                      alert("Invitation link copied!");
+                    }}
+                    className="button-primary"
+                    style={{ height: '38px', padding: '0 16px', fontSize: '13px' }}
+                  >
+                    Copy
+                  </button>
+                </div>
+              </div>
+
+              <div style={{
+                background: 'rgba(255,255,255,0.02)',
+                border: '1px solid var(--hairline-strong)',
+                borderRadius: '8px 8px 0 0',
+                padding: '12px 16px',
+                fontSize: '12px',
+                borderBottom: 'none'
+              }}>
+                <div style={{ display: 'flex', marginBottom: '4px' }}>
+                  <span style={{ color: 'var(--mute)', width: '60px' }}>From:</span>
+                  <span style={{ color: 'var(--ink)' }}>no-reply@agencyflow.com</span>
+                </div>
+                <div style={{ display: 'flex', marginBottom: '4px' }}>
+                  <span style={{ color: 'var(--mute)', width: '60px' }}>To:</span>
+                  <span style={{ color: 'var(--ink)' }}>{lastInviteData.email}</span>
+                </div>
+                <div style={{ display: 'flex' }}>
+                  <span style={{ color: 'var(--mute)', width: '60px' }}>Subject:</span>
+                  <span style={{ color: 'var(--ink)', fontWeight: 500 }}>👥 Join Your Team on AgencyFlow</span>
+                </div>
+              </div>
+
+              <div style={{
+                background: '#ffffff',
+                color: '#1c1d1f',
+                borderRadius: '0 0 8px 8px',
+                padding: '24px',
+                border: '1px solid #e1e4e6',
+                fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif'
+              }}>
+                <div style={{ display: 'flex', alignItems: 'center', marginBottom: '16px' }}>
+                  <img src="/lib/logo.png" alt="AgencyFlow" style={{ height: '36px', width: 'auto', objectFit: 'contain' }} />
+                </div>
+                <h4 style={{ fontSize: '18px', fontWeight: '700', color: '#111111', margin: '0 0 10px 0' }}>You have been invited!</h4>
+                <p style={{ fontSize: '13px', color: '#505256', lineHeight: '1.5', margin: '0 0 18px 0' }}>
+                  Hi {lastInviteData.name}, you have been invited to collaborate as a team member on AgencyFlow. Click below to register and join your agency roster.
+                </p>
+                <div style={{ margin: '20px 0' }}>
+                  <a 
+                    href={lastInviteData.url} 
+                    target="_blank" 
+                    rel="noopener noreferrer" 
+                    style={{ 
+                      backgroundColor: '#000000', 
+                      color: '#ffffff', 
+                      textDecoration: 'none', 
+                      padding: '10px 20px', 
+                      borderRadius: '6px', 
+                      fontWeight: '600', 
+                      fontSize: '13px', 
+                      display: 'inline-block', 
+                      textAlign: 'center', 
+                      width: '100%', 
+                      boxSizing: 'border-box' 
+                    }}
+                  >
+                    Accept Invitation & Join Team
+                  </a>
+                </div>
+                <p style={{ color: '#888e90', fontSize: '11px', lineHeight: '1.4', margin: '20px 0 0 0', borderTop: '1px solid #f1f3f5', paddingTop: '12px' }}>
+                  If you did not expect this invitation, please contact your administrator.
+                </p>
+              </div>
+
+              <button
+                className="button-ghost w-full mt-lg"
+                onClick={() => { setShowInviteModal(false); setInviteStep('form'); }}
+                style={{ height: '38px' }}
+              >
+                Close Preview
+              </button>
+            </div>
+          )
+        )}
+      </div>
+    </div>
+  )
+}
+
+{/* SIMULATED UPGRADE MODAL */}
+{
+  showUpgradeModal && (
+    <div className="modal-overlay" style={{ background: 'rgba(0,0,0,0.85)', backdropFilter: 'blur(12px)', zIndex: 9999 }} onClick={() => setShowUpgradeModal(false)}>
+      <div
+        className="modal-card"
+        style={{
+          maxWidth: '420px',
+          padding: '32px',
+          position: 'relative',
+          background: 'rgba(10, 10, 12, 0.96)',
+          border: '1px solid rgba(255, 255, 255, 0.08)',
+          textAlign: 'center'
+        }}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <button
+          onClick={() => setShowUpgradeModal(false)}
+          style={{ position: 'absolute', top: '20px', right: '20px', color: 'var(--mute)', display: 'flex', alignItems: 'center', justifyContent: 'center', width: '32px', height: '32px', borderRadius: '50%', background: 'rgba(255,255,255,0.03)', border: '1px solid var(--hairline)' }}
+          className="button-ghost"
+        >
+          <X size={16} />
+        </button>
+
+        <div style={{
+          background: 'rgba(255, 128, 31, 0.1)',
+          border: '1px solid rgba(255, 128, 31, 0.2)',
+          color: 'var(--accent-orange)',
+          width: '56px',
+          height: '56px',
+          borderRadius: '14px',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          margin: '0 auto 20px'
+        }}>
+          <Users size={24} />
+        </div>
+
+        <h3 className="heading-md" style={{ marginBottom: '8px', fontSize: '20px', letterSpacing: '-0.5px' }}>
+          {currentUser?.email === 'murliprajapati228@gmail.com' ? 'Switch Plan' : 'Upgrade Plan'}
+        </h3>
+        <p className="caption mute mb-lg" style={{ lineHeight: '1.5' }}>
+          {currentUser?.email === 'murliprajapati228@gmail.com' ? (
+            <>
+              Collaborating with colleagues on document onboarding flows is a premium feature. Since you are the site Owner, you can switch your plan instantly for free.
+            </>
+          ) : (
+            <>
+              Collaborating with colleagues on document onboarding flows is a premium feature. Upgrade to the <strong>Agency</strong> or <strong>Business</strong> tier to add team members to your roster.
+            </>
+          )}
+        </p>
+
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', marginTop: '24px' }}>
+          <button
+            onClick={() => {
+              setShowUpgradeModal(false);
+              navigate('/#pricing');
+            }}
+            className="button-primary w-full"
+            style={{ 
+              height: '40px',
+              background: 'var(--accent-orange)', 
+              color: 'black',
+              fontWeight: 600,
+              boxShadow: '0 0 15px rgba(255,128,31,0.2)'
+            }}
+          >
+            {currentUser?.email === 'murliprajapati228@gmail.com' ? 'Switch Plan (Owner Bypass)' : 'View Pricing Plans'}
+          </button>
+          <button
+            onClick={() => setShowUpgradeModal(false)}
+            className="button-ghost w-full"
+            style={{ height: '40px' }}
+          >
+            Maybe Later
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
+    </section >
+  );
+}

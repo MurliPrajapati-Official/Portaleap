@@ -1,0 +1,1241 @@
+import { supabase } from './supabase';
+
+const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || 'http://localhost:3001';
+
+export interface User {
+  id: string;
+  name: string;
+  email: string;
+  role: string;
+}
+
+export interface Document {
+  id: string;
+  owner_id: string;
+  workspace_id?: string;
+  title: string;
+  status: 'Draft' | 'Sent' | 'Signed';
+  created_at: string;
+  file_url?: string;
+  recipient_token?: string;
+}
+
+export interface Tag {
+  id: string;
+  document_id: string;
+  type: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  page: number;
+}
+
+export interface Template {
+  id: string;
+  workspace_id?: string;
+  name: string;
+  description: string;
+  category: string; // e.g., Contracts, Onboarding, Marketing, Advisory
+}
+
+export interface TeamMember {
+  id: string;
+  owner_id?: string;
+  workspace_id?: string;
+  name: string;
+  email: string;
+  role: 'Owner' | 'Admin' | 'Member' | 'Viewer';
+  status: 'Active' | 'Pending';
+}
+
+export interface ActivityLog {
+  id: string;
+  owner_id?: string;
+  workspace_id?: string;
+  event: string;
+  time: string;
+  type: 'signing' | 'invite' | 'document' | 'template';
+  timestamp?: number;
+}
+
+export interface Recipient {
+  id: string;
+  email: string;
+  token: string;
+  document_id: string;
+}
+
+export interface Response {
+  id: string;
+  tag_id: string;
+  value: string;
+}
+
+export interface Workspace {
+  id: string;
+  name: string;
+  owner_id: string;
+  created_at: string;
+}
+
+export interface WorkspaceMember {
+  id: string;
+  workspace_id: string;
+  user_id?: string;
+  email: string;
+  role: 'Owner' | 'Admin' | 'Member' | 'Viewer';
+  status: 'Active' | 'Pending';
+}
+
+export interface WorkspaceSubscription {
+  id: string;
+  workspace_id: string;
+  plan: 'Free' | 'Starter' | 'Agency';
+  status: 'Active' | 'Past Due' | 'Canceled';
+  expires_at?: string;
+  updated_at: string;
+}
+
+export interface SubscriptionRequest {
+  id: string;
+  workspace_id: string;
+  user_id: string;
+  user_email: string;
+  plan: 'Starter' | 'Agency';
+  payment_method: 'UPI' | 'PayPal';
+  transaction_id: string;
+  status: 'Pending' | 'Approved' | 'Rejected';
+  created_at: string;
+}
+
+const DB_KEY = 'agencyflow_db';
+
+// Fallback Mock Database for local testing without Supabase
+class MockDatabase {
+  private data: any;
+
+  constructor() {
+    const raw = localStorage.getItem(DB_KEY);
+    const parsed = raw ? JSON.parse(raw) : {};
+    
+    if (!localStorage.getItem('agencyflow_logs_wiped_final_v5')) {
+      parsed.activityLogs = [];
+      localStorage.removeItem('agencyflow_activity_logs');
+      localStorage.setItem('agencyflow_logs_wiped_final_v5', 'true');
+    }
+
+    this.data = {
+      users: parsed.users || [{ id: 'u_1', name: 'Murli Prajapati', email: 'murliprajapati228@gmail.com', role: 'agency_owner' }],
+      documents: parsed.documents || [],
+      tags: parsed.tags || [],
+      recipients: parsed.recipients || [],
+      responses: parsed.responses || [],
+      templates: parsed.templates || [
+        { id: 'tmpl_1', name: 'Mutual NDA', description: 'Standard legal document ensuring both parties protect confidential details disclosed during contract deliberations.', category: 'Contracts' },
+        { id: 'tmpl_2', name: 'Client Service Agreement', description: 'Standard retainer and master service agreement for detailing project scopes, payment expectations, and active deliverables.', category: 'Onboarding' },
+        { id: 'tmpl_3', name: 'Influencer Partnership Contract', description: 'Social media agreement outlining deliverable schedules, content guidelines, usage licenses, and performance metrics.', category: 'Marketing' },
+        { id: 'tmpl_4', name: 'Strategic Consulting Retainer', description: 'Specialized document covering executive advice terms, scheduling policies, intellectual properties, and advisory fees.', category: 'Advisory' }
+      ],
+      teamMembers: parsed.teamMembers || [],
+      activityLogs: parsed.activityLogs || [],
+      workspaces: parsed.workspaces || [],
+      workspaceMembers: parsed.workspaceMembers || [],
+      workspaceSubscriptions: parsed.workspaceSubscriptions || [],
+      subscriptionRequests: parsed.subscriptionRequests || []
+    };
+
+    this.data.teamMembers = this.data.teamMembers.filter((m: any) => 
+      m.email !== 'sarah@agencyflow.com' && 
+      m.email !== 'marcus@agencyflow.com' && 
+      m.email !== 'david@agencyflow.com'
+    );
+    this.save();
+  }
+
+  private save() {
+    localStorage.setItem(DB_KEY, JSON.stringify(this.data));
+  }
+
+  private genId(prefix: string) {
+    return `${prefix}_${Math.random().toString(36).substring(2, 11)}`;
+  }
+
+  async getUser(): Promise<User | null> {
+    const email = localStorage.getItem('mock_user_email') || 'murliprajapati228@gmail.com';
+    let user = this.data.users.find((u: any) => u.email === email);
+    if (!user) {
+      user = { id: this.genId('usr'), name: email.split('@')[0], email, role: 'agency_owner' };
+      this.data.users.push(user);
+      this.save();
+    }
+    
+    // Ensure default workspace exists
+    await this.ensureDefaultWorkspace(user);
+    
+    const countKey = `agencyflow_sent_count_${user.id}`;
+    if (localStorage.getItem(countKey) === null) {
+      const nonDraftCount = this.data.documents.filter((d: any) => d.owner_id === user.id && d.status !== 'Draft').length;
+      localStorage.setItem(countKey, nonDraftCount.toString());
+    }
+    return user;
+  }
+
+  private async ensureDefaultWorkspace(user: User): Promise<string> {
+    const myMemberships = this.data.workspaceMembers.filter((m: any) => m.email.toLowerCase() === user.email.toLowerCase() && m.status === 'Active');
+    if (myMemberships.length === 0) {
+      const wsId = this.genId('ws');
+      const ws: Workspace = {
+        id: wsId,
+        name: 'Personal Workspace',
+        owner_id: user.id,
+        created_at: new Date().toISOString()
+      };
+      this.data.workspaces.push(ws);
+      this.data.workspaceMembers.push({
+        id: this.genId('wsm'),
+        workspace_id: wsId,
+        user_id: user.id,
+        email: user.email,
+        role: 'Owner',
+        status: 'Active'
+      });
+      this.data.workspaceSubscriptions.push({
+        id: this.genId('wss'),
+        workspace_id: wsId,
+        plan: 'Free',
+        status: 'Active',
+        updated_at: new Date().toISOString()
+      });
+      this.save();
+      localStorage.setItem('agencyflow_active_workspace_id', wsId);
+      return wsId;
+    }
+    
+    let activeId = localStorage.getItem('agencyflow_active_workspace_id');
+    const isMemberOfActive = myMemberships.some((m: any) => m.workspace_id === activeId);
+    if (!activeId || !isMemberOfActive) {
+      activeId = myMemberships[0].workspace_id;
+      localStorage.setItem('agencyflow_active_workspace_id', activeId!);
+    }
+    return activeId!;
+  }
+
+  async getWorkspaces(): Promise<Workspace[]> {
+    const user = await this.getUser();
+    if (!user) return [];
+    const myMemberships = this.data.workspaceMembers.filter((m: any) => m.email.toLowerCase() === user.email.toLowerCase() && m.status === 'Active');
+    const wsIds = myMemberships.map((m: any) => m.workspace_id);
+    return this.data.workspaces.filter((w: any) => wsIds.includes(w.id));
+  }
+
+  async createWorkspace(name: string): Promise<Workspace> {
+    const user = await this.getUser();
+    if (!user) throw new Error("Unauthenticated");
+    const wsId = this.genId('ws');
+    const ws: Workspace = {
+      id: wsId,
+      name,
+      owner_id: user.id,
+      created_at: new Date().toISOString()
+    };
+    this.data.workspaces.push(ws);
+    this.data.workspaceMembers.push({
+      id: this.genId('wsm'),
+      workspace_id: wsId,
+      user_id: user.id,
+      email: user.email,
+      role: 'Owner',
+      status: 'Active'
+    });
+    this.data.workspaceSubscriptions.push({
+      id: this.genId('wss'),
+      workspace_id: wsId,
+      plan: 'Free',
+      status: 'Active',
+      updated_at: new Date().toISOString()
+    });
+    this.save();
+    localStorage.setItem('agencyflow_active_workspace_id', wsId);
+    window.dispatchEvent(new Event('workspace-switched'));
+    return ws;
+  }
+
+  async getActiveWorkspace(): Promise<Workspace | null> {
+    const user = await this.getUser();
+    if (!user) return null;
+    const activeId = await this.ensureDefaultWorkspace(user);
+    return this.data.workspaces.find((w: any) => w.id === activeId) || null;
+  }
+
+  async switchWorkspace(workspaceId: string): Promise<void> {
+    localStorage.setItem('agencyflow_active_workspace_id', workspaceId);
+    window.dispatchEvent(new Event('workspace-switched'));
+  }
+
+  async getWorkspaceMembers(workspaceId: string): Promise<WorkspaceMember[]> {
+    return this.data.workspaceMembers.filter((m: any) => m.workspace_id === workspaceId);
+  }
+
+  async addWorkspaceMember(workspaceId: string, email: string, role: 'Owner' | 'Admin' | 'Member' | 'Viewer'): Promise<WorkspaceMember> {
+    const existing = this.data.workspaceMembers.find((m: any) => m.workspace_id === workspaceId && m.email.toLowerCase() === email.toLowerCase());
+    if (existing) return existing;
+    const member: WorkspaceMember = {
+      id: this.genId('wsm'),
+      workspace_id: workspaceId,
+      email,
+      role,
+      status: 'Pending'
+    };
+    this.data.workspaceMembers.push(member);
+    this.save();
+    return member;
+  }
+
+  async deleteWorkspaceMember(workspaceId: string, memberId: string): Promise<void> {
+    this.data.workspaceMembers = this.data.workspaceMembers.filter((m: any) => !(m.workspace_id === workspaceId && m.id === memberId));
+    this.save();
+  }
+
+  // Document CRUD with workspace scoping
+  async createDocument(userId: string, title: string, file_url?: string): Promise<Document> {
+    const ws = await this.getActiveWorkspace();
+    const doc: Document = { 
+      id: this.genId('doc'), 
+      owner_id: userId, 
+      workspace_id: ws?.id,
+      title, 
+      status: 'Draft', 
+      created_at: new Date().toISOString(), 
+      file_url 
+    };
+    this.data.documents.push(doc); 
+    this.save(); 
+    return doc;
+  }
+  
+  async getDocuments(): Promise<Document[]> {
+    const user = await this.getUser();
+    if (!user) return [];
+    
+    const ws = await this.getActiveWorkspace();
+    if (!ws) return [];
+    
+    // Filter workspace documents
+    const ownedDocs = this.data.documents.filter(
+      (d: any) => d.workspace_id === ws.id || (!d.workspace_id && d.owner_id === user.id)
+    );
+    
+    // Filter documents where the user is a recipient and document is sent/signed
+    const recipientDocIds = this.data.recipients
+      .filter((r: any) => r.email.toLowerCase() === user.email.toLowerCase())
+      .map((r: any) => r.document_id);
+      
+    const receivedDocs = this.data.documents
+      .filter((d: any) => recipientDocIds.includes(d.id) && d.status !== 'Draft')
+      .map((d: any) => {
+        const recMatch = this.data.recipients.find((r: any) => r.document_id === d.id && r.email.toLowerCase() === user.email.toLowerCase());
+        return {
+          ...d,
+          recipient_token: recMatch?.token
+        };
+      });
+      
+    const allDocs = [...ownedDocs, ...receivedDocs];
+    const uniqueDocs = allDocs.filter((value, index, self) =>
+      self.findIndex(t => t.id === value.id) === index
+    );
+    
+    return uniqueDocs.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+  }
+
+  async canEditDocument(docOwnerId: string, docId?: string): Promise<boolean> {
+    const user = await this.getUser();
+    if (!user) return false;
+    if (docOwnerId === user.id) return true;
+
+    // Check if doc belongs to current workspace and user is Admin/Owner/Member
+    const ws = await this.getActiveWorkspace();
+    if (!ws) return false;
+
+    if (docId) {
+      const doc = this.data.documents.find((d: any) => d.id === docId);
+      if (doc && doc.workspace_id !== ws.id) return false;
+    }
+
+    const member = this.data.workspaceMembers.find(
+      (m: any) => m.workspace_id === ws.id && m.email.toLowerCase() === user.email.toLowerCase() && m.status === 'Active'
+    );
+    
+    if (!member) return false;
+    return ['Owner', 'Admin', 'Member'].includes(member.role);
+  }
+  
+  async getDocument(docId: string): Promise<Document | null> { 
+    return this.data.documents.find((d: any) => d.id === docId) || null; 
+  }
+  
+  async updateDocumentStatus(docId: string, status: any): Promise<void> {
+    const doc = this.data.documents.find((d: any) => d.id === docId);
+    if (doc) {
+      const oldStatus = doc.status;
+      doc.status = status;
+      this.save();
+      if (status !== 'Draft' && oldStatus === 'Draft') {
+        const countKey = `agencyflow_sent_count_${doc.owner_id}`;
+        const currentCount = parseInt(localStorage.getItem(countKey) || '0', 10);
+        localStorage.setItem(countKey, (currentCount + 1).toString());
+      }
+    }
+  }
+  
+  async addTag(documentId: string, type: string, x: number, y: number, width: number, height: number, page: number): Promise<Tag> {
+    const tag: Tag = { id: this.genId('tag'), document_id: documentId, type, x, y, width, height, page };
+    this.data.tags.push(tag); 
+    this.save(); 
+    return tag;
+  }
+  
+  async getTags(documentId: string): Promise<Tag[]> { 
+    return this.data.tags.filter((t: any) => t.document_id === documentId); 
+  }
+  
+  async deleteDocument(docId: string): Promise<void> {
+    this.data.documents = this.data.documents.filter((d: any) => d.id !== docId);
+    this.data.tags = this.data.tags.filter((t: any) => t.document_id !== docId);
+    this.data.recipients = this.data.recipients.filter((r: any) => r.document_id !== docId);
+    this.data.responses = this.data.responses.filter((r: any) => {
+      const tag = this.data.tags.find((t: any) => t.id === r.tag_id);
+      return tag && tag.document_id !== docId;
+    });
+    this.save();
+  }
+  
+  async clearTags(documentId: string): Promise<void> {
+    this.data.tags = this.data.tags.filter((t: any) => t.document_id !== documentId); 
+    this.save();
+  }
+  
+  async addRecipient(documentId: string, email: string): Promise<Recipient> {
+    const rec: Recipient = { id: this.genId('rec'), email, token: this.genId('token'), document_id: documentId };
+    this.data.recipients.push(rec); 
+    this.save(); 
+    return rec;
+  }
+  
+  async getRecipientByToken(token: string): Promise<Recipient | null> { 
+    return this.data.recipients.find((r: any) => r.token === token) || null; 
+  }
+  
+  async getRecipients(documentId: string): Promise<Recipient[]> {
+    return this.data.recipients.filter((r: any) => r.document_id === documentId);
+  }
+  
+  async saveResponses(tagResponses: any[]): Promise<void> {
+    tagResponses.forEach((tr: any) => this.data.responses.push({ id: this.genId('resp'), tag_id: tr.tag_id, value: tr.value }));
+    this.save();
+  }
+
+  async getResponses(documentId: string): Promise<Response[]> {
+    const docTags = this.data.tags.filter((t: any) => t.document_id === documentId);
+    const tagIds = docTags.map((t: any) => t.id);
+    return this.data.responses.filter((r: any) => tagIds.includes(r.tag_id));
+  }
+
+  async getTemplates(): Promise<Template[]> {
+    const ws = await this.getActiveWorkspace();
+    return this.data.templates.filter((t: any) => !t.workspace_id || t.workspace_id === ws?.id);
+  }
+
+  async addTemplate(template: Omit<Template, 'id'>): Promise<Template> {
+    const ws = await this.getActiveWorkspace();
+    const newTemplate: Template = { id: this.genId('tmpl'), workspace_id: ws?.id, ...template };
+    this.data.templates.push(newTemplate);
+    this.save();
+    return newTemplate;
+  }
+
+  async getTeamMembers(): Promise<TeamMember[]> {
+    const ws = await this.getActiveWorkspace();
+    if (!ws) return [];
+    return this.data.workspaceMembers
+      .filter((m: any) => m.workspace_id === ws.id)
+      .map((m: any) => ({
+        id: m.id,
+        name: m.email.split('@')[0],
+        email: m.email,
+        role: m.role,
+        status: m.status
+      }));
+  }
+
+  async addTeamMember(member: Omit<TeamMember, 'id'>): Promise<TeamMember> {
+    const ws = await this.getActiveWorkspace();
+    if (!ws) throw new Error("No active workspace");
+    const m = await this.addWorkspaceMember(ws.id, member.email, member.role);
+    return {
+      id: m.id,
+      name: member.name,
+      email: member.email,
+      role: member.role,
+      status: m.status
+    };
+  }
+
+  async activateTeamMember(email: string): Promise<void> {
+    const member = this.data.workspaceMembers.find((m: any) => m.email.toLowerCase() === email.toLowerCase());
+    if (member) {
+      member.status = 'Active';
+      this.save();
+    }
+  }
+
+  async deleteTeamMember(memberId: string): Promise<void> {
+    const ws = await this.getActiveWorkspace();
+    if (ws) {
+      await this.deleteWorkspaceMember(ws.id, memberId);
+    }
+  }
+
+  async getActivityLogs(): Promise<ActivityLog[]> {
+    const ws = await this.getActiveWorkspace();
+    if (!ws) return [];
+    return this.data.activityLogs.filter((log: any) => log.workspace_id === ws.id);
+  }
+
+  async addActivityLog(log: Omit<ActivityLog, 'id' | 'time' | 'workspace_id'>): Promise<ActivityLog> {
+    const ws = await this.getActiveWorkspace();
+    const wsId = ws?.id || 'default';
+    const newLog: ActivityLog = {
+      id: `log_${Date.now()}`,
+      workspace_id: wsId,
+      time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + ', ' + new Date().toLocaleDateString(),
+      timestamp: Date.now(),
+      ...log
+    };
+    this.data.activityLogs.unshift(newLog);
+    this.save();
+    return newLog;
+  }
+
+  async getWorkspaceSubscription(workspaceId: string): Promise<WorkspaceSubscription> {
+    let sub = this.data.workspaceSubscriptions.find((s: any) => s.workspace_id === workspaceId);
+    if (!sub) {
+      sub = {
+        id: this.genId('wss'),
+        workspace_id: workspaceId,
+        plan: 'Free',
+        status: 'Active',
+        updated_at: new Date().toISOString()
+      };
+      this.data.workspaceSubscriptions.push(sub);
+      this.save();
+    }
+    return sub;
+  }
+
+  async getUserPlan(userId: string): Promise<string> {
+    const user = this.data.users.find((u: any) => u.id === userId);
+    if (!user) return 'Free';
+    
+    // Check if user is murliprajapati228@gmail.com -> automatically grant Agency plan override for the developer
+    if (user.email === 'murliprajapati228@gmail.com') {
+      return 'Agency';
+    }
+
+    // Get active workspace subscription
+    const ws = this.data.workspaces.find((w: any) => w.owner_id === userId);
+    if (ws) {
+      const sub = await this.getWorkspaceSubscription(ws.id);
+      return sub.plan;
+    }
+    
+    // Try localStorage overrides for testing legacy buttons
+    const globalPlan = localStorage.getItem('agencyflow_plan');
+    if (globalPlan && globalPlan !== 'Free') return globalPlan;
+    
+    return localStorage.getItem('agencyflow_plan_' + userId) || 'Free';
+  }
+
+  async getSentDocumentsCount(userId: string): Promise<number> {
+    const user = this.data.users.find((u: any) => u.id === userId);
+    if (!user) return 0;
+    const ws = this.data.workspaces.find((w: any) => w.owner_id === user.id);
+    if (!ws) return 0;
+    return this.data.documents.filter((d: any) => d.workspace_id === ws.id && d.status !== 'Draft').length;
+  }
+
+  async getUserEmail(userId: string): Promise<string> {
+    const user = this.data.users.find((u: any) => u.id === userId);
+    return user ? user.email : 'support@agencyclientportal.com';
+  }
+
+  // --- Payment Queue Methods ---
+  async submitSubscriptionRequest(workspaceId: string, plan: 'Starter' | 'Agency', paymentMethod: 'UPI' | 'PayPal', transactionId: string): Promise<SubscriptionRequest> {
+    const user = await this.getUser();
+    const req: SubscriptionRequest = {
+      id: this.genId('req'),
+      workspace_id: workspaceId,
+      user_id: user?.id || 'unknown',
+      user_email: user?.email || 'unknown@agencyflow.com',
+      plan,
+      payment_method: paymentMethod,
+      transaction_id: transactionId,
+      status: 'Pending',
+      created_at: new Date().toISOString()
+    };
+    this.data.subscriptionRequests.push(req);
+    this.save();
+    return req;
+  }
+
+  async getPendingSubscriptionRequests(): Promise<SubscriptionRequest[]> {
+    return this.data.subscriptionRequests.filter((r: any) => r.status === 'Pending');
+  }
+
+  async approveSubscriptionRequest(requestId: string): Promise<void> {
+    const req = this.data.subscriptionRequests.find((r: any) => r.id === requestId);
+    if (req) {
+      req.status = 'Approved';
+      // Upgrade workspace subscription
+      let sub = this.data.workspaceSubscriptions.find((s: any) => s.workspace_id === req.workspace_id);
+      if (!sub) {
+        sub = { id: this.genId('wss'), workspace_id: req.workspace_id, plan: req.plan, status: 'Active', updated_at: new Date().toISOString() };
+        this.data.workspaceSubscriptions.push(sub);
+      } else {
+        sub.plan = req.plan;
+        sub.status = 'Active';
+        sub.updated_at = new Date().toISOString();
+      }
+      // Trigger notification/log
+      this.data.activityLogs.unshift({
+        id: `log_${Date.now()}`,
+        workspace_id: req.workspace_id,
+        event: `Workspace plan upgraded to ${req.plan} (UPI Verified)`,
+        time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + ', ' + new Date().toLocaleDateString(),
+        timestamp: Date.now(),
+        type: 'invite'
+      });
+      this.save();
+    }
+  }
+
+  async rejectSubscriptionRequest(requestId: string): Promise<void> {
+    const req = this.data.subscriptionRequests.find((r: any) => r.id === requestId);
+    if (req) {
+      req.status = 'Rejected';
+      this.save();
+    }
+  }
+}
+
+const mockDb = new MockDatabase();
+
+class SupabaseDatabase {
+  async getUser(): Promise<User | null> {
+    if (!supabase) return mockDb.getUser();
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return null;
+    return { id: user.id, name: user.email?.split('@')[0] || 'User', email: user.email!, role: 'owner' };
+  }
+
+  // Workspaces support
+  async getWorkspaces(): Promise<Workspace[]> {
+    if (!supabase) return mockDb.getWorkspaces();
+    const { data, error } = await supabase.from('workspaces').select('*');
+    if (error) throw error;
+    return data || [];
+  }
+
+  async createWorkspace(name: string): Promise<Workspace> {
+    if (!supabase) return mockDb.createWorkspace(name);
+    const user = await this.getUser();
+    if (!user) throw new Error("Unauthenticated");
+    
+    const { data, error } = await supabase.from('workspaces').insert({
+      name,
+      owner_id: user.id
+    }).select().single();
+    
+    if (error) throw error;
+    
+    localStorage.setItem('agencyflow_active_workspace_id', data.id);
+    window.dispatchEvent(new Event('workspace-switched'));
+    return data;
+  }
+
+  async getActiveWorkspace(): Promise<Workspace | null> {
+    if (!supabase) return mockDb.getActiveWorkspace();
+    const list = await this.getWorkspaces();
+    if (list.length === 0) return null;
+    
+    let activeId = localStorage.getItem('agencyflow_active_workspace_id');
+    const match = list.find(w => w.id === activeId);
+    if (!activeId || !match) {
+      activeId = list[0].id;
+      localStorage.setItem('agencyflow_active_workspace_id', activeId);
+    }
+    return match || list[0];
+  }
+
+  async switchWorkspace(workspaceId: string): Promise<void> {
+    if (!supabase) return mockDb.switchWorkspace(workspaceId);
+    localStorage.setItem('agencyflow_active_workspace_id', workspaceId);
+    window.dispatchEvent(new Event('workspace-switched'));
+  }
+
+  async getWorkspaceMembers(workspaceId: string): Promise<WorkspaceMember[]> {
+    if (!supabase) return mockDb.getWorkspaceMembers(workspaceId);
+    const { data, error } = await supabase.from('workspace_members').select('*').eq('workspace_id', workspaceId);
+    if (error) throw error;
+    return data || [];
+  }
+
+  async addWorkspaceMember(workspaceId: string, email: string, role: string): Promise<WorkspaceMember> {
+    if (!supabase) {
+      const res = await mockDb.addWorkspaceMember(workspaceId, email, role as any);
+      return res;
+    }
+    const { data, error } = await supabase.from('workspace_members').insert({
+      workspace_id: workspaceId,
+      email,
+      role,
+      status: 'Pending'
+    }).select().single();
+    if (error) throw error;
+    return data;
+  }
+
+  async deleteWorkspaceMember(workspaceId: string, memberId: string): Promise<void> {
+    if (!supabase) return mockDb.deleteWorkspaceMember(workspaceId, memberId);
+    const { error } = await supabase.from('workspace_members').delete().eq('workspace_id', workspaceId).eq('id', memberId);
+    if (error) throw error;
+  }
+
+  async getWorkspaceSubscription(workspaceId: string): Promise<WorkspaceSubscription> {
+    if (!supabase) return mockDb.getWorkspaceSubscription(workspaceId);
+    const { data, error } = await supabase.from('workspace_subscriptions').select('*').eq('workspace_id', workspaceId).maybeSingle();
+    if (error) throw error;
+    if (!data) {
+      // Create defaults
+      const { data: created, error: crtErr } = await supabase.from('workspace_subscriptions').insert({
+        workspace_id: workspaceId,
+        plan: 'Free',
+        status: 'Active'
+      }).select().single();
+      if (crtErr) throw crtErr;
+      return created;
+    }
+    return data;
+  }
+
+  // UPI Approval queue
+  async submitSubscriptionRequest(workspaceId: string, plan: 'Starter' | 'Agency', paymentMethod: 'UPI' | 'PayPal', transactionId: string): Promise<SubscriptionRequest> {
+    if (!supabase) return mockDb.submitSubscriptionRequest(workspaceId, plan, paymentMethod, transactionId);
+    const user = await this.getUser();
+    if (!user) throw new Error("User required");
+    const { data, error } = await supabase.from('subscription_requests').insert({
+      workspace_id: workspaceId,
+      user_id: user.id,
+      user_email: user.email,
+      plan,
+      payment_method: paymentMethod,
+      transaction_id: transactionId,
+      status: 'Pending'
+    }).select().single();
+    if (error) throw error;
+    return data;
+  }
+
+  async getPendingSubscriptionRequests(): Promise<SubscriptionRequest[]> {
+    if (!supabase) return mockDb.getPendingSubscriptionRequests();
+    const { data, error } = await supabase.from('subscription_requests').select('*').eq('status', 'Pending');
+    if (error) throw error;
+    return data || [];
+  }
+
+  async approveSubscriptionRequest(requestId: string): Promise<void> {
+    if (!supabase) return mockDb.approveSubscriptionRequest(requestId);
+    const { data: req, error: fErr } = await supabase.from('subscription_requests').select('*').eq('id', requestId).single();
+    if (fErr) throw fErr;
+    if (req) {
+      await supabase.from('subscription_requests').update({ status: 'Approved' }).eq('id', requestId);
+      await supabase.from('workspace_subscriptions').upsert({
+        workspace_id: req.workspace_id,
+        plan: req.plan,
+        status: 'Active',
+        updated_at: new Date().toISOString()
+      }, { onConflict: 'workspace_id' });
+    }
+  }
+
+  async rejectSubscriptionRequest(requestId: string): Promise<void> {
+    if (!supabase) return mockDb.rejectSubscriptionRequest(requestId);
+    const { error } = await supabase.from('subscription_requests').update({ status: 'Rejected' }).eq('id', requestId);
+    if (error) throw error;
+  }
+
+  // Document management (scoped to workspaces)
+  async createDocument(userId: string, title = "Untitled Document", file_url?: string): Promise<Document> {
+    if (!supabase) return mockDb.createDocument(userId, title, file_url);
+    const ws = await this.getActiveWorkspace();
+    
+    const { data, error } = await supabase.from('documents').insert({
+      owner_id: userId, 
+      workspace_id: ws?.id,
+      title, 
+      status: 'Draft', 
+      file_url
+    }).select().single();
+    if (error) throw error;
+    return data;
+  }
+
+  async uploadPdf(file: File): Promise<string> {
+    const formData = new FormData();
+    formData.append('file', file);
+    const user = await this.getUser();
+    const plan = user ? await this.getUserPlan(user.id) : 'Free';
+    
+    try {
+      const response = await fetch(`${BACKEND_URL}/api/upload-pdf`, {
+        method: 'POST',
+        headers: {
+          'x-user-plan': plan
+        },
+        body: formData
+      });
+      if (!response.ok) {
+        const err = await response.json();
+        throw new Error(err.error || 'Upload failed');
+      }
+      const data = await response.json();
+      return data.file_url;
+    } catch (err: any) {
+      console.warn("Secure backend upload failed, falling back to local URL:", err);
+      // Fallback object URL so testing still functions if Node server is temporarily offline
+      return URL.createObjectURL(file);
+    }
+  }
+
+  async getSignedUrl(filePath: string): Promise<string> {
+    if (!supabase) return filePath;
+    try {
+      const response = await fetch(`${BACKEND_URL}/api/documents/signed-url?filePath=${encodeURIComponent(filePath)}`);
+      if (!response.ok) throw new Error("Failed to get signed URL");
+      const data = await response.json();
+      return data.signedUrl;
+    } catch (err) {
+      console.warn("Failed to get signed URL from backend, using raw path:", err);
+      return filePath;
+    }
+  }
+
+  async getDocuments(): Promise<Document[]> {
+    if (!supabase) return mockDb.getDocuments();
+    const user = await this.getUser();
+    if (!user) return [];
+    
+    const ws = await this.getActiveWorkspace();
+    if (!ws) return [];
+    
+    // Fetch documents owned by the active workspace
+    const { data: ownedDocs, error: err1 } = await supabase
+      .from('documents')
+      .select('*')
+      .eq('workspace_id', ws.id);
+      
+    if (err1) throw err1;
+      
+    // Fetch documents where the user is a recipient and document is not a draft
+    const { data: recs, error: err2 } = await supabase
+      .from('recipients')
+      .select('document_id, token')
+      .eq('email', user.email);
+      
+    if (err2) throw err2;
+      
+    let receivedDocs: Document[] = [];
+    if (recs && recs.length > 0) {
+      const docIds = recs.map(r => r.document_id);
+      const { data: rDocs, error: err3 } = await supabase
+        .from('documents')
+        .select('*')
+        .in('id', docIds)
+        .neq('status', 'Draft');
+        
+      if (err3) throw err3;
+      
+      if (rDocs) {
+        receivedDocs = rDocs.map(d => {
+          const recMatch = recs.find(r => r.document_id === d.id);
+          return {
+            ...d,
+            recipient_token: recMatch?.token
+          };
+        });
+      }
+    }
+    
+    const allDocs = [...(ownedDocs || []), ...receivedDocs];
+    const uniqueDocs = allDocs.filter((value, index, self) =>
+      self.findIndex(t => t.id === value.id) === index
+    );
+    
+    return uniqueDocs.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+  }
+
+  async canEditDocument(docOwnerId: string, docId?: string): Promise<boolean> {
+    if (!supabase) return mockDb.canEditDocument(docOwnerId, docId);
+    const user = await this.getUser();
+    if (!user) return false;
+    if (docOwnerId === user.id) return true;
+    
+    const ws = await this.getActiveWorkspace();
+    if (!ws) return false;
+
+    if (docId) {
+      const { data: doc } = await supabase.from('documents').select('workspace_id').eq('id', docId).maybeSingle();
+      if (doc && doc.workspace_id !== ws.id) return false;
+    }
+    
+    const { data } = await supabase
+      .from('workspace_members')
+      .select('role')
+      .eq('workspace_id', ws.id)
+      .eq('email', user.email)
+      .eq('status', 'Active')
+      .maybeSingle();
+      
+    if (!data) return false;
+    return ['Owner', 'Admin', 'Member'].includes(data.role);
+  }
+
+  async getDocument(docId: string): Promise<Document | null> {
+    if (!supabase) return mockDb.getDocument(docId);
+    const { data, error } = await supabase.from('documents').select('*').eq('id', docId).single();
+    if (error) return null;
+    return data;
+  }
+
+  async updateDocumentStatus(docId: string, status: 'Draft' | 'Sent' | 'Signed'): Promise<void> {
+    if (!supabase) return mockDb.updateDocumentStatus(docId, status);
+    const doc = await this.getDocument(docId);
+    const oldStatus = doc?.status;
+    const { error } = await supabase.from('documents').update({ status }).eq('id', docId);
+    if (error) throw error;
+    if (doc && status !== 'Draft' && oldStatus === 'Draft') {
+      const countKey = `agencyflow_sent_count_${doc.owner_id}`;
+      const currentCount = parseInt(localStorage.getItem(countKey) || '0', 10);
+      localStorage.setItem(countKey, (currentCount + 1).toString());
+    }
+  }
+
+  async addTag(documentId: string, type: string, x: number, y: number, width: number, height: number, page = 1): Promise<Tag> {
+    if (!supabase) return mockDb.addTag(documentId, type, x, y, width, height, page);
+    const { data, error } = await supabase.from('tags').insert({
+      document_id: documentId, type, x, y, width, height, page
+    }).select().single();
+    if (error) throw error;
+    return data;
+  }
+
+  async getTags(documentId: string): Promise<Tag[]> {
+    if (!supabase) return mockDb.getTags(documentId);
+    const { data, error } = await supabase.from('tags').select('*').eq('document_id', documentId);
+    if (error) throw error;
+    return data || [];
+  }
+
+  async clearTags(documentId: string): Promise<void> {
+    if (!supabase) return mockDb.clearTags(documentId);
+    await supabase.from('tags').delete().eq('document_id', documentId);
+  }
+
+  async addRecipient(documentId: string, email: string): Promise<Recipient> {
+    if (!supabase) return mockDb.addRecipient(documentId, email);
+    const { data, error } = await supabase.from('recipients').insert({
+      document_id: documentId, email
+    }).select().single();
+    if (error) throw error;
+    return data;
+  }
+
+  async getRecipientByToken(token: string): Promise<Recipient | null> {
+    if (!supabase) return mockDb.getRecipientByToken(token);
+    const { data, error } = await supabase.from('recipients').select('*').eq('token', token).single();
+    if (error) return null;
+    return data;
+  }
+
+  async getRecipients(documentId: string): Promise<Recipient[]> {
+    if (!supabase) return mockDb.getRecipients(documentId);
+    const { data, error } = await supabase.from('recipients').select('*').eq('document_id', documentId);
+    if (error) return [];
+    return data || [];
+  }
+
+  async saveResponses(tagResponses: { tag_id: string; value: string }[]): Promise<void> {
+    if (!supabase) return mockDb.saveResponses(tagResponses);
+    await supabase.from('responses').insert(tagResponses);
+  }
+
+  async getResponses(documentId: string): Promise<Response[]> {
+    if (!supabase) return mockDb.getResponses(documentId);
+    const { data: tags } = await supabase.from('tags').select('id').eq('document_id', documentId);
+    if (!tags || tags.length === 0) return [];
+    const tagIds = tags.map(t => t.id);
+    const { data, error } = await supabase.from('responses').select('*').in('tag_id', tagIds);
+    if (error) throw error;
+    return data || [];
+  }
+
+  async deleteDocument(docId: string): Promise<void> {
+    if (!supabase) return mockDb.deleteDocument(docId);
+    await supabase.from('documents').delete().eq('id', docId);
+    await this.clearTags(docId);
+    await supabase.from('recipients').delete().eq('document_id', docId);
+  }
+
+  async getTemplates(): Promise<Template[]> {
+    if (!supabase) return mockDb.getTemplates();
+    try {
+      const ws = await this.getActiveWorkspace();
+      const { data, error } = await supabase
+        .from('templates')
+        .select('*')
+        .or(`workspace_id.is.null,workspace_id.eq.${ws?.id}`)
+        .order('name');
+      if (error) throw error;
+      if (!data || data.length === 0) {
+        return mockDb.getTemplates();
+      }
+      return data;
+    } catch (err) {
+      console.warn("Supabase templates query failed. Falling back to local templates:", err);
+      return mockDb.getTemplates();
+    }
+  }
+
+  async addTemplate(template: Omit<Template, 'id'>): Promise<Template> {
+    if (!supabase) return mockDb.addTemplate(template);
+    try {
+      const ws = await this.getActiveWorkspace();
+      const { data, error } = await supabase.from('templates').insert({
+        ...template,
+        workspace_id: ws?.id
+      }).select().single();
+      if (error) throw error;
+      return data;
+    } catch (err) {
+      console.warn("Supabase addTemplate failed. Saving to local:", err);
+      return mockDb.addTemplate(template);
+    }
+  }
+
+  async getTeamMembers(): Promise<TeamMember[]> {
+    if (!supabase) return mockDb.getTeamMembers();
+    try {
+      const ws = await this.getActiveWorkspace();
+      if (!ws) return [];
+      const { data, error } = await supabase
+        .from('workspace_members')
+        .select('*')
+        .eq('workspace_id', ws.id)
+        .order('email');
+      if (error) throw error;
+      if (!data || data.length === 0) {
+        return mockDb.getTeamMembers();
+      }
+      return data.map((m: any) => ({
+        id: m.id,
+        name: m.email.split('@')[0],
+        email: m.email,
+        role: m.role,
+        status: m.status
+      }));
+    } catch (err) {
+      console.warn("Supabase team members query failed. Falling back to local roster:", err);
+      return mockDb.getTeamMembers();
+    }
+  }
+
+  async addTeamMember(member: Omit<TeamMember, 'id'>): Promise<TeamMember> {
+    if (!supabase) return mockDb.addTeamMember(member);
+    try {
+      const ws = await this.getActiveWorkspace();
+      if (!ws) throw new Error("No active workspace");
+      const { data, error } = await supabase
+        .from('workspace_members')
+        .insert({ 
+          workspace_id: ws.id,
+          email: member.email,
+          role: member.role,
+          status: 'Pending'
+        }).select().single();
+      if (error) throw error;
+      return {
+        id: data.id,
+        name: member.name,
+        email: member.email,
+        role: data.role,
+        status: data.status
+      };
+    } catch (err) {
+      console.warn("Supabase addTeamMember failed. Saving to local:", err);
+      return mockDb.addTeamMember(member);
+    }
+  }
+
+  async activateTeamMember(email: string): Promise<void> {
+    if (!supabase) {
+      await mockDb.activateTeamMember(email);
+      return;
+    }
+    try {
+      const { error } = await supabase.from('workspace_members').update({ status: 'Active' }).eq('email', email);
+      if (error) throw error;
+    } catch (err) {
+      console.warn("Supabase activateTeamMember failed. Saving to local:", err);
+      await mockDb.activateTeamMember(email);
+    }
+  }
+
+  async deleteTeamMember(memberId: string): Promise<void> {
+    if (!supabase) {
+      await mockDb.deleteTeamMember(memberId);
+      return;
+    }
+    try {
+      const { error } = await supabase.from('workspace_members').delete().eq('id', memberId);
+      if (error) throw error;
+    } catch (err) {
+      console.warn("Supabase deleteTeamMember failed. Deleting from local:", err);
+      await mockDb.deleteTeamMember(memberId);
+    }
+  }
+
+  async getActivityLogs(): Promise<ActivityLog[]> {
+    const user = await this.getUser();
+    if (!user) return [];
+    
+    const ws = await this.getActiveWorkspace();
+    if (!ws) return [];
+
+    const raw = localStorage.getItem('agencyflow_activity_logs');
+    if (!raw) return [];
+    try {
+      const parsed = JSON.parse(raw) as ActivityLog[];
+      return parsed.filter(log => log.workspace_id === ws.id);
+    } catch {
+      return [];
+    }
+  }
+
+  async addActivityLog(log: Omit<ActivityLog, 'id' | 'time' | 'workspace_id'>): Promise<ActivityLog> {
+    const ws = await this.getActiveWorkspace();
+    const wsId = ws?.id || 'default';
+    const logs = await this.getActivityLogs();
+    const newLog: ActivityLog = {
+      id: `log_${Date.now()}`,
+      workspace_id: wsId,
+      time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + ', ' + new Date().toLocaleDateString(),
+      timestamp: Date.now(),
+      ...log
+    };
+    logs.unshift(newLog);
+    localStorage.setItem('agencyflow_activity_logs', JSON.stringify(logs));
+    return newLog;
+  }
+
+  async getUserPlan(userId: string): Promise<string> {
+    if (!supabase) return mockDb.getUserPlan(userId);
+    const user = await this.getUser();
+    if (user && user.email === 'murliprajapati228@gmail.com') {
+      return 'Agency'; // Developer override
+    }
+    try {
+      // Find workspace owned by user
+      const { data: ws, error } = await supabase.from('workspaces').select('id').eq('owner_id', userId).maybeSingle();
+      if (error || !ws) {
+        // Fallback to local Plan if not found
+        return mockDb.getUserPlan(userId);
+      }
+      const sub = await this.getWorkspaceSubscription(ws.id);
+      return sub.plan;
+    } catch {
+      return mockDb.getUserPlan(userId);
+    }
+  }
+
+  async getSentDocumentsCount(userId: string): Promise<number> {
+    return mockDb.getSentDocumentsCount(userId);
+  }
+
+  async getUserEmail(userId: string): Promise<string> {
+    if (!supabase) return mockDb.getUserEmail(userId);
+    const mockUser = mockDb['data'].users.find((u: any) => u.id === userId);
+    if (mockUser) return mockUser.email;
+    const { data, error } = await supabase.from('users').select('email').eq('id', userId).maybeSingle();
+    if (error || !data) return 'support@agencyclientportal.com';
+    return data.email;
+  }
+
+  async getBrandingSettings(userId: string): Promise<{ logoUrl: string, email: string }> {
+    const key = `agencyflow_branding_${userId}`;
+    const raw = localStorage.getItem(key);
+    if (raw) {
+      try {
+        const parsed = JSON.parse(raw);
+        if (parsed.logoUrl || parsed.email) return parsed;
+      } catch (err) {}
+    }
+    
+    const mockEmail = localStorage.getItem('mock_user_email') || 'murliprajapati228@gmail.com';
+    const activeMockUser = mockDb['data'].users.find((u: any) => u.email === mockEmail);
+    if (activeMockUser) {
+      const fallbackKey = `agencyflow_branding_${activeMockUser.id}`;
+      const fallbackRaw = localStorage.getItem(fallbackKey);
+      if (fallbackRaw) {
+        try {
+          const parsedFallback = JSON.parse(fallbackRaw);
+          if (parsedFallback.logoUrl || parsedFallback.email) return parsedFallback;
+        } catch (err) {}
+      }
+    }
+    
+    const ownerBrandingRaw = localStorage.getItem(`agencyflow_branding_u_1`);
+    if (ownerBrandingRaw) {
+      try {
+        const parsedOwner = JSON.parse(ownerBrandingRaw);
+        if (parsedOwner.logoUrl || parsedOwner.email) return parsedOwner;
+      } catch (err) {}
+    }
+    
+    return { logoUrl: '', email: '' };
+  }
+
+  async saveBrandingSettings(userId: string, settings: { logoUrl: string, email: string }): Promise<void> {
+    const key = `agencyflow_branding_${userId}`;
+    localStorage.setItem(key, JSON.stringify(settings));
+  }
+
+  async uploadLogo(file: File): Promise<string> {
+    if (!supabase) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result as string);
+        reader.onerror = (err) => reject(err);
+        reader.readAsDataURL(file);
+      });
+    }
+    const filePath = `logos/${Date.now()}_${file.name}`;
+    const { error } = await supabase.storage.from('documents').upload(filePath, file);
+    if (error) throw error;
+    
+    const { data: { publicUrl } } = supabase.storage.from('documents').getPublicUrl(filePath);
+    return publicUrl;
+  }
+}
+
+export const db = new SupabaseDatabase();

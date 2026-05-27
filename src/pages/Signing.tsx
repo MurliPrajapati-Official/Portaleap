@@ -1,0 +1,592 @@
+import { useState, useEffect, useRef } from 'react';
+import { useSearchParams, useNavigate } from 'react-router-dom';
+// @ts-ignore - Bypass missing default export typing in CommonJS package
+import SignatureCanvas from 'react-signature-canvas';
+import { db, Tag, Document } from '../lib/db';
+import { emailService } from '../lib/email';
+import { PdfViewer } from '../components/PdfViewer';
+
+export default function Signing() {
+  const [searchParams] = useSearchParams();
+  const token = searchParams.get('token');
+  const navigate = useNavigate();
+
+  const [document, setDocument] = useState<Document | null>(null);
+  const [tags, setTags] = useState<Tag[]>([]);
+  const [responses, setResponses] = useState<Record<string, string>>({});
+  const [docDimensions, setDocDimensions] = useState({ width: 640, height: 900 });
+  const [ownerPlan, setOwnerPlan] = useState<string>('Free');
+  const [branding, setBranding] = useState({ logoUrl: '', email: '' });
+
+  // Signature modal state
+  const [showSignaturePad, setShowSignaturePad] = useState(false);
+  const [activeTagId, setActiveTagId] = useState<string | null>(null);
+  const sigCanvas = useRef<any>(null);
+  
+  // Custom Dual-Mode Signature (Draw vs Upload) states
+  const [sigTab, setSigTab] = useState<'draw' | 'upload'>('draw');
+  const [uploadedSigUrl, setUploadedSigUrl] = useState<string | null>(null);
+
+  // Growth-loop post-signing success screen state
+  const [isSubmitted, setIsSubmitted] = useState(false);
+
+  useEffect(() => {
+    async function fetchData() {
+      if (!token) {
+        alert("Invalid or missing signing token.");
+        navigate('/');
+        return;
+      }
+
+      const rec = await db.getRecipientByToken(token);
+      if (!rec) {
+        alert("Invalid or expired signing link.");
+        navigate('/');
+        return;
+      }
+
+      const doc = await db.getDocument(rec.document_id);
+      if (!doc || doc.status === 'Signed') {
+        alert("This document is unavailable or has already been signed.");
+        navigate('/');
+        return;
+      }
+
+      setDocument(doc);
+      db.getTags(doc.id).then(setTags);
+      const urlPlan = searchParams.get('plan');
+      const urlEmail = searchParams.get('email');
+      const urlLogo = searchParams.get('logo');
+
+      const plan = urlPlan || await db.getUserPlan(doc.owner_id);
+      setOwnerPlan(plan);
+      if (plan !== 'Free') {
+        const settings = await db.getBrandingSettings(doc.owner_id);
+        const finalEmail = urlEmail || settings.email || await db.getUserEmail(doc.owner_id);
+        const finalLogo = urlLogo || settings.logoUrl;
+        setBranding({ logoUrl: finalLogo, email: finalEmail });
+      }
+    }
+    fetchData();
+  }, [token, navigate]);
+
+  const handleInputChange = (tagId: string, value: string) => {
+    setResponses(prev => ({ ...prev, [tagId]: value }));
+  };
+
+  const openSignaturePad = (tagId: string) => {
+    setActiveTagId(tagId);
+    setSigTab('draw');
+    setUploadedSigUrl(null);
+    setShowSignaturePad(true);
+  };
+
+  const handleSignatureUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (!file.type.startsWith('image/')) {
+      alert("Please upload a valid image file (PNG, JPG, or JPEG).");
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      setUploadedSigUrl(reader.result as string);
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const acceptSignature = () => {
+    if (!activeTagId) return;
+
+    if (sigTab === 'draw') {
+      if (sigCanvas.current && !sigCanvas.current.isEmpty()) {
+        const dataUrl = sigCanvas.current.toDataURL('image/png');
+        handleInputChange(activeTagId, dataUrl);
+        setShowSignaturePad(false);
+        setActiveTagId(null);
+      } else {
+        alert("Please draw your signature first.");
+      }
+    } else {
+      if (uploadedSigUrl) {
+        handleInputChange(activeTagId, uploadedSigUrl);
+        setShowSignaturePad(false);
+        setActiveTagId(null);
+      } else {
+        alert("Please upload a signature image first.");
+      }
+    }
+  };
+
+  const submitDocument = async () => {
+    if (!document) return;
+
+    try {
+      // Build payload array
+      const payload = Object.keys(responses).map(key => ({
+        tag_id: key,
+        value: responses[key]
+      }));
+
+      if (payload.length === 0) {
+        alert("Please complete the signature and smart fields before submitting.");
+        return;
+      }
+
+      await db.saveResponses(payload);
+      await db.updateDocumentStatus(document.id, 'Signed');
+
+      // Log signing event
+      await db.addActivityLog({
+        event: `Client successfully completed and signed document "${document.title}"`,
+        type: 'signing'
+      });
+
+      // Trigger Resend transactional email notification to the owner
+      const ownerEmail = 'murliprajapati228@gmail.com';
+      const baseUrl = window.location.origin;
+      const viewUrl = `${baseUrl}/view/${document.id}`;
+      emailService.sendDocumentSignedEmail(ownerEmail, document.title, viewUrl);
+
+      // Transition to gorgeous success lead-generation screen
+      setIsSubmitted(true);
+    } catch (err: any) {
+      console.error("Signature submission failure:", err);
+      alert(`Failed to submit signature: ${err.message || String(err)}`);
+    }
+  };
+
+  if (isSubmitted && document) {
+    return (
+      <section className="page-section active" style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '80vh', padding: '40px var(--xl)', position: 'relative' }}>
+        <div className="glow-green" style={{ top: '20%', width: '500px', height: '500px', background: 'radial-gradient(circle, rgba(17,255,153,0.15) 0%, rgba(17,255,153,0) 70%)', position: 'absolute', pointerEvents: 'none' }}></div>
+        <div className="modal-card" style={{ maxWidth: '480px', padding: '40px', textAlign: 'center', zIndex: 2, background: 'rgba(10, 10, 12, 0.85)', backdropFilter: 'blur(20px)', border: '1px solid rgba(17, 255, 153, 0.2)', boxShadow: '0 20px 40px rgba(0,0,0,0.5)' }}>
+          <div style={{ background: 'rgba(17, 255, 153, 0.05)', width: '64px', height: '64px', borderRadius: '16px', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 24px', border: '1px solid rgba(17, 255, 153, 0.2)' }}>
+            <span style={{ fontSize: '32px' }}>✅</span>
+          </div>
+          <h2 className="heading-md" style={{ marginBottom: '12px', fontSize: '26px', letterSpacing: '-0.5px' }}>Document Signed!</h2>
+          <p className="body-sm mute" style={{ marginBottom: '32px', lineHeight: '1.6' }}>
+            Your signature and entries have been securely captured, recorded, and finalized in the document audit trail.
+          </p>
+          
+          <div style={{ background: 'rgba(255,255,255,0.02)', border: '1px solid var(--hairline)', borderRadius: 'var(--rounded-lg)', padding: '24px', marginBottom: '28px', textAlign: 'left' }}>
+            <h4 className="body-sm font-medium" style={{ color: 'var(--ink)', marginBottom: '8px', display: 'flex', alignItems: 'center', gap: '6px' }}>
+              🔒 Download Your Certified Copy
+            </h4>
+            <p className="caption mute" style={{ lineHeight: '1.5', marginBottom: '16px' }}>
+              To view your signed agreement, download a certified PDF copy, and keep a secure history of your documents, please create a free account or log in.
+            </p>
+            <button 
+              className="button-primary w-full" 
+              onClick={() => navigate(`/view/${document.id}`)}
+              style={{ height: '40px' }}
+            >
+              Sign Up or Login to Download
+            </button>
+          </div>
+
+          <button 
+            className="button-outline w-full" 
+            onClick={() => navigate('/')}
+            style={{ height: '40px' }}
+          >
+            Return to Home Page
+          </button>
+        </div>
+      </section>
+    );
+  }
+
+  if (!document) return <div style={{ color: 'white', textAlign: 'center', marginTop: 100 }}>Loading...</div>;
+
+  return (
+    <section className="page-section active">
+      {/* Dynamic Portal Header based on owner plan */}
+      {ownerPlan !== 'Free' ? (
+        <div style={{
+          background: 'rgba(10, 10, 12, 0.6)',
+          backdropFilter: 'blur(16px)',
+          borderBottom: '1px solid var(--hairline)',
+          padding: '16px var(--xl)',
+          position: 'sticky',
+          top: 0,
+          zIndex: 99,
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          maxWidth: '1000px',
+          margin: '0 auto 20px',
+          borderRadius: '0 0 var(--rounded-lg) var(--rounded-lg)'
+        }}>
+          <div>
+            {branding.logoUrl ? (
+              <img 
+                src={branding.logoUrl} 
+                alt="Agency Logo" 
+                style={{ maxHeight: '36px', maxWidth: '180px', objectFit: 'contain' }} 
+              />
+            ) : (
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: '22px', height: '22px', borderRadius: '4px', background: 'rgba(255,255,255,0.05)', border: '1px solid var(--hairline)', color: '#fff', fontSize: '11px', fontWeight: 'bold' }}>📄</span>
+                <span style={{ fontSize: '13px', fontWeight: '600', color: '#fff', letterSpacing: '-0.3px' }}>Client Portal</span>
+              </div>
+            )}
+          </div>
+          <div>
+            {branding.email ? (
+              <a 
+                href={`mailto:${branding.email}`}
+                className="caption"
+                style={{ 
+                  color: 'var(--accent-blue)', 
+                  textDecoration: 'underline', 
+                  fontSize: '13px', 
+                  display: 'flex', 
+                  alignItems: 'center', 
+                  gap: '6px',
+                  fontWeight: 500
+                }}
+              >
+                ✉️ Support: {branding.email}
+              </a>
+            ) : (
+              <span className="caption mute" style={{ fontSize: '12px' }}>
+                Certified Document Workspace
+              </span>
+            )}
+          </div>
+        </div>
+      ) : (
+        /* Free & Starter plans show standard AgencyFlow logo & text */
+        <div style={{
+          background: 'rgba(10, 10, 12, 0.6)',
+          backdropFilter: 'blur(16px)',
+          borderBottom: '1px solid var(--hairline)',
+          padding: '16px var(--xl)',
+          position: 'sticky',
+          top: 0,
+          zIndex: 99,
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          maxWidth: '1000px',
+          margin: '0 auto 20px',
+          borderRadius: '0 0 var(--rounded-lg) var(--rounded-lg)'
+        }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <img 
+              src="/lib/logo.png" 
+              alt="AgencyFlow Logo" 
+              style={{ height: '22px', width: 'auto', objectFit: 'contain', filter: 'invert(1)' }} 
+            />
+            <span style={{ fontSize: '14px', fontWeight: 'bold', color: '#fff', letterSpacing: '-0.3px' }}>AgencyFlow</span>
+          </div>
+          <span className="caption mute" style={{ fontSize: '11px', color: 'var(--mute)' }}>
+            Powered by AgencyFlow (Free Tier)
+          </span>
+        </div>
+      )}
+
+      <div className="client-signing-wrapper">
+        <div className="glow-orange"></div>
+        <div className="signing-header">
+          <h2 className="display-xl text-center">Review & Sign</h2>
+          <p className="subtitle text-center mt-sm">Please complete the required fields below.</p>
+        </div>
+
+        <div className="email-mockup" id="client-document" style={{ position: 'relative', width: docDimensions.width, height: docDimensions.height, background: 'white', margin: '40px auto', color: 'black', overflow: 'hidden' }}>
+          {document?.file_url ? (
+            <PdfViewer url={document.file_url} onLoad={setDocDimensions} />
+          ) : (
+            <div style={{ padding: 40, color: '#000' }}>
+              <h2>Service Agreement</h2>
+              <p>This document is a mockup of your uploaded PDF. In a real environment, this would render your PDF file via PDF.js.</p>
+              <br/><br/><br/><br/>
+              <p>Please review and sign below.</p>
+            </div>
+          )}
+
+          {ownerPlan === 'Free' && (
+            <div 
+              style={{
+                position: 'absolute',
+                top: '50%',
+                left: '50%',
+                transform: 'translate(-50%, -50%) rotate(-30deg)',
+                pointerEvents: 'none',
+                opacity: 0.12,
+                zIndex: 2,
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                justifyContent: 'center',
+                width: '100%',
+                userSelect: 'none'
+              }}
+            >
+              <img 
+                src="/lib/logo.png" 
+                alt="Watermark" 
+                style={{
+                  width: '320px',
+                  height: 'auto',
+                  objectFit: 'contain',
+                  filter: 'invert(1)'
+                }} 
+              />
+            </div>
+          )}
+
+          {tags.map(tag => {
+            if (tag.type === 'logo') {
+              return (
+                <div 
+                  key={tag.id} 
+                  className="client-field-input" 
+                  style={{ 
+                    left: tag.x, 
+                    top: tag.y, 
+                    width: tag.width, 
+                    height: tag.height,
+                    border: 'none',
+                    background: 'transparent',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    overflow: 'hidden'
+                  }}
+                >
+                  {branding.logoUrl ? (
+                    <img 
+                      src={branding.logoUrl} 
+                      alt="Agency Logo" 
+                      style={{ width: '100%', height: '100%', objectFit: 'contain' }} 
+                    />
+                  ) : (
+                    <div style={{ fontSize: '10px', color: 'var(--mute)' }}>Logo</div>
+                  )}
+                </div>
+              );
+            } else if (tag.type === 'branding_email') {
+              return (
+                <div 
+                  key={tag.id} 
+                  className="client-field-input" 
+                  style={{ 
+                    left: tag.x, 
+                    top: tag.y, 
+                    width: tag.width, 
+                    height: tag.height,
+                    border: 'none',
+                    background: 'transparent',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'flex-start',
+                    fontSize: '12px',
+                    fontWeight: 500,
+                    color: '#000',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                    whiteSpace: 'nowrap'
+                  }}
+                >
+                  {branding.email ? (
+                    <a href={`mailto:${branding.email}`} style={{ color: 'var(--accent-blue)', textDecoration: 'underline' }}>
+                      {branding.email}
+                    </a>
+                  ) : (
+                    <span>support@agencyflow.com</span>
+                  )}
+                </div>
+              );
+            } else if (tag.type === 'signature') {
+              const hasSignature = !!responses[tag.id];
+              return (
+                <div
+                  key={tag.id}
+                  className="client-field-input signature-btn"
+                  style={{ left: tag.x, top: tag.y, width: tag.width, height: tag.height }}
+                  onClick={() => openSignaturePad(tag.id)}
+                >
+                  {hasSignature ? (
+                    <img src={responses[tag.id]} alt="Signature" className="signed-img" />
+                  ) : (
+                    <span>Click to Sign</span>
+                  )}
+                </div>
+              );
+            } else if (tag.type === 'checkbox') {
+              const isChecked = responses[tag.id] === 'checked';
+              return (
+                <div 
+                  key={tag.id} 
+                  className="client-field-input" 
+                  style={{ 
+                    left: tag.x, 
+                    top: tag.y, 
+                    width: tag.width, 
+                    height: tag.height,
+                    cursor: 'pointer',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    background: isChecked ? 'rgba(59, 158, 255, 0.08)' : 'rgba(0,0,0,0.03)',
+                    border: isChecked ? '1px solid var(--accent-blue)' : '1px dashed rgba(0,0,0,0.2)',
+                    borderRadius: '4px',
+                    color: 'var(--accent-blue)',
+                    transition: 'all 0.15s ease'
+                  }}
+                  onClick={() => handleInputChange(tag.id, isChecked ? 'unchecked' : 'checked')}
+                >
+                  {isChecked && (
+                    <svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" strokeWidth="3.5" fill="none" strokeLinecap="round" strokeLinejoin="round" style={{ animation: 'spin 0.2s ease-out' }}>
+                      <polyline points="20 6 9 17 4 12" />
+                    </svg>
+                  )}
+                </div>
+              );
+            } else if (tag.type === 'date') {
+              return (
+                <div key={tag.id} className="client-field-input" style={{ left: tag.x, top: tag.y, width: tag.width, height: tag.height, padding: '4px 6px' }}>
+                  <input
+                    type="date"
+                    onChange={(e) => handleInputChange(tag.id, e.target.value)}
+                    style={{ border: 'none', background: 'transparent', outline: 'none', width: '100%', height: '100%', fontFamily: 'inherit', fontSize: '13px', cursor: 'pointer' }}
+                  />
+                </div>
+              );
+            } else {
+              return (
+                <div key={tag.id} className="client-field-input" style={{ left: tag.x, top: tag.y, width: tag.width, height: tag.height }}>
+                  <input
+                    type="text"
+                    placeholder={tag.type.charAt(0).toUpperCase() + tag.type.slice(1)}
+                    onChange={(e) => handleInputChange(tag.id, e.target.value)}
+                  />
+                </div>
+              );
+            }
+          })}
+        </div>
+
+        <div className="text-center mt-xl mb-xl">
+          <button className="button-primary" onClick={submitDocument}>Submit Document</button>
+        </div>
+      </div>
+
+      {showSignaturePad && (
+        <div className="modal-overlay" style={{ background: 'rgba(0,0,0,0.85)', backdropFilter: 'blur(12px)', zIndex: 9999 }}>
+          <div className="modal-card" style={{ maxWidth: 500, padding: '32px', background: 'rgba(10, 10, 12, 0.95)', border: '1px solid rgba(255, 255, 255, 0.08)' }}>
+            
+            {/* Modal Title */}
+            <h3 className="heading-md" style={{ marginBottom: '20px', letterSpacing: '-0.5px' }}>Provide Your Signature</h3>
+            
+            {/* Glassmorphic Tabs Navigation */}
+            <div style={{ display: 'flex', background: 'rgba(255, 255, 255, 0.03)', padding: '4px', borderRadius: '8px', border: '1px solid var(--hairline)', marginBottom: '20px' }}>
+              <button 
+                onClick={() => setSigTab('draw')}
+                style={{
+                  flex: 1,
+                  height: '34px',
+                  borderRadius: '6px',
+                  fontSize: '13px',
+                  fontWeight: 500,
+                  transition: 'all 0.2s',
+                  background: sigTab === 'draw' ? 'var(--primary)' : 'transparent',
+                  color: sigTab === 'draw' ? 'var(--primary-on)' : 'var(--mute)'
+                }}
+              >
+                ✍️ Draw Signature
+              </button>
+              <button 
+                onClick={() => setSigTab('upload')}
+                style={{
+                  flex: 1,
+                  height: '34px',
+                  borderRadius: '6px',
+                  fontSize: '13px',
+                  fontWeight: 500,
+                  transition: 'all 0.2s',
+                  background: sigTab === 'upload' ? 'var(--primary)' : 'transparent',
+                  color: sigTab === 'upload' ? 'var(--primary-on)' : 'var(--mute)'
+                }}
+              >
+                📤 Upload Image
+              </button>
+            </div>
+
+            {/* Tab Contents */}
+            {sigTab === 'draw' ? (
+              <div className="signature-canvas-wrapper mt-sm mb-md" style={{ background: 'white', border: '1px solid var(--hairline-strong)', borderRadius: 'var(--rounded-md)', padding: '8px', overflow: 'hidden' }}>
+                <SignatureCanvas
+                  ref={sigCanvas}
+                  penColor="black"
+                  canvasProps={{ width: 420, height: 200, className: 'sigCanvas', style: { width: '100%', display: 'block', background: 'white' } }}
+                />
+              </div>
+            ) : (
+              <div className="mb-md" style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                <div style={{
+                  border: '1px dashed var(--hairline-strong)',
+                  background: 'rgba(255, 255, 255, 0.01)',
+                  borderRadius: 'var(--rounded-md)',
+                  padding: '24px',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  minHeight: '150px',
+                  cursor: 'pointer',
+                  position: 'relative'
+                }}
+                onClick={() => window.document.getElementById('sig-image-file')?.click()}
+                >
+                  <input 
+                    type="file" 
+                    id="sig-image-file" 
+                    accept="image/png, image/jpeg, image/jpg" 
+                    style={{ display: 'none' }}
+                    onChange={handleSignatureUpload}
+                  />
+                  {uploadedSigUrl ? (
+                    <img 
+                      src={uploadedSigUrl} 
+                      alt="Signature Preview" 
+                      style={{ maxHeight: '120px', maxWidth: '100%', objectFit: 'contain', background: 'white', padding: '8px', borderRadius: '4px' }} 
+                    />
+                  ) : (
+                    <>
+                      <span style={{ fontSize: '28px', marginBottom: '8px' }}>📁</span>
+                      <span className="body-sm font-medium" style={{ color: 'var(--ink)' }}>Choose file or Drag & Drop</span>
+                      <span className="caption mute mt-xs">Supports PNG, JPEG up to 5MB</span>
+                    </>
+                  )}
+                </div>
+                {uploadedSigUrl && (
+                  <button 
+                    className="button-ghost" 
+                    onClick={() => setUploadedSigUrl(null)}
+                    style={{ height: '32px', fontSize: '12px', width: 'fit-content', alignSelf: 'center' }}
+                  >
+                    Clear Image
+                  </button>
+                )}
+              </div>
+            )}
+
+            {/* Modal Actions */}
+            <div style={{ display: 'flex', gap: '12px', marginTop: '24px', borderTop: '1px solid var(--divider-soft)', paddingTop: '16px' }}>
+              <button className="button-primary" style={{ flex: 1, height: '40px' }} onClick={acceptSignature}>Accept Signature</button>
+              {sigTab === 'draw' && (
+                <button className="button-ghost" style={{ height: '40px', padding: '0 16px' }} onClick={() => sigCanvas.current?.clear()}>Clear</button>
+              )}
+              <button className="button-outline" style={{ height: '40px', padding: '0 16px' }} onClick={() => setShowSignaturePad(false)}>Cancel</button>
+            </div>
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}

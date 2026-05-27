@@ -1,0 +1,342 @@
+import { useState, useEffect } from 'react';
+import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
+import { db, Tag, Document, Response } from '../lib/db';
+import { PdfViewer } from '../components/PdfViewer';
+import { ChevronLeft, Download, ShieldCheck } from 'lucide-react';
+
+export default function Viewer() {
+  const { id } = useParams<{ id: string }>();
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+
+  const [document, setDocument] = useState<Document | null>(null);
+  const [tags, setTags] = useState<Tag[]>([]);
+  const [responses, setResponses] = useState<Record<string, string>>({});
+  const [docDimensions, setDocDimensions] = useState({ width: 640, height: 900 });
+  const [loading, setLoading] = useState(true);
+  const [ownerPlan, setOwnerPlan] = useState<string>('Free');
+  const [branding, setBranding] = useState({ logoUrl: '', email: '' });
+
+  useEffect(() => {
+    async function fetchCompletedDoc() {
+      if (!id) return;
+      try {
+        setLoading(true);
+        const doc = await db.getDocument(id);
+        if (!doc) {
+          alert("Document not found");
+          navigate('/dashboard');
+          return;
+        }
+
+        const tagList = await db.getTags(id);
+        const respList = await db.getResponses(id);
+
+        setDocument(doc);
+        setTags(tagList);
+        const urlPlan = searchParams.get('plan');
+        const urlEmail = searchParams.get('email');
+        const urlLogo = searchParams.get('logo');
+
+        const plan = urlPlan || await db.getUserPlan(doc.owner_id);
+        setOwnerPlan(plan);
+
+        if (plan !== 'Free') {
+          const settings = await db.getBrandingSettings(doc.owner_id);
+          const finalEmail = urlEmail || settings.email || await db.getUserEmail(doc.owner_id);
+          const finalLogo = urlLogo || settings.logoUrl;
+          setBranding({ logoUrl: finalLogo, email: finalEmail });
+        }
+
+        // Convert responses list to a fast mapping of tag_id -> value
+        const respMap: Record<string, string> = {};
+        respList.forEach((r: Response) => {
+          respMap[r.tag_id] = r.value;
+        });
+        setResponses(respMap);
+      } catch (err) {
+        console.error(err);
+        alert("Failed to load completed document data.");
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    fetchCompletedDoc();
+  }, [id, navigate]);
+
+  if (loading) {
+    return <div style={{ color: 'white', textAlign: 'center', marginTop: 100 }}>Loading completed document...</div>;
+  }
+
+  if (!document) return null;
+
+  return (
+    <section className="page-section active" style={{ padding: '40px var(--xl) var(--section)' }}>
+      <div className="glow-blue"></div>
+      
+      {/* Header with back button & metadata */}
+      <div className="no-print" style={{ maxWidth: '1000px', margin: '0 auto 32px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', position: 'relative', zIndex: 10 }}>
+        <div>
+          <button 
+            className="button-ghost" 
+            onClick={() => navigate('/dashboard')}
+            style={{ display: 'flex', alignItems: 'center', gap: '6px', height: '32px', padding: '0 12px', fontSize: '13px', marginBottom: '16px' }}
+          >
+            <ChevronLeft size={16} /> Back to Dashboard
+          </button>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+            <h2 className="heading-md" style={{ fontSize: '28px', letterSpacing: '-0.5px' }}>{document.title}</h2>
+            {document.status === 'Signed' ? (
+              <span className="badge-pill" style={{ margin: 0, background: 'rgba(17, 255, 153, 0.15)', color: 'var(--accent-green)', display: 'inline-flex', alignItems: 'center', gap: '6px', border: '1px solid rgba(17, 255, 153, 0.2)' }}>
+                <ShieldCheck size={14} /> Signed Securely
+              </span>
+            ) : (
+              <span className="badge-pill" style={{ margin: 0, background: 'rgba(255, 128, 31, 0.15)', color: 'var(--accent-orange)', display: 'inline-flex', alignItems: 'center', gap: '6px', border: '1px solid rgba(255, 128, 31, 0.2)' }}>
+                <span style={{ width: 8, height: 8, borderRadius: '50%', background: 'var(--accent-orange)', animation: 'spin 2s linear infinite' }}></span>
+                Pending Client Signatures
+              </span>
+            )}
+          </div>
+          <p className="caption mute mt-xs">
+            {document.status === 'Signed' ? 'Completed Document Record' : 'Active Document (Unsigned)'} • ID: {document.id}
+          </p>
+        </div>
+
+        <button 
+          className="button-primary"
+          onClick={() => window.print()}
+          style={{ gap: '8px' }}
+        >
+          <Download size={16} /> Print / Export Record
+        </button>
+      </div>
+
+      {/* PDF Canvas Overlaying the Client Responses */}
+      <div 
+        className="email-mockup" 
+        id="completed-document-viewer" 
+        style={{ 
+          position: 'relative', 
+          width: docDimensions.width, 
+          height: docDimensions.height, 
+          background: 'white', 
+          margin: '0 auto', 
+          color: 'black', 
+          overflow: 'hidden',
+          boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.5)'
+        }}
+      >
+        {document.file_url ? (
+          <PdfViewer url={document.file_url} onLoad={setDocDimensions} />
+        ) : (
+          <div style={{ padding: 40, color: '#000' }}>
+            <h2>Service Agreement</h2>
+            <p>This is a mockup representation of your document.</p>
+          </div>
+        )}
+
+        {ownerPlan === 'Free' && (
+          <div 
+            style={{
+              position: 'absolute',
+              top: '50%',
+              left: '50%',
+              transform: 'translate(-50%, -50%) rotate(-30deg)',
+              pointerEvents: 'none',
+              opacity: 0.12,
+              zIndex: 2,
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              justifyContent: 'center',
+              width: '100%',
+              userSelect: 'none'
+            }}
+          >
+            <img 
+              src="/lib/logo.png" 
+              alt="Watermark" 
+              style={{
+                width: '320px',
+                height: 'auto',
+                objectFit: 'contain',
+                filter: 'invert(1)'
+              }} 
+            />
+          </div>
+        )}
+
+        {ownerPlan === 'Free' && (
+          <div 
+            className="print-only-logo"
+            style={{
+              position: 'absolute',
+              bottom: '20px',
+              left: '20px',
+              height: '100px',
+              zIndex: 100,
+              pointerEvents: 'none',
+              display: 'none'
+            }}
+          >
+            <img 
+              src="/lib/logo.png" 
+              alt="Logo" 
+              style={{
+                height: '100px',
+                width: 'auto',
+                objectFit: 'contain',
+                filter: 'invert(1)'
+              }} 
+            />
+          </div>
+        )}
+
+        {/* Overlay Responses as Read-only elements */}
+        {tags.map(tag => {
+          const value = responses[tag.id] || '';
+          
+          if (tag.type === 'logo') {
+            return (
+              <div 
+                key={tag.id} 
+                className="client-field-input" 
+                style={{ 
+                  left: tag.x, 
+                  top: tag.y, 
+                  width: tag.width, 
+                  height: tag.height,
+                  border: 'none',
+                  background: 'transparent',
+                  cursor: 'default',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  overflow: 'hidden'
+                }}
+              >
+                {branding.logoUrl ? (
+                  <img src={branding.logoUrl} alt="Agency Logo" style={{ maxHeight: '100%', maxWidth: '100%', objectFit: 'contain' }} />
+                ) : (
+                  <span style={{ fontSize: '10px', color: 'var(--mute)' }}>Logo</span>
+                )}
+              </div>
+            );
+          } else if (tag.type === 'branding_email') {
+            return (
+              <div 
+                key={tag.id} 
+                className="client-field-input" 
+                style={{ 
+                  left: tag.x, 
+                  top: tag.y, 
+                  width: tag.width, 
+                  height: tag.height,
+                  border: 'none',
+                  background: 'transparent',
+                  cursor: 'default',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'flex-start',
+                  fontSize: '11px',
+                  fontWeight: 500,
+                  color: '#1d1d1f',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  whiteSpace: 'nowrap'
+                }}
+              >
+                {branding.email ? (
+                  <a href={`mailto:${branding.email}`} style={{ color: 'var(--accent-blue)', textDecoration: 'underline' }}>
+                    {branding.email}
+                  </a>
+                ) : (
+                  <span>support@agencyflow.com</span>
+                )}
+              </div>
+            );
+          } else if (tag.type === 'signature') {
+            return (
+              <div 
+                key={tag.id} 
+                className="client-field-input" 
+                style={{ 
+                  left: tag.x, 
+                  top: tag.y, 
+                  width: tag.width, 
+                  height: tag.height,
+                  border: value ? '1px solid rgba(17, 255, 153, 0.3)' : '1px dashed rgba(255, 128, 31, 0.4)',
+                  background: value ? 'rgba(17, 255, 153, 0.05)' : 'rgba(255, 128, 31, 0.03)',
+                  cursor: 'default',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  color: 'black'
+                }}
+              >
+                {value ? (
+                  <img src={value} alt="Signature" className="signed-img" style={{ maxHeight: '100%', maxWidth: '100%', objectFit: 'contain' }} />
+                ) : (
+                  <span className="caption mute" style={{ fontSize: '10px', fontWeight: 500 }}>✍️ Pending Signature</span>
+                )}
+              </div>
+            );
+          } else if (tag.type === 'checkbox') {
+            const isChecked = value === 'checked';
+            return (
+              <div 
+                key={tag.id} 
+                className="client-field-input" 
+                style={{ 
+                  left: tag.x, 
+                  top: tag.y, 
+                  width: tag.width, 
+                  height: tag.height,
+                  border: isChecked ? '1px solid rgba(17, 255, 153, 0.4)' : '1px dashed rgba(0, 0, 0, 0.15)',
+                  background: isChecked ? 'rgba(17, 255, 153, 0.05)' : 'rgba(0, 0, 0, 0.02)',
+                  borderRadius: '4px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  color: 'var(--accent-green)',
+                  cursor: 'default'
+                }}
+              >
+                {isChecked && (
+                  <svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" strokeWidth="3.5" fill="none" strokeLinecap="round" strokeLinejoin="round">
+                    <polyline points="20 6 9 17 4 12" />
+                  </svg>
+                )}
+              </div>
+            );
+          } else {
+            return (
+              <div 
+                key={tag.id} 
+                className="client-field-input" 
+                style={{ 
+                  left: tag.x, 
+                  top: tag.y, 
+                  width: tag.width, 
+                  height: tag.height,
+                  border: value ? '1px solid rgba(0, 0, 0, 0.08)' : '1px dashed rgba(255, 128, 31, 0.4)',
+                  background: value ? 'rgba(255, 255, 255, 0.8)' : 'rgba(255, 128, 31, 0.03)',
+                  padding: '4px 8px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  fontSize: '11px',
+                  fontWeight: 500,
+                  color: '#1d1d1f',
+                  cursor: 'default'
+                }}
+              >
+                {value || <span className="mute" style={{ fontStyle: 'italic', fontSize: '10px', opacity: 0.7 }}>Pending client input</span>}
+              </div>
+            );
+          }
+        })}
+      </div>
+    </section>
+  );
+}

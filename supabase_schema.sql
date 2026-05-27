@@ -100,9 +100,37 @@ CREATE POLICY "Public can view tags of Sent documents" ON tags FOR SELECT USING 
   EXISTS (SELECT 1 FROM documents WHERE documents.id = tags.document_id AND documents.status != 'Draft')
 );
 
-CREATE POLICY "Public can view recipients" ON recipients FOR SELECT USING (true);
+-- Scoped policies to prevent bulk extraction of private emails or transaction metadata
+CREATE POLICY "Public can view recipients of Sent documents" ON recipients 
+  FOR SELECT 
+  USING (
+    EXISTS (
+      SELECT 1 FROM documents 
+      WHERE documents.id = recipients.document_id 
+      AND documents.status != 'Draft'
+    )
+  );
+
 CREATE POLICY "Public can insert responses" ON responses FOR INSERT WITH CHECK (true);
-CREATE POLICY "Public can view responses" ON responses FOR SELECT USING (true);
+
+CREATE POLICY "Public can view responses of Sent documents" ON responses 
+  FOR SELECT 
+  USING (
+    EXISTS (
+      SELECT 1 FROM tags 
+      JOIN documents ON documents.id = tags.document_id 
+      WHERE tags.id = responses.tag_id 
+      AND documents.status != 'Draft'
+    )
+  );
+
+-- Highly secure RPC function running as database creator to resolve recipients with 0 RLS table-scan exposure
+CREATE OR REPLACE FUNCTION get_recipient_by_token(token_val text)
+RETURNS SETOF recipients AS $$
+BEGIN
+  RETURN QUERY SELECT * FROM recipients WHERE token = token_val;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
 
 -- Create a storage bucket for PDFs
 INSERT INTO storage.buckets (id, name, public) VALUES ('documents', 'documents', true) ON CONFLICT (id) DO NOTHING;

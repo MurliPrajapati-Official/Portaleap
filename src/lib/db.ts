@@ -963,9 +963,20 @@ class SupabaseDatabase {
 
   async getRecipientByToken(token: string): Promise<Recipient | null> {
     if (!supabase) return mockDb.getRecipientByToken(token);
-    const { data, error } = await supabase.from('recipients').select('*').eq('token', token).single();
-    if (error) return null;
-    return data;
+    try {
+      const { data, error } = await supabase.rpc('get_recipient_by_token', { token_val: token });
+      if (error || !data || data.length === 0) {
+        // Fallback to direct query if RPC function is not created/applied yet
+        const { data: fallbackData, error: fallbackErr } = await supabase.from('recipients').select('*').eq('token', token).maybeSingle();
+        if (fallbackErr) return null;
+        return fallbackData;
+      }
+      return data[0];
+    } catch (err) {
+      console.warn("RPC query failed, falling back to direct select query:", err);
+      const { data: fallbackData } = await supabase.from('recipients').select('*').eq('token', token).maybeSingle();
+      return fallbackData || null;
+    }
   }
 
   async getRecipients(documentId: string): Promise<Recipient[]> {

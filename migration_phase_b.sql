@@ -42,6 +42,12 @@ CREATE TABLE IF NOT EXISTS subscription_requests (
   created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
 );
 
+-- 4b. Create System Admins Table (To store system owners dynamically without hardcoding)
+CREATE TABLE IF NOT EXISTS system_admins (
+  email TEXT PRIMARY KEY,
+  created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
+);
+
 -- 5. Add Workspace Scope to Documents & Templates
 ALTER TABLE documents ADD COLUMN IF NOT EXISTS workspace_id UUID REFERENCES workspaces(id) ON DELETE CASCADE;
 ALTER TABLE templates ADD COLUMN IF NOT EXISTS workspace_id UUID REFERENCES workspaces(id) ON DELETE CASCADE;
@@ -51,6 +57,7 @@ ALTER TABLE workspaces ENABLE ROW LEVEL SECURITY;
 ALTER TABLE workspace_members ENABLE ROW LEVEL SECURITY;
 ALTER TABLE workspace_subscriptions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE subscription_requests ENABLE ROW LEVEL SECURITY;
+ALTER TABLE system_admins ENABLE ROW LEVEL SECURITY;
 
 -- 7. RLS Policies for Workspaces
 CREATE POLICY "Users can view workspaces they are member of" ON workspaces
@@ -118,6 +125,10 @@ CREATE POLICY "Members can read workspace subscription info" ON workspace_subscr
     )
   );
 
+-- 9b. RLS Policies for System Admins Table
+CREATE POLICY "Authenticated users can select system admins" ON system_admins
+  FOR SELECT TO authenticated USING (true);
+
 -- 10. RLS Policies for Subscription Requests (Manual Approval Queue)
 CREATE POLICY "Users can submit subscription requests" ON subscription_requests
   FOR INSERT WITH CHECK (auth.uid() = user_id);
@@ -125,10 +136,13 @@ CREATE POLICY "Users can submit subscription requests" ON subscription_requests
 CREATE POLICY "Users can view their own requests" ON subscription_requests
   FOR SELECT USING (auth.uid() = user_id);
 
--- Murli Prajapati (or any system owner) can view and approve all requests
+-- System owners defined in the system_admins table can view and manage all subscription requests
 CREATE POLICY "Site owner can manage all subscription requests" ON subscription_requests
   FOR ALL USING (
-    auth.jwt() ->> 'email' = 'murliprajapati228@gmail.com'
+    EXISTS (
+      SELECT 1 FROM system_admins
+      WHERE system_admins.email = auth.jwt() ->> 'email'
+    )
   );
 
 -- 11. Update Documents RLS for Workspaces

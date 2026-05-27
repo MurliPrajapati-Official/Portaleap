@@ -439,7 +439,7 @@ class MockDatabase {
           title: 'Agreement Sample',
           status: 'Sent',
           created_at: new Date().toISOString(),
-          file_url: 'https://example.com/mock_uploads/sample.pdf'
+          file_url: 'https://raw.githubusercontent.com/mozilla/pdf.js/master/web/compressed.tracemonkey-pldi-09.pdf'
         };
         this.data.documents.push(doc);
         

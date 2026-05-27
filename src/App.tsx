@@ -84,7 +84,7 @@ function Layout({ children }: { children: React.ReactNode }) {
       try {
         const user = await db.getUser();
         if (user) {
-          const plan = localStorage.getItem('agencyflow_plan_' + user.id) || localStorage.getItem('agencyflow_plan') || 'Free';
+          const plan = await db.getUserPlan(user.id);
           setActivePlan(plan);
         } else {
           setActivePlan(localStorage.getItem('agencyflow_plan') || 'Free');

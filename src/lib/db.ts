@@ -728,15 +728,6 @@ class SupabaseDatabase {
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return null;
     
-    // Auto-register owner as system admin in DB
-    if (user.email === OWNER_EMAIL) {
-      try {
-        await supabase.from('system_admins').upsert({ email: OWNER_EMAIL }, { onConflict: 'email' });
-      } catch (e) {
-        console.warn("Failed to auto-register system admin:", e);
-      }
-    }
-    
     return { id: user.id, name: user.email?.split('@')[0] || 'User', email: user.email!, role: user.email === OWNER_EMAIL ? 'owner' : 'member' };
   }
 

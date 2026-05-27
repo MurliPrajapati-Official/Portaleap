@@ -64,13 +64,17 @@ function Layout({ children }: { children: React.ReactNode }) {
     }
 
     supabase.auth.getSession().then(({ data: { session } }) => {
-      setIsLoggedIn(!!session);
-      setUserEmail(session?.user?.email || null);
+      const nextLoggedIn = !!session;
+      const nextEmail = session?.user?.email || null;
+      setIsLoggedIn((prev) => (prev !== nextLoggedIn ? nextLoggedIn : prev));
+      setUserEmail((prev) => (prev !== nextEmail ? nextEmail : prev));
     });
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-      setIsLoggedIn(!!session);
-      setUserEmail(session?.user?.email || null);
+      const nextLoggedIn = !!session;
+      const nextEmail = session?.user?.email || null;
+      setIsLoggedIn((prev) => (prev !== nextLoggedIn ? nextLoggedIn : prev));
+      setUserEmail((prev) => (prev !== nextEmail ? nextEmail : prev));
     });
 
     return () => {

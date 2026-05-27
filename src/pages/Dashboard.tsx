@@ -25,7 +25,9 @@ import {
   Menu,
   ChevronLeft,
   ChevronRight,
-  LogOut
+  LogOut,
+  Home,
+  CreditCard
 } from 'lucide-react';
 
 
@@ -516,7 +518,7 @@ export default function Dashboard() {
       <aside className={`dashboard-sidebar ${isSidebarCollapsed ? 'collapsed' : ''} ${isMobileSidebarOpen ? 'mobile-open' : ''}`}>
         {/* Header */}
         <div className="sidebar-header">
-          <div className="sidebar-brand">
+          <div className="sidebar-brand" style={{ cursor: 'pointer' }} onClick={() => navigate('/')} title="Go to Website Home">
             <img src="/lib/logo.png" alt="AgencyFlow" style={{ display: isSidebarCollapsed ? 'none' : 'block', height: '42px', width: 'auto' }} />
             {isSidebarCollapsed && (
               <div className="sidebar-avatar" style={{ margin: '0 auto', background: 'linear-gradient(135deg, var(--accent-orange) 0%, #ff5e3a 100%)', color: '#000', fontWeight: 'bold' }}>
@@ -617,6 +619,16 @@ export default function Dashboard() {
         {/* Navigation Links */}
         <nav className="sidebar-nav">
           <button 
+            className="sidebar-nav-item"
+            onClick={() => navigate('/')}
+            style={{ borderBottom: '1px solid rgba(255,255,255,0.04)', borderRadius: '0', paddingBottom: '12px', marginBottom: '8px' }}
+          >
+            <Home size={18} style={{ color: 'var(--accent-orange)' }} />
+            <span style={{ display: isSidebarCollapsed ? 'none' : 'inline', fontWeight: 600 }}>Portal Website</span>
+            {isSidebarCollapsed && <span className="sidebar-tooltip">Website Home</span>}
+          </button>
+
+          <button 
             className={`sidebar-nav-item ${activeTab === 'documents' ? 'active' : ''}`}
             onClick={() => { setActiveTab('documents'); setIsMobileSidebarOpen(false); }}
           >
@@ -683,6 +695,16 @@ export default function Dashboard() {
               {isSidebarCollapsed && <span className="sidebar-tooltip">UPI Approvals ({pendingRequests.length})</span>}
             </button>
           )}
+
+          <button 
+            className="sidebar-nav-item"
+            onClick={() => navigate('/#pricing')}
+            style={{ borderTop: '1px solid rgba(255,255,255,0.04)', borderRadius: '0', paddingTop: '12px', marginTop: '8px' }}
+          >
+            <CreditCard size={18} style={{ color: 'var(--accent-blue)' }} />
+            <span style={{ display: isSidebarCollapsed ? 'none' : 'inline' }}>Pricing & Plans</span>
+            {isSidebarCollapsed && <span className="sidebar-tooltip">Pricing & Plans</span>}
+          </button>
         </nav>
 
         {/* Footer profile card */}
@@ -733,14 +755,14 @@ export default function Dashboard() {
             <button className="mobile-hamburger-btn" onClick={() => setIsMobileSidebarOpen(true)}>
               <Menu size={20} />
             </button>
-            <h2 className="heading-sm" style={{ margin: 0, display: 'flex', alignItems: 'center', gap: '8px', fontSize: '18px' }}>
-              {activeTab === 'documents' && <>📄 Documents Repository</>}
-              {activeTab === 'templates' && <>⚙️ Global Templates</>}
-              {activeTab === 'team' && <>👥 Team Roster</>}
-              {activeTab === 'activity' && <>📊 Analytics & Audit Trail</>}
-              {activeTab === 'branding' && <>🎨 Custom White-Labeling</>}
-              {activeTab === 'profile' && <>👤 Profile & Credentials</>}
-              {activeTab === 'approvals' && <>👑 UPI Approvals Queue ({pendingRequests.length})</>}
+             <h2 className="heading-sm" style={{ margin: 0, display: 'flex', alignItems: 'center', gap: '10px', fontSize: '18px' }}>
+              {activeTab === 'documents' && <><FileText size={18} style={{ color: 'var(--accent-orange)' }} /> Documents Repository</>}
+              {activeTab === 'templates' && <><Layers size={18} style={{ color: 'var(--accent-blue)' }} /> Global Templates</>}
+              {activeTab === 'team' && <><Users size={18} style={{ color: 'var(--accent-green)' }} /> Team Roster</>}
+              {activeTab === 'activity' && <><Activity size={18} style={{ color: 'var(--accent-blue)' }} /> Analytics & Audit Trail</>}
+              {activeTab === 'branding' && <><Palette size={18} style={{ color: 'var(--accent-orange)' }} /> Custom White-Labeling</>}
+              {activeTab === 'profile' && <><UserIcon size={18} style={{ color: 'var(--mute)' }} /> Profile & Credentials</>}
+              {activeTab === 'approvals' && <><Shield size={18} style={{ color: 'var(--accent-red)' }} /> UPI Approvals Queue ({pendingRequests.length})</>}
             </h2>
           </div>
 
@@ -1135,7 +1157,7 @@ export default function Dashboard() {
             justifyContent: 'center',
             margin: '0 auto 20px'
           }}>
-            <span style={{ fontSize: '24px' }}>📊</span>
+            <Activity size={24} />
           </div>
 
           <h4 className="heading-md" style={{ fontSize: '20px', marginBottom: '8px' }}>Analytics & Audit Trail is Locked</h4>
@@ -1563,7 +1585,7 @@ export default function Dashboard() {
             justifyContent: 'center',
             margin: '0 auto 20px'
           }}>
-            <span style={{ fontSize: '24px' }}>🔒</span>
+            <Lock size={24} />
           </div>
 
           <h4 className="heading-md" style={{ fontSize: '20px', marginBottom: '8px' }}>Custom Branding is Locked</h4>
@@ -1655,7 +1677,7 @@ export default function Dashboard() {
                     </div>
                   ) : (
                     <>
-                      <span style={{ fontSize: '20px', marginBottom: '4px' }}>🖼️</span>
+                      <UploadCloud size={24} className="mute" style={{ marginBottom: '6px', color: 'var(--mute)' }} />
                       <span className="body-sm font-medium" style={{ color: 'var(--ink)' }}>
                         {isLogoDragActive ? 'Drop image here' : 'Drop PNG or JPEG file'}
                       </span>

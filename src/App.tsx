@@ -399,7 +399,7 @@ function Layout({ children }: { children: React.ReactNode }) {
                   transition: 'all 0.2s',
                   cursor: 'pointer'
                 }}>
-                  👤 {userEmail}
+                  <User size={13} style={{ color: 'var(--mute)' }} /> {userEmail}
                 </Link>
                 <button className="button-ghost" onClick={handleLogout} style={{ height: '32px', padding: '0 12px', fontSize: '13px' }}>Log out</button>
               </div>

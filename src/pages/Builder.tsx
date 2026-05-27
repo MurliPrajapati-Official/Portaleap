@@ -29,6 +29,12 @@ export default function Builder() {
   const [sendSuccess, setSendSuccess] = useState(false);
   const [mailPreviewLink, setMailPreviewLink] = useState<string | null>(null);
 
+  // Custom Tags and Overlays
+  const [customTools, setCustomTools] = useState<{ name: string; placeholder: string }[]>([]);
+  const [showCustomTagModal, setShowCustomTagModal] = useState(false);
+  const [newTagName, setNewTagName] = useState('');
+  const [newTagPlaceholder, setNewTagPlaceholder] = useState('');
+
   // Link system states
   const [showLinkModal, setShowLinkModal] = useState(false);
   const [isGeneratingLink, setIsGeneratingLink] = useState(false);
@@ -358,7 +364,7 @@ export default function Builder() {
           <h3 className="heading-sm">Smart Tags</h3>
           <p className="caption mute mb-md">Drag these fields onto the document.</p>
           
-          <div className="tag-tools" style={{ flex: 1, overflowY: 'auto' }}>
+          <div className="tag-tools" style={{ flex: 1, overflowY: 'auto', paddingRight: '4px' }}>
             <div className="draggable-tag" draggable onDragStart={(e) => handleDragStart(e, 'signature')}>Signature Field</div>
             <div className="draggable-tag" draggable onDragStart={(e) => handleDragStart(e, 'name')}>Full Name</div>
             <div className="draggable-tag" draggable onDragStart={(e) => handleDragStart(e, 'date')}>Date</div>
@@ -389,6 +395,56 @@ export default function Builder() {
               </>
             )}
 
+            {ownerPlan === 'Agency' && (
+              <>
+                <div style={{ margin: '14px 0', borderTop: '1px dashed var(--hairline-strong)' }} />
+                <h4 className="caption font-semibold mute" style={{ fontSize: '10px', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '8px' }}>🎨 PDF Editor Tools (Agency)</h4>
+                <div 
+                  className="draggable-tag" 
+                  draggable 
+                  onDragStart={(e) => handleDragStart(e, 'whiteout')} 
+                  style={{ borderColor: 'rgba(59, 158, 255, 0.4)', background: 'rgba(59, 158, 255, 0.05)', color: 'var(--accent-blue)' }}
+                >
+                  ⬜ Eraser Block
+                </div>
+                <div 
+                  className="draggable-tag" 
+                  draggable 
+                  onDragStart={(e) => handleDragStart(e, 'text_overlay:Double click to edit:14:Arial:false:false')} 
+                  style={{ borderColor: 'rgba(59, 158, 255, 0.4)', background: 'rgba(59, 158, 255, 0.05)', color: 'var(--accent-blue)' }}
+                >
+                  ✍️ Text Block
+                </div>
+                
+                <div style={{ margin: '14px 0', borderTop: '1px dashed var(--hairline-strong)' }} />
+                <h4 className="caption font-semibold mute" style={{ fontSize: '10px', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '8px' }}>🏷️ Custom Smart Tags (Agency)</h4>
+                
+                {customTools.map((t, idx) => (
+                  <div 
+                    key={idx}
+                    className="draggable-tag"
+                    draggable
+                    onDragStart={(e) => handleDragStart(e, `custom_tag:${t.name}:${t.placeholder}`)}
+                    style={{ borderColor: 'rgba(17, 255, 153, 0.4)', background: 'rgba(17, 255, 153, 0.03)', color: 'var(--accent-green)' }}
+                  >
+                    🏷️ {t.name}
+                  </div>
+                ))}
+
+                <button 
+                  className="button-ghost w-full" 
+                  style={{ height: '36px', fontSize: '12px', border: '1px dashed rgba(17, 255, 153, 0.3)', color: 'var(--accent-green)', background: 'rgba(17, 255, 153, 0.02)', marginTop: '8px' }}
+                  onClick={() => {
+                    setNewTagName('');
+                    setNewTagPlaceholder('');
+                    setShowCustomTagModal(true);
+                  }}
+                >
+                  ➕ Create Custom Tag
+                </button>
+              </>
+            )}
+
             {selectedTagId && (
               <div style={{
                 background: 'var(--surface-elevated)',
@@ -411,6 +467,145 @@ export default function Builder() {
                   const selectedTag = tags.find(t => t.id === selectedTagId);
                   if (!selectedTag) return null;
                   
+                  const isTextOverlay = selectedTag.type.startsWith('text_overlay:');
+                  
+                  if (isTextOverlay) {
+                    const parts = selectedTag.type.split(':');
+                    const content = parts[1] || '';
+                    const fontSize = parseInt(parts[2], 10) || 14;
+                    const fontFamily = parts[3] || 'Arial';
+                    const isBold = parts[4] === 'true';
+                    const isItalic = parts[5] === 'true';
+                    
+                    const updateTextOverlay = (updatedFields: { content?: string; fontSize?: number; fontFamily?: string; isBold?: boolean; isItalic?: boolean }) => {
+                      const finalContent = updatedFields.content !== undefined ? updatedFields.content : content;
+                      const finalSize = updatedFields.fontSize !== undefined ? updatedFields.fontSize : fontSize;
+                      const finalFamily = updatedFields.fontFamily !== undefined ? updatedFields.fontFamily : fontFamily;
+                      const finalBold = updatedFields.isBold !== undefined ? updatedFields.isBold : isBold;
+                      const finalItalic = updatedFields.isItalic !== undefined ? updatedFields.isItalic : isItalic;
+                      
+                      const newType = `text_overlay:${finalContent}:${finalSize}:${finalFamily}:${finalBold}:${finalItalic}`;
+                      setTags(prev => prev.map(t => t.id === selectedTagId ? { ...t, type: newType } : t));
+                    };
+                    
+                    return (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                          <span className="caption mute">Text Content</span>
+                          <input 
+                            type="text" 
+                            className="input-text w-full"
+                            style={{ height: '32px', fontSize: '13px', background: 'rgba(255,255,255,0.03)', color: 'var(--ink)' }}
+                            value={content}
+                            onChange={(e) => updateTextOverlay({ content: e.target.value })}
+                            placeholder="Type overlay text..."
+                          />
+                        </div>
+                        
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                          <span className="caption mute">Font Family</span>
+                          <select 
+                            style={{ 
+                              height: '32px', 
+                              fontSize: '13px', 
+                              background: 'var(--surface-card)', 
+                              color: 'var(--ink)',
+                              border: '1px solid var(--hairline-strong)',
+                              borderRadius: '6px',
+                              padding: '0 8px',
+                              outline: 'none',
+                              cursor: 'pointer',
+                              width: '100%'
+                            }}
+                            value={fontFamily}
+                            onChange={(e) => updateTextOverlay({ fontFamily: e.target.value })}
+                          >
+                            <option value="Arial">Arial</option>
+                            <option value="Times New Roman">Times New Roman</option>
+                            <option value="Courier New">Courier New</option>
+                            <option value="Georgia">Georgia</option>
+                          </select>
+                        </div>
+
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                          <span className="caption mute">Font Size: {fontSize}px</span>
+                          <input 
+                            type="range" 
+                            min={10} 
+                            max={26} 
+                            value={fontSize} 
+                            onChange={(e) => updateTextOverlay({ fontSize: parseInt(e.target.value, 10) })}
+                            style={{ width: '100%', cursor: 'pointer' }}
+                          />
+                        </div>
+
+                        <div style={{ display: 'flex', gap: '16px', alignItems: 'center' }}>
+                          <label style={{ display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer', fontSize: '12px' }}>
+                            <input 
+                              type="checkbox" 
+                              checked={isBold} 
+                              onChange={(e) => updateTextOverlay({ isBold: e.target.checked })} 
+                              style={{ width: '14px', height: '14px', accentColor: 'var(--accent-green)' }}
+                            />
+                            Bold
+                          </label>
+                          <label style={{ display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer', fontSize: '12px' }}>
+                            <input 
+                              type="checkbox" 
+                              checked={isItalic} 
+                              onChange={(e) => updateTextOverlay({ isItalic: e.target.checked })} 
+                              style={{ width: '14px', height: '14px', accentColor: 'var(--accent-green)' }}
+                            />
+                            Italic
+                          </label>
+                        </div>
+
+                        <div style={{ margin: '8px 0', borderTop: '1px solid var(--hairline)' }} />
+
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                          <span className="caption mute">Width: {selectedTag.width}px</span>
+                          <input 
+                            type="range" 
+                            min={30} 
+                            max={400} 
+                            value={selectedTag.width} 
+                            onChange={(e) => {
+                              const newWidth = parseInt(e.target.value, 10);
+                              setTags(prev => prev.map(t => t.id === selectedTagId ? { ...t, width: newWidth } : t));
+                            }}
+                            style={{ width: '100%', cursor: 'pointer' }}
+                          />
+                        </div>
+                        
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                          <span className="caption mute">Height: {selectedTag.height}px</span>
+                          <input 
+                            type="range" 
+                            min={15} 
+                            max={250} 
+                            value={selectedTag.height} 
+                            onChange={(e) => {
+                              const newHeight = parseInt(e.target.value, 10);
+                              setTags(prev => prev.map(t => t.id === selectedTagId ? { ...t, height: newHeight } : t));
+                            }}
+                            style={{ width: '100%', cursor: 'pointer' }}
+                          />
+                        </div>
+
+                        <button 
+                          className="button-ghost w-full" 
+                          style={{ borderColor: 'rgba(255, 32, 71, 0.2)', color: 'var(--accent-red)', height: '32px', fontSize: '12px', marginTop: '4px' }}
+                          onClick={() => {
+                            removeTag(selectedTagId);
+                            setSelectedTagId(null);
+                          }}
+                        >
+                          🗑️ Delete Text Block
+                        </button>
+                      </div>
+                    );
+                  }
+
                   return (
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
                       <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
@@ -559,6 +754,26 @@ export default function Builder() {
             {tags.map(tag => {
               const isBeingDragged = draggedTagId === tag.id;
               const isSelected = selectedTagId === tag.id;
+              
+              const isWhiteout = tag.type === 'whiteout';
+              const isTextOverlay = tag.type.startsWith('text_overlay:');
+              
+              let borderStyle = (isBeingDragged || isSelected) ? '2px solid' : '1px solid';
+              let borderColor = isBeingDragged ? 'var(--accent-orange)' : isSelected ? 'var(--accent-green)' : 'var(--accent-blue)';
+              let background = isBeingDragged ? 'rgba(255, 128, 31, 0.15)' : isSelected ? 'rgba(17, 255, 153, 0.1)' : 'rgba(59, 158, 255, 0.1)';
+              
+              if (isWhiteout) {
+                background = '#ffffff';
+                if (!isBeingDragged && !isSelected) {
+                  borderStyle = '1px solid';
+                  borderColor = 'rgba(0, 0, 0, 0.08)';
+                }
+              } else if (isTextOverlay && !isBeingDragged && !isSelected) {
+                borderStyle = 'none';
+                borderColor = 'transparent';
+                background = 'transparent';
+              }
+
               return (
                 <div 
                   key={tag.id} 
@@ -569,9 +784,9 @@ export default function Builder() {
                     width: tag.width, 
                     height: tag.height,
                     cursor: isBeingDragged ? 'grabbing' : 'grab',
-                    borderWidth: (isBeingDragged || isSelected) ? '2px' : '1px',
-                    borderColor: isBeingDragged ? 'var(--accent-orange)' : isSelected ? 'var(--accent-green)' : 'var(--accent-blue)',
-                    background: isBeingDragged ? 'rgba(255, 128, 31, 0.15)' : isSelected ? 'rgba(17, 255, 153, 0.1)' : 'rgba(59, 158, 255, 0.1)',
+                    border: borderStyle,
+                    borderColor: borderColor,
+                    background: background,
                     boxShadow: (isBeingDragged || isSelected) ? '0 4px 12px rgba(0,0,0,0.15)' : 'none',
                     transition: isBeingDragged ? 'none' : 'border-color 0.2s, background 0.2s',
                     zIndex: isBeingDragged ? 99 : 10,
@@ -582,23 +797,64 @@ export default function Builder() {
                     setSelectedTagId(tag.id);
                   }}
                 >
-                  {tag.type === 'logo' ? (
-                    branding.logoUrl ? (
-                      <img 
-                        src={branding.logoUrl} 
-                        alt="Agency Logo" 
-                        style={{ width: '100%', height: '100%', objectFit: 'contain', pointerEvents: 'none' }} 
-                      />
-                    ) : (
-                      <span style={{ fontSize: '11px', fontWeight: 600 }}>🖼️ Agency Logo</span>
-                    )
-                  ) : tag.type === 'branding_email' ? (
-                    <span style={{ fontSize: '11px', fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', padding: '0 4px' }}>
-                      ✉️ {branding.email || 'Agency Email'}
-                    </span>
-                  ) : (
-                    tag.type.charAt(0).toUpperCase() + tag.type.slice(1)
-                  )}
+                  {(() => {
+                    if (tag.type === 'logo') {
+                      return branding.logoUrl ? (
+                        <img 
+                          src={branding.logoUrl} 
+                          alt="Agency Logo" 
+                          style={{ width: '100%', height: '100%', objectFit: 'contain', pointerEvents: 'none' }} 
+                        />
+                      ) : (
+                        <span style={{ fontSize: '11px', fontWeight: 600 }}>🖼️ Agency Logo</span>
+                      );
+                    } else if (tag.type === 'branding_email') {
+                      return (
+                        <span style={{ fontSize: '11px', fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', padding: '0 4px' }}>
+                          ✉️ {branding.email || 'Agency Email'}
+                        </span>
+                      );
+                    } else if (tag.type === 'whiteout') {
+                      return (
+                        <div style={{ width: '100%', height: '100%', background: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '10px', fontWeight: 600, color: '#a1a4a5', userSelect: 'none' }}>
+                          ⬜ Eraser Block
+                        </div>
+                      );
+                    } else if (tag.type.startsWith('text_overlay:')) {
+                      const parts = tag.type.split(':');
+                      const content = parts[1] || 'Double click to edit text';
+                      const fontSize = parseInt(parts[2], 10) || 14;
+                      const fontFamily = parts[3] || 'Arial';
+                      const isBold = parts[4] === 'true';
+                      const isItalic = parts[5] === 'true';
+                      return (
+                        <div style={{
+                          width: '100%',
+                          height: '100%',
+                          display: 'flex',
+                          alignItems: 'center',
+                          padding: '0 8px',
+                          fontSize: `${fontSize}px`,
+                          fontFamily: fontFamily,
+                          fontWeight: isBold ? 'bold' : 'normal',
+                          fontStyle: isItalic ? 'italic' : 'normal',
+                          color: '#000000',
+                          wordBreak: 'break-word',
+                          lineHeight: '1.2',
+                          userSelect: 'none'
+                        }}>
+                          {content}
+                        </div>
+                      );
+                    } else if (tag.type.startsWith('custom_tag:')) {
+                      const label = tag.type.split(':')[1] || 'Custom Field';
+                      return (
+                        <span style={{ fontSize: '11px', fontWeight: 600, padding: '0 4px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>🏷️ {label}</span>
+                      );
+                    } else {
+                      return tag.type.charAt(0).toUpperCase() + tag.type.slice(1);
+                    }
+                  })()}
                   <div className="delete-btn" onClick={() => removeTag(tag.id)} style={{ zIndex: 11 }}>
                     <X size={10} />
                   </div>
@@ -960,6 +1216,93 @@ export default function Builder() {
                 </form>
               </div>
             )}
+          </div>
+        </div>
+      )}
+
+      {showCustomTagModal && (
+        <div className="modal-overlay" style={{ background: 'rgba(0,0,0,0.85)', backdropFilter: 'blur(12px)', zIndex: 9999 }} onClick={() => setShowCustomTagModal(false)}>
+          <div
+            className="modal-card"
+            style={{
+              maxWidth: '420px',
+              padding: '28px',
+              position: 'relative',
+              background: 'rgba(10, 10, 12, 0.96)',
+              border: '1px solid rgba(255, 255, 255, 0.08)'
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              onClick={() => setShowCustomTagModal(false)}
+              style={{ position: 'absolute', top: '20px', right: '20px', color: 'var(--mute)', display: 'flex', alignItems: 'center', justifyContent: 'center', width: '32px', height: '32px', borderRadius: '50%', background: 'rgba(255,255,255,0.03)', border: '1px solid var(--hairline)' }}
+              className="button-ghost"
+            >
+              <X size={16} />
+            </button>
+
+            <h3 className="heading-md" style={{ marginBottom: '6px', fontSize: '20px', letterSpacing: '-0.5px' }}>🏷️ Create Custom Smart Tag</h3>
+            <p className="caption mute mb-lg">Define a reusable custom tag with a customized input label and placeholder for your recipients.</p>
+
+            <form onSubmit={(e) => {
+              e.preventDefault();
+              if (!newTagName.trim()) {
+                alert("Please enter a tag name.");
+                return;
+              }
+              const name = newTagName.trim();
+              const placeholder = newTagPlaceholder.trim() || `Enter ${name}...`;
+              
+              setCustomTools(prev => [...prev, { name, placeholder }]);
+              setShowCustomTagModal(false);
+              setNewTagName('');
+              setNewTagPlaceholder('');
+            }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', textAlign: 'left' }}>
+                  <label className="caption font-semibold mute">Tag Name / Input Label</label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="e.g. VAT Number"
+                    value={newTagName}
+                    onChange={(e) => setNewTagName(e.target.value)}
+                    className="input-text w-full"
+                    style={{ background: 'rgba(255,255,255,0.02)', borderColor: 'rgba(255,255,255,0.08)', color: 'var(--ink)' }}
+                  />
+                </div>
+
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', textAlign: 'left' }}>
+                  <label className="caption font-semibold mute">Input Placeholder</label>
+                  <input
+                    type="text"
+                    placeholder="e.g. Enter your VAT ID"
+                    value={newTagPlaceholder}
+                    onChange={(e) => setNewTagPlaceholder(e.target.value)}
+                    className="input-text w-full"
+                    style={{ background: 'rgba(255,255,255,0.02)', borderColor: 'rgba(255,255,255,0.08)', color: 'var(--ink)' }}
+                  />
+                </div>
+
+                <div style={{ display: 'flex', gap: '12px', marginTop: '8px' }}>
+                  <button
+                    type="submit"
+                    className="button-primary"
+                    style={{ flex: 1, height: '40px', background: 'var(--accent-green)', color: 'black', fontWeight: 600 }}
+                  >
+                    Save Tag Tool
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => { setShowCustomTagModal(false); setNewTagName(''); setNewTagPlaceholder(''); }}
+                    className="button-outline"
+                    style={{ height: '40px', padding: '0 20px' }}
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </div>
+            </form>
           </div>
         </div>
       )}

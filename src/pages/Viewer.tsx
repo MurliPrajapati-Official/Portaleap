@@ -310,6 +310,59 @@ export default function Viewer() {
                 )}
               </div>
             );
+          } else if (tag.type === 'whiteout') {
+            return (
+              <div 
+                key={tag.id} 
+                style={{ 
+                  position: 'absolute',
+                  left: tag.x, 
+                  top: tag.y, 
+                  width: tag.width, 
+                  height: tag.height,
+                  background: '#ffffff',
+                  border: 'none',
+                  zIndex: 9,
+                  pointerEvents: 'none'
+                }}
+              />
+            );
+          } else if (tag.type.startsWith('text_overlay:')) {
+            const parts = tag.type.split(':');
+            const content = parts[1] || '';
+            const fontSize = parseInt(parts[2], 10) || 14;
+            const fontFamily = parts[3] || 'Arial';
+            const isBold = parts[4] === 'true';
+            const isItalic = parts[5] === 'true';
+            return (
+              <div 
+                key={tag.id} 
+                style={{ 
+                  position: 'absolute',
+                  left: tag.x, 
+                  top: tag.y, 
+                  width: tag.width, 
+                  height: tag.height,
+                  border: 'none',
+                  background: 'transparent',
+                  display: 'flex',
+                  alignItems: 'center',
+                  padding: '0 8px',
+                  fontSize: `${fontSize}px`,
+                  fontFamily: fontFamily,
+                  fontWeight: isBold ? 'bold' : 'normal',
+                  fontStyle: isItalic ? 'italic' : 'normal',
+                  color: '#000000',
+                  wordBreak: 'break-word',
+                  lineHeight: '1.2',
+                  zIndex: 9,
+                  pointerEvents: 'none',
+                  userSelect: 'none'
+                }}
+              >
+                {content}
+              </div>
+            );
           } else {
             return (
               <div 

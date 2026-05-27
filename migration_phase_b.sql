@@ -74,31 +74,22 @@ CREATE POLICY "Users can view workspaces they are member of" ON workspaces
 CREATE POLICY "Owners can manage workspaces" ON workspaces
   FOR ALL USING (auth.uid() = owner_id);
 
--- 8. RLS Policies for Workspace Members
+-- 8. RLS Policies for Workspace Members (Self-contained to break circular recursion)
 CREATE POLICY "Members can view workspace members list" ON workspace_members
   FOR SELECT USING (
+    email = auth.jwt() ->> 'email'
+    OR
     EXISTS (
-      SELECT 1 FROM workspaces 
-      WHERE workspaces.id = workspace_members.workspace_id 
-      AND (
-        workspaces.owner_id = auth.uid() OR 
-        EXISTS (
-          SELECT 1 FROM workspace_members m 
-          WHERE m.workspace_id = workspaces.id 
-          AND m.email = auth.jwt() ->> 'email' 
-          AND m.status = 'Active'
-        )
-      )
+      SELECT 1 FROM workspace_members m 
+      WHERE m.workspace_id = workspace_members.workspace_id 
+      AND m.email = auth.jwt() ->> 'email' 
+      AND m.status = 'Active'
     )
   );
 
 CREATE POLICY "Workspace Admins/Owners can manage members" ON workspace_members
   FOR ALL USING (
     EXISTS (
-      SELECT 1 FROM workspaces 
-      WHERE workspaces.id = workspace_members.workspace_id 
-      AND workspaces.owner_id = auth.uid()
-    ) OR EXISTS (
       SELECT 1 FROM workspace_members m 
       WHERE m.workspace_id = workspace_members.workspace_id 
       AND m.email = auth.jwt() ->> 'email' 
@@ -107,21 +98,14 @@ CREATE POLICY "Workspace Admins/Owners can manage members" ON workspace_members
     )
   );
 
--- 9. RLS Policies for Workspace Subscriptions
+-- 9. RLS Policies for Workspace Subscriptions (Direct membership lookup)
 CREATE POLICY "Members can read workspace subscription info" ON workspace_subscriptions
   FOR SELECT USING (
     EXISTS (
-      SELECT 1 FROM workspaces 
-      WHERE workspaces.id = workspace_subscriptions.workspace_id 
-      AND (
-        workspaces.owner_id = auth.uid() OR 
-        EXISTS (
-          SELECT 1 FROM workspace_members 
-          WHERE workspace_members.workspace_id = workspaces.id 
-          AND workspace_members.email = auth.jwt() ->> 'email' 
-          AND workspace_members.status = 'Active'
-        )
-      )
+      SELECT 1 FROM workspace_members 
+      WHERE workspace_members.workspace_id = workspace_subscriptions.workspace_id 
+      AND workspace_members.email = auth.jwt() ->> 'email' 
+      AND workspace_members.status = 'Active'
     )
   );
 

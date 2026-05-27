@@ -203,6 +203,23 @@ export default function Dashboard() {
         return;
       }
 
+      // Client-side extension check
+      const ext = file.name.substring(file.name.lastIndexOf('.')).toLowerCase();
+      if (ext !== '.pdf') {
+        alert("Invalid file type. Only PDF files are allowed.");
+        setIsUploading(false);
+        return;
+      }
+
+      // Client-side file size verification based on subscription plan
+      const plan = await db.getUserPlan(user.id);
+      const maxAllowedSize = plan === 'Free' ? 10 * 1024 * 1024 : 50 * 1024 * 1024;
+      if (file.size > maxAllowedSize) {
+        alert(`File size exceeds limit. Max allowed for the ${plan} plan is ${maxAllowedSize / (1024 * 1024)}MB.`);
+        setIsUploading(false);
+        return;
+      }
+
       const fileUrl = await db.uploadPdf(file);
       const doc = await db.createDocument(user.id, file.name.replace('.pdf', ''), fileUrl);
       setDocs(prev => [...prev, doc]);

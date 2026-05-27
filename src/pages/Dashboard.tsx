@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useDropzone } from 'react-dropzone';
 import { db, User, Document, Template, TeamMember, ActivityLog } from '../lib/db';
 import { emailService } from '../lib/email';
+import { OWNER_EMAIL } from '../lib/supabase';
 import {
   FileText,
   CheckCircle,
@@ -96,7 +97,7 @@ export default function Dashboard() {
       const logsList = await db.getActivityLogs();
       setActivities(logsList);
 
-      if (user.email === 'murliprajapati228@gmail.com') {
+      if (user.email === OWNER_EMAIL) {
         const reqs = await db.getPendingSubscriptionRequests();
         setPendingRequests(reqs);
       }
@@ -119,7 +120,7 @@ export default function Dashboard() {
       setDocs(freshDocs);
 
       const user = await db.getUser();
-      if (user?.email === 'murliprajapati228@gmail.com') {
+      if (user?.email === OWNER_EMAIL) {
         const reqs = await db.getPendingSubscriptionRequests();
         setPendingRequests(reqs);
       }
@@ -554,7 +555,7 @@ export default function Dashboard() {
             <Palette size={16} /> Custom Branding
           </button>
           
-          {currentUser?.email === 'murliprajapati228@gmail.com' && (
+          {currentUser?.email === OWNER_EMAIL && (
             <button
               onClick={() => setActiveTab('approvals')}
               style={{
@@ -733,7 +734,7 @@ export default function Dashboard() {
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
             <Users size={18} style={{ color: 'var(--accent-orange)' }} />
             <p className="body-sm mute" style={{ margin: 0 }}>
-              {currentUser?.email === 'murliprajapati228@gmail.com' ? (
+              {currentUser?.email === OWNER_EMAIL ? (
                 <>
                   You are currently testing the <strong>Free Tier</strong> as the site Owner. Switch your plan instantly to test other tiers.
                 </>
@@ -758,7 +759,7 @@ export default function Dashboard() {
               cursor: 'pointer'
             }}
           >
-            {currentUser?.email === 'murliprajapati228@gmail.com' ? 'Switch Plan (Owner Bypass)' : 'Upgrade Plan'}
+            {currentUser?.email === OWNER_EMAIL ? 'Switch Plan (Owner Bypass)' : 'Upgrade Plan'}
           </button>
         </div>
       )}
@@ -941,7 +942,7 @@ export default function Dashboard() {
               borderRadius: '6px'
             }}
           >
-            {currentUser?.email === 'murliprajapati228@gmail.com' ? 'Switch Plan (Owner Bypass)' : 'Upgrade Now'}
+            {currentUser?.email === OWNER_EMAIL ? 'Switch Plan (Owner Bypass)' : 'Upgrade Now'}
           </button>
         </div>
       ) : (
@@ -1369,7 +1370,7 @@ export default function Dashboard() {
               borderRadius: '6px'
             }}
           >
-            {currentUser?.email === 'murliprajapati228@gmail.com' ? 'Switch Plan (Owner Bypass)' : 'Upgrade Now'}
+            {currentUser?.email === OWNER_EMAIL ? 'Switch Plan (Owner Bypass)' : 'Upgrade Now'}
           </button>
         </div>
       ) : (
@@ -1854,10 +1855,10 @@ export default function Dashboard() {
         </div>
 
         <h3 className="heading-md" style={{ marginBottom: '8px', fontSize: '20px', letterSpacing: '-0.5px' }}>
-          {currentUser?.email === 'murliprajapati228@gmail.com' ? 'Switch Plan' : 'Upgrade Plan'}
+          {currentUser?.email === OWNER_EMAIL ? 'Switch Plan' : 'Upgrade Plan'}
         </h3>
         <p className="caption mute mb-lg" style={{ lineHeight: '1.5' }}>
-          {currentUser?.email === 'murliprajapati228@gmail.com' ? (
+          {currentUser?.email === OWNER_EMAIL ? (
             <>
               Collaborating with colleagues on document onboarding flows is a premium feature. Since you are the site Owner, you can switch your plan instantly for free.
             </>
@@ -1883,7 +1884,7 @@ export default function Dashboard() {
               boxShadow: '0 0 15px rgba(255,128,31,0.2)'
             }}
           >
-            {currentUser?.email === 'murliprajapati228@gmail.com' ? 'Switch Plan (Owner Bypass)' : 'View Pricing Plans'}
+            {currentUser?.email === OWNER_EMAIL ? 'Switch Plan (Owner Bypass)' : 'View Pricing Plans'}
           </button>
           <button
             onClick={() => setShowUpgradeModal(false)}

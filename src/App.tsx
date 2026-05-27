@@ -9,7 +9,7 @@ import Join from './pages/Join';
 import About from './pages/About';
 import Privacy from './pages/Privacy';
 import Terms from './pages/Terms';
-import { supabase } from './lib/supabase';
+import { supabase, OWNER_EMAIL } from './lib/supabase';
 import { db } from './lib/db';
 import { X, Mail, Lock, Eye, EyeOff, AlertCircle, CheckCircle2, Menu, LayoutDashboard, Info, Shield, ScrollText, Tag, CreditCard } from 'lucide-react';
 
@@ -35,7 +35,7 @@ function Layout({ children }: { children: React.ReactNode }) {
       try {
         const user = await db.getUser();
         if (user) {
-          const plan = localStorage.getItem('agencyflow_plan_' + user.id) || localStorage.getItem('agencyflow_plan') || 'Free';
+          const plan = await db.getUserPlan(user.id);
           setActivePlan(plan);
         } else {
           setActivePlan(localStorage.getItem('agencyflow_plan') || 'Free');
@@ -56,7 +56,7 @@ function Layout({ children }: { children: React.ReactNode }) {
       const stored = localStorage.getItem('mock_is_logged_in');
       if (stored === 'true') {
         setIsLoggedIn(true);
-        setUserEmail(localStorage.getItem('mock_user_email') || 'murliprajapati228@gmail.com');
+        setUserEmail(localStorage.getItem('mock_user_email') || OWNER_EMAIL);
       }
       return () => {
         window.removeEventListener('plan-updated', handlePlanUpdate);
@@ -293,7 +293,7 @@ function Layout({ children }: { children: React.ReactNode }) {
               </>
             ) : (
               <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                {userEmail === 'murliprajapati228@gmail.com' && (
+                {userEmail === OWNER_EMAIL && (
                   <span className="caption font-medium" style={{
                     background: 'rgba(255, 128, 31, 0.08)',
                     color: 'var(--accent-orange)',

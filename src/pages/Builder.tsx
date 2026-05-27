@@ -3,6 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { db, Tag } from '../lib/db';
 import { emailService } from '../lib/email';
 import { X } from 'lucide-react';
+import { OWNER_EMAIL } from '../lib/supabase';
 import { PdfViewer } from '../components/PdfViewer';
 
 export default function Builder() {
@@ -236,7 +237,7 @@ export default function Builder() {
         const sentCount = await db.getSentDocumentsCount(document.owner_id);
         const limit = ownerPlan === 'Free' ? 5 : ownerPlan === 'Starter' ? 100 : Infinity;
         if (sentCount >= limit) {
-          const isOwner = currentUser?.email === 'murliprajapati228@gmail.com';
+          const isOwner = currentUser?.email === OWNER_EMAIL;
           if (isOwner) {
             alert(`You have reached the limit of ${limit} sent documents for your ${ownerPlan} plan. As the Owner, please change your plan on the Home page pricing grid to continue testing.`);
           } else {
@@ -306,7 +307,7 @@ export default function Builder() {
         const sentCount = await db.getSentDocumentsCount(document.owner_id);
         const limit = ownerPlan === 'Free' ? 5 : ownerPlan === 'Starter' ? 100 : Infinity;
         if (sentCount >= limit) {
-          const isOwner = currentUser?.email === 'murliprajapati228@gmail.com';
+          const isOwner = currentUser?.email === OWNER_EMAIL;
           if (isOwner) {
             alert(`You have reached the limit of ${limit} sent documents for your ${ownerPlan} plan. As the Owner, please change your plan on the Home page pricing grid to continue testing.`);
           } else {
@@ -708,7 +709,7 @@ export default function Builder() {
                   }}>
                     <span>🔒</span>
                     <span>
-                      {currentUser?.email === 'murliprajapati228@gmail.com' ? (
+                      {currentUser?.email === OWNER_EMAIL ? (
                         <>
                           <strong>Free Plan Restriction:</strong> Custom templates and content editing are locked. As the Owner, switch to <strong>Starter</strong> or higher on the Home page pricing grid to customize emails.
                         </>

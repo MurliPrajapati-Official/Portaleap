@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { CreditCard, Shield, Sparkles, CheckCircle2, X, Upload, Tag, Send, Lock, Zap, Palette, BarChart3, ChevronDown, Users, Building2, Briefcase, UserCheck } from 'lucide-react';
 import { db } from '../lib/db';
+import { OWNER_EMAIL, UPI_ID } from '../lib/supabase';
 
 export default function Home() {
   const navigate = useNavigate();
@@ -64,7 +65,7 @@ export default function Home() {
 
   const handleSelectPlan = async (plan: string, price: string) => {
     const user = await db.getUser();
-    const isOwner = user?.email === 'murliprajapati228@gmail.com';
+    const isOwner = user?.email === OWNER_EMAIL;
 
     if (plan === 'Free' || isOwner) {
       localStorage.setItem('agencyflow_plan', plan);
@@ -74,10 +75,8 @@ export default function Home() {
         try {
           const ws = await db.getActiveWorkspace();
           if (ws) {
-            await db.submitSubscriptionRequest(ws.id, plan as any, 'PayPal', 'OWNER-BYPASS-' + Date.now());
-            await db.approveSubscriptionRequest(
-              (await db.getPendingSubscriptionRequests()).find(r => r.workspace_id === ws.id)?.id || ''
-            );
+            const req = await db.submitSubscriptionRequest(ws.id, plan as any, 'PayPal', 'OWNER-BYPASS-' + Date.now());
+            await db.approveSubscriptionRequest(req.id);
           }
         } catch (e) {}
       }
@@ -192,7 +191,7 @@ export default function Home() {
   };
 
   const renderPlanButton = (planName: string, priceStr: string, defaultText: string, isPrimary: boolean = false) => {
-    const isOwner = currentUser?.email === 'murliprajapati228@gmail.com';
+    const isOwner = currentUser?.email === OWNER_EMAIL;
     const isCurrent = currentPlan === planName;
 
     if (isCurrent) {
@@ -741,12 +740,12 @@ export default function Home() {
                         <p className="caption mute text-center" style={{ fontSize: '11px', margin: 0 }}>Scan QR code using GooglePay, PhonePe, Paytm, or BHIM</p>
                         
                         <img 
-                          src={`https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${encodeURIComponent(`upi://pay?pa=murliprajapati228@okaxis&pn=Murli%20Prajapati&am=${checkoutPlan === 'Starter' ? '499' : '1499'}&cu=INR&tn=AgencyFlow%2520${checkoutPlan}`)}`}
+                          src={`https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${encodeURIComponent(`upi://pay?pa=${UPI_ID}&pn=Murli%20Prajapati&am=${checkoutPlan === 'Starter' ? '499' : '1499'}&cu=INR&tn=AgencyFlow%2520${checkoutPlan}`)}`}
                           alt="UPI Payment QR Code" 
                           style={{ width: '130px', height: '130px', border: '4px solid white', borderRadius: '4px' }} 
                         />
                         
-                        <p className="body-sm font-semibold" style={{ color: 'var(--ink)', margin: 0 }}>UPI: murliprajapati228@okaxis</p>
+                        <p className="body-sm font-semibold" style={{ color: 'var(--ink)', margin: 0 }}>UPI: {UPI_ID}</p>
                         <p className="caption mute" style={{ fontSize: '11px', margin: 0 }}>Amount: ₹{checkoutPlan === 'Starter' ? '499' : '1499'} INR</p>
                       </div>
 

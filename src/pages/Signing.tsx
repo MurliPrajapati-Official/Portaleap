@@ -5,6 +5,7 @@ import SignatureCanvas from 'react-signature-canvas';
 import { db, Tag, Document } from '../lib/db';
 import { emailService } from '../lib/email';
 import { PdfViewer } from '../components/PdfViewer';
+import { OWNER_EMAIL } from '../lib/supabase';
 
 export default function Signing() {
   const [searchParams] = useSearchParams();
@@ -145,7 +146,7 @@ export default function Signing() {
       });
 
       // Trigger Resend transactional email notification to the owner
-      const ownerEmail = 'murliprajapati228@gmail.com';
+      const ownerEmail = OWNER_EMAIL;
       const baseUrl = window.location.origin;
       const viewUrl = `${baseUrl}/view/${document.id}`;
       emailService.sendDocumentSignedEmail(ownerEmail, document.title, viewUrl);

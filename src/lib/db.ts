@@ -1,4 +1,4 @@
-import { supabase } from './supabase';
+import { supabase, OWNER_EMAIL } from './supabase';
 
 const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || 'http://localhost:3001';
 
@@ -126,7 +126,7 @@ class MockDatabase {
     }
 
     this.data = {
-      users: parsed.users || [{ id: 'u_1', name: 'Murli Prajapati', email: 'murliprajapati228@gmail.com', role: 'agency_owner' }],
+      users: parsed.users || [{ id: 'u_1', name: 'Murli Prajapati', email: OWNER_EMAIL, role: 'agency_owner' }],
       documents: parsed.documents || [],
       tags: parsed.tags || [],
       recipients: parsed.recipients || [],
@@ -162,7 +162,7 @@ class MockDatabase {
   }
 
   async getUser(): Promise<User | null> {
-    const email = localStorage.getItem('mock_user_email') || 'murliprajapati228@gmail.com';
+    const email = localStorage.getItem('mock_user_email') || OWNER_EMAIL;
     let user = this.data.users.find((u: any) => u.email === email);
     if (!user) {
       user = { id: this.genId('usr'), name: email.split('@')[0], email, role: 'agency_owner' };
@@ -538,8 +538,8 @@ class MockDatabase {
     const user = this.data.users.find((u: any) => u.id === userId);
     if (!user) return 'Free';
     
-    // Check if user is murliprajapati228@gmail.com -> automatically grant Agency plan override for the developer
-    if (user.email === 'murliprajapati228@gmail.com') {
+    // Check if user is the owner -> automatically grant Agency plan override for the developer
+    if (user.email === OWNER_EMAIL) {
       return 'Agency';
     }
 
@@ -1151,7 +1151,7 @@ class SupabaseDatabase {
   async getUserPlan(userId: string): Promise<string> {
     if (!supabase) return mockDb.getUserPlan(userId);
     const user = await this.getUser();
-    if (user && user.email === 'murliprajapati228@gmail.com') {
+    if (user && user.email === OWNER_EMAIL) {
       return 'Agency'; // Developer override
     }
     try {
@@ -1191,7 +1191,7 @@ class SupabaseDatabase {
       } catch (err) {}
     }
     
-    const mockEmail = localStorage.getItem('mock_user_email') || 'murliprajapati228@gmail.com';
+    const mockEmail = localStorage.getItem('mock_user_email') || OWNER_EMAIL;
     const activeMockUser = mockDb['data'].users.find((u: any) => u.email === mockEmail);
     if (activeMockUser) {
       const fallbackKey = `agencyflow_branding_${activeMockUser.id}`;

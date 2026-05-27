@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useDropzone } from 'react-dropzone';
 import { db, User, Document, Template, TeamMember, ActivityLog } from '../lib/db';
 import { emailService } from '../lib/email';
@@ -28,9 +28,15 @@ import {
 
 export default function Dashboard() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const tabParam = searchParams.get('tab');
   const [docs, setDocs] = useState<Document[]>([]);
   const [isUploading, setIsUploading] = useState(false);
-  const [activeTab, setActiveTab] = useState<'documents' | 'templates' | 'team' | 'activity' | 'branding' | 'approvals' | 'profile'>('documents');
+  const [activeTab, setActiveTab] = useState<'documents' | 'templates' | 'team' | 'activity' | 'branding' | 'approvals' | 'profile'>(
+    (tabParam === 'profile' || tabParam === 'branding' || tabParam === 'team' || tabParam === 'activity' || tabParam === 'templates' || tabParam === 'approvals') 
+      ? tabParam as any
+      : 'documents'
+  );
 
   // Workspace states
   const [workspaces, setWorkspaces] = useState<any[]>([]);
@@ -209,6 +215,13 @@ export default function Dashboard() {
       clearInterval(intervalId);
     };
   }, [loadData]);
+
+  useEffect(() => {
+    const tab = searchParams.get('tab');
+    if (tab && ['documents', 'templates', 'team', 'activity', 'branding', 'profile', 'approvals'].includes(tab)) {
+      setActiveTab(tab as any);
+    }
+  }, [searchParams]);
 
   const copySentLink = async (docId: string) => {
     try {

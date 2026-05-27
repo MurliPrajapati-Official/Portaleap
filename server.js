@@ -179,7 +179,7 @@ app.post('/api/upload-pdf', uploadRateLimiter, upload.single('file'), (req, res)
   // Validate file size based on user plan
   const maxAllowedSize = userPlan === 'Free' ? 10 * 1024 * 1024 : 50 * 1024 * 1024;
   if (size > maxAllowedSize) {
-    fs.unlinkSync(tempPath); // delete file
+    safeUnlink(tempPath); // delete file
     return res.status(400).json({ 
       error: `File size exceeds limit. Max allowed for ${userPlan} plan is ${maxAllowedSize / (1024 * 1024)}MB.` 
     });
@@ -188,13 +188,13 @@ app.post('/api/upload-pdf', uploadRateLimiter, upload.single('file'), (req, res)
   // Extension Check
   const ext = path.extname(originalname).toLowerCase();
   if (ext !== '.pdf') {
-    fs.unlinkSync(tempPath);
+    safeUnlink(tempPath);
     return res.status(400).json({ error: 'Invalid file extension. Only PDF files are allowed.' });
   }
 
   // Magic Number Content Check (MIME sniffing bypass defense)
   if (!isBufferPdf(tempPath)) {
-    fs.unlinkSync(tempPath);
+    safeUnlink(tempPath);
     return res.status(400).json({ error: 'Security check failed: Uploaded file is not a valid PDF document.' });
   }
 
@@ -337,6 +337,17 @@ app.post('/api/send-email', emailRateLimiter, async (req, res) => {
   }
 });
 
+// Safe file-unlinking helper to prevent server crash if file does not exist
+const safeUnlink = (filePath) => {
+  try {
+    if (filePath && fs.existsSync(filePath)) {
+      fs.unlinkSync(filePath);
+    }
+  } catch (err) {
+    console.error('[safeUnlink Error]', err);
+  }
+};
+
 // Generic 404 Handler
 app.use((req, res) => {
   res.status(404).json({ error: 'Not Found' });
@@ -346,6 +357,15 @@ app.use((req, res) => {
 app.use((err, req, res, next) => {
   console.error(`[Global Error Handler] timestamp=${new Date().toISOString()} error=`, err);
   res.status(500).json({ error: 'Internal server error occurred.' });
+});
+
+// Process Safety Listeners: Prevent any unhandled async rejections or database failures from crashing the server process
+process.on('unhandledRejection', (reason, promise) => {
+  console.error('[Server Safety] Unhandled Rejection at:', promise, 'reason:', reason);
+});
+
+process.on('uncaughtException', (error) => {
+  console.error('[Server Safety] Uncaught Exception thrown:', error);
 });
 
 app.listen(PORT, () => {

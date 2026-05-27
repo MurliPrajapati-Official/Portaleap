@@ -424,7 +424,49 @@ class MockDatabase {
   }
   
   async getRecipientByToken(token: string): Promise<Recipient | null> { 
-    return this.data.recipients.find((r: any) => r.token === token) || null; 
+    let rec = this.data.recipients.find((r: any) => r.token === token);
+    
+    // Developer Experience (DX) helper: Auto-seed a temporary recipient/document if a mock token is loaded in an empty incognito localStorage DB
+    if (!rec && token && (token.startsWith('token_') || token.startsWith('rec_') || token.length > 5)) {
+      console.log(`[Mock DB DX] Incognito/Cross-browser testing detected. Auto-seeding mock document and recipient for token: ${token}`);
+      
+      let doc = this.data.documents[0];
+      if (!doc) {
+        doc = {
+          id: 'doc_mock_dx',
+          owner_id: 'u_1',
+          workspace_id: 'ws_default',
+          title: 'Agreement Sample',
+          status: 'Sent',
+          created_at: new Date().toISOString(),
+          file_url: 'https://example.com/mock_uploads/sample.pdf'
+        };
+        this.data.documents.push(doc);
+        
+        // Add default mock tags so fields are renderable on the signing canvas
+        this.data.tags.push({
+          id: 'tag_mock_dx',
+          document_id: doc.id,
+          type: 'Signature',
+          x: 200,
+          y: 400,
+          width: 150,
+          height: 50,
+          page: 1
+        });
+      }
+      
+      rec = {
+        id: `rec_${token}`,
+        email: 'client@example.com',
+        token: token,
+        document_id: doc.id
+      };
+      this.data.recipients.push(rec);
+      this.save();
+    }
+    
+    return rec || null; 
   }
   
   async getRecipients(documentId: string): Promise<Recipient[]> {

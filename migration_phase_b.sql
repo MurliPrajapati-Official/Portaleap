@@ -165,6 +165,35 @@ CREATE POLICY "Workspace members can manage documents" ON documents
     )
   );
 
+-- Recreate public select policies to allow anonymous clients to load sent agreements and sign them
+DROP POLICY IF EXISTS "Public can view Sent documents" ON documents;
+CREATE POLICY "Public can view Sent documents" ON documents 
+  FOR SELECT 
+  USING (status != 'Draft');
+
+DROP POLICY IF EXISTS "Public can view recipients of Sent documents" ON recipients;
+CREATE POLICY "Public can view recipients of Sent documents" ON recipients 
+  FOR SELECT 
+  USING (
+    EXISTS (
+      SELECT 1 FROM documents 
+      WHERE documents.id = recipients.document_id 
+      AND documents.status != 'Draft'
+    )
+  );
+
+DROP POLICY IF EXISTS "Public can view responses of Sent documents" ON responses;
+CREATE POLICY "Public can view responses of Sent documents" ON responses 
+  FOR SELECT 
+  USING (
+    EXISTS (
+      SELECT 1 FROM tags 
+      JOIN documents ON documents.id = tags.document_id 
+      WHERE tags.id = responses.tag_id 
+      AND documents.status != 'Draft'
+    )
+  );
+
 -- Helper triggers to automatically sync workspace creation with owner membership
 CREATE OR REPLACE FUNCTION public.handle_new_workspace()
 RETURNS TRIGGER AS $$

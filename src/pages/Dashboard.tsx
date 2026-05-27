@@ -180,6 +180,11 @@ export default function Dashboard() {
       await db.deleteDocument(docId);
       setDocs(prev => prev.filter(d => d.id !== docId));
 
+      if (currentUser) {
+        const sentCount = await db.getSentDocumentsCount(currentUser.id);
+        setSentDocsCount(sentCount);
+      }
+
       const newLog = await db.addActivityLog({
         event: `Draft document deleted from active repository`,
         type: 'document'

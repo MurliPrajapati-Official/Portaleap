@@ -1187,36 +1187,80 @@ class SupabaseDatabase {
   }
 
   async getActivityLogs(): Promise<ActivityLog[]> {
-    const user = await this.getUser();
-    if (!user) return [];
-    
+    if (!supabase) return mockDb.getActivityLogs();
     const ws = await this.getActiveWorkspace();
     if (!ws) return [];
 
-    const raw = localStorage.getItem('agencyflow_activity_logs');
-    if (!raw) return [];
     try {
-      const parsed = JSON.parse(raw) as ActivityLog[];
-      return parsed.filter(log => log.workspace_id === ws.id);
-    } catch {
-      return [];
+      const { data, error } = await supabase
+        .from('activity_logs')
+        .select('*')
+        .eq('workspace_id', ws.id)
+        .order('created_at', { ascending: false });
+        
+      if (error) throw error;
+      
+      return (data || []).map(log => ({
+        id: log.id,
+        workspace_id: log.workspace_id,
+        event: log.event,
+        type: log.type,
+        time: new Date(log.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + ', ' + new Date(log.created_at).toLocaleDateString(),
+        timestamp: new Date(log.created_at).getTime()
+      }));
+    } catch (err) {
+      console.warn("Failed to get activity logs from Supabase, falling back to local storage:", err);
+      const raw = localStorage.getItem('agencyflow_activity_logs');
+      if (!raw) return [];
+      try {
+        const parsed = JSON.parse(raw) as ActivityLog[];
+        return parsed.filter(log => log.workspace_id === ws.id);
+      } catch {
+        return [];
+      }
     }
   }
 
   async addActivityLog(log: Omit<ActivityLog, 'id' | 'time' | 'workspace_id'>): Promise<ActivityLog> {
+    if (!supabase) return mockDb.addActivityLog(log);
     const ws = await this.getActiveWorkspace();
     const wsId = ws?.id || 'default';
-    const logs = await this.getActivityLogs();
-    const newLog: ActivityLog = {
-      id: `log_${Date.now()}`,
-      workspace_id: wsId,
-      time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + ', ' + new Date().toLocaleDateString(),
-      timestamp: Date.now(),
-      ...log
-    };
-    logs.unshift(newLog);
-    localStorage.setItem('agencyflow_activity_logs', JSON.stringify(logs));
-    return newLog;
+    
+    try {
+      const { data, error } = await supabase
+        .from('activity_logs')
+        .insert({
+          workspace_id: wsId,
+          event: log.event,
+          type: log.type
+        })
+        .select()
+        .single();
+        
+      if (error) throw error;
+      
+      return {
+        id: data.id,
+        workspace_id: data.workspace_id,
+        event: data.event,
+        type: data.type,
+        time: new Date(data.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + ', ' + new Date(data.created_at).toLocaleDateString(),
+        timestamp: new Date(data.created_at).getTime()
+      };
+    } catch (err) {
+      console.warn("Failed to save activity log to Supabase, falling back to local storage:", err);
+      const logs = await this.getActivityLogs();
+      const newLog: ActivityLog = {
+        id: `log_${Date.now()}`,
+        workspace_id: wsId,
+        time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + ', ' + new Date().toLocaleDateString(),
+        timestamp: Date.now(),
+        ...log
+      };
+      logs.unshift(newLog);
+      localStorage.setItem('agencyflow_activity_logs', JSON.stringify(logs));
+      return newLog;
+    }
   }
 
   async getUserPlan(userId: string): Promise<string> {
@@ -1247,7 +1291,19 @@ class SupabaseDatabase {
   }
 
   async getSentDocumentsCount(userId: string): Promise<number> {
-    return mockDb.getSentDocumentsCount(userId);
+    if (!supabase) return mockDb.getSentDocumentsCount(userId);
+    try {
+      const { count, error } = await supabase
+        .from('documents')
+        .select('*', { count: 'exact', head: true })
+        .eq('owner_id', userId)
+        .neq('status', 'Draft');
+      if (error) throw error;
+      return count || 0;
+    } catch (err) {
+      console.warn("Failed to get Supabase documents count, using mock:", err);
+      return mockDb.getSentDocumentsCount(userId);
+    }
   }
 
   async getUserEmail(userId: string): Promise<string> {

@@ -195,3 +195,19 @@ $$ LANGUAGE plpgsql SECURITY DEFINER;
 CREATE OR REPLACE TRIGGER on_workspace_created
   AFTER INSERT ON public.workspaces
   FOR EACH ROW EXECUTE FUNCTION public.handle_new_workspace();
+
+-- 12. Create Activity Logs Table for persistent storage
+CREATE TABLE IF NOT EXISTS activity_logs (
+  id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+  workspace_id UUID REFERENCES workspaces(id) ON DELETE CASCADE NOT NULL,
+  event TEXT NOT NULL,
+  type TEXT NOT NULL,
+  created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
+);
+
+-- Enable RLS
+ALTER TABLE activity_logs ENABLE ROW LEVEL SECURITY;
+
+-- Public select and insert policies (recursion-free and simple)
+CREATE POLICY "Public read activity logs" ON activity_logs FOR SELECT USING (true);
+CREATE POLICY "Anyone can insert activity logs" ON activity_logs FOR INSERT WITH CHECK (true);

@@ -6,6 +6,7 @@ type Bindings = {
   VITE_SUPABASE_URL: string;
   SUPABASE_SERVICE_ROLE_KEY: string;
   RESEND_API_KEY: string;
+  SENDER_EMAIL?: string;
 };
 
 const app = new Hono<{ Bindings: Bindings }>();
@@ -161,7 +162,7 @@ app.post('/api/send-email', async (c) => {
           'Authorization': `Bearer ${resendApiKey}`
         },
         body: JSON.stringify({
-          from: 'AgencyFlow Onboarding <onboarding@resend.dev>', // Change to verified domain later
+          from: c.env.SENDER_EMAIL || 'AgencyFlow Onboarding <onboarding@resend.dev>',
           to: [to],
           subject: subject,
           html: body

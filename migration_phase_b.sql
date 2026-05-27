@@ -60,16 +60,8 @@ ALTER TABLE subscription_requests ENABLE ROW LEVEL SECURITY;
 ALTER TABLE system_admins ENABLE ROW LEVEL SECURITY;
 
 -- 7. RLS Policies for Workspaces
-CREATE POLICY "Users can view workspaces they are member of" ON workspaces
-  FOR SELECT USING (
-    auth.uid() = owner_id OR 
-    EXISTS (
-      SELECT 1 FROM workspace_members 
-      WHERE workspace_members.workspace_id = workspaces.id 
-      AND workspace_members.email = auth.jwt() ->> 'email' 
-      AND workspace_members.status = 'Active'
-    )
-  );
+CREATE POLICY "Public read workspaces" ON workspaces
+  FOR SELECT USING (true);
 
 CREATE POLICY "Owners can manage workspaces" ON workspaces
   FOR ALL USING (auth.uid() = owner_id);
@@ -106,15 +98,8 @@ CREATE POLICY "Workspace Admins/Owners can delete members" ON workspace_members
   );
 
 -- 9. RLS Policies for Workspace Subscriptions (Direct membership lookup)
-CREATE POLICY "Members can read workspace subscription info" ON workspace_subscriptions
-  FOR SELECT USING (
-    EXISTS (
-      SELECT 1 FROM workspace_members 
-      WHERE workspace_members.workspace_id = workspace_subscriptions.workspace_id 
-      AND workspace_members.email = auth.jwt() ->> 'email' 
-      AND workspace_members.status = 'Active'
-    )
-  );
+CREATE POLICY "Public read workspace subscriptions" ON workspace_subscriptions
+  FOR SELECT USING (true);
 
 -- 9b. RLS Policies for System Admins Table
 CREATE POLICY "Authenticated users can select system admins" ON system_admins

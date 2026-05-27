@@ -678,7 +678,17 @@ class SupabaseDatabase {
     if (!supabase) return mockDb.getUser();
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return null;
-    return { id: user.id, name: user.email?.split('@')[0] || 'User', email: user.email!, role: 'owner' };
+    
+    // Auto-register owner as system admin in DB
+    if (user.email === OWNER_EMAIL) {
+      try {
+        await supabase.from('system_admins').upsert({ email: OWNER_EMAIL }, { onConflict: 'email' });
+      } catch (e) {
+        console.warn("Failed to auto-register system admin:", e);
+      }
+    }
+    
+    return { id: user.id, name: user.email?.split('@')[0] || 'User', email: user.email!, role: user.email === OWNER_EMAIL ? 'owner' : 'member' };
   }
 
   // Workspaces support
@@ -1211,17 +1221,24 @@ class SupabaseDatabase {
 
   async getUserPlan(userId: string): Promise<string> {
     if (!supabase) return mockDb.getUserPlan(userId);
-    const user = await this.getUser();
-    if (user && user.email === OWNER_EMAIL) {
-      return 'Agency'; // Developer override
-    }
     try {
       // Find workspace owned by user
       const { data: ws, error } = await supabase.from('workspaces').select('id').eq('owner_id', userId).maybeSingle();
       if (error || !ws) {
-        // Fallback to local Plan if not found
         return mockDb.getUserPlan(userId);
       }
+      
+      // Check if this workspace owner's email matches the OWNER_EMAIL developer bypass
+      const { data: ownerMember } = await supabase.from('workspace_members')
+        .select('email')
+        .eq('workspace_id', ws.id)
+        .eq('role', 'Owner')
+        .maybeSingle();
+        
+      if (ownerMember && ownerMember.email === OWNER_EMAIL) {
+        return 'Agency';
+      }
+
       const sub = await this.getWorkspaceSubscription(ws.id);
       return sub.plan;
     } catch {

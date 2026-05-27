@@ -129,7 +129,7 @@ app.post('/api/send-email', async (c) => {
                     'Authorization': `Bearer ${resendApiKey}`
                 },
                 body: JSON.stringify({
-                    from: 'AgencyFlow Onboarding <onboarding@resend.dev>', // Change to verified domain later
+                    from: c.env.SENDER_EMAIL || 'AgencyFlow Onboarding <onboarding@resend.dev>',
                     to: [to],
                     subject: subject,
                     html: body

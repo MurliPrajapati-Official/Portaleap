@@ -270,21 +270,7 @@ export default function Dashboard() {
       if (recs && recs.length > 0) {
         const token = recs[0].token;
         const baseUrl = window.location.origin;
-        let url = `${baseUrl}/sign?token=${token}`;
-        
-        if (currentUser) {
-          const plan = await db.getUserPlan(currentUser.id);
-          const settings = await db.getBrandingSettings(currentUser.id);
-          if (plan !== 'Free') {
-            url += `&plan=${plan}`;
-            if (settings.email) {
-              url += `&email=${encodeURIComponent(settings.email)}`;
-            }
-            if (settings.logoUrl && !settings.logoUrl.startsWith('data:image/')) {
-              url += `&logo=${encodeURIComponent(settings.logoUrl)}`;
-            }
-          }
-        }
+        const url = `${baseUrl}/sign?token=${token}`;
         
         await navigator.clipboard.writeText(url);
 

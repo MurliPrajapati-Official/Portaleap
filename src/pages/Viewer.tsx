@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
+import { useParams, useNavigate } from 'react-router-dom';
 import { db, Tag, Document, Response } from '../lib/db';
 import { PdfViewer } from '../components/PdfViewer';
 import { ChevronLeft, Download, ShieldCheck } from 'lucide-react';
@@ -7,7 +7,6 @@ import { ChevronLeft, Download, ShieldCheck } from 'lucide-react';
 export default function Viewer() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
 
   const [document, setDocument] = useState<Document | null>(null);
   const [tags, setTags] = useState<Tag[]>([]);
@@ -34,17 +33,13 @@ export default function Viewer() {
 
         setDocument(doc);
         setTags(tagList);
-        const urlPlan = searchParams.get('plan');
-        const urlEmail = searchParams.get('email');
-        const urlLogo = searchParams.get('logo');
-
-        const plan = urlPlan || await db.getUserPlan(doc.owner_id);
+        const plan = await db.getUserPlan(doc.owner_id);
         setOwnerPlan(plan);
 
         if (plan !== 'Free') {
           const settings = await db.getBrandingSettings(doc.owner_id);
-          const finalEmail = urlEmail || settings.email || await db.getUserEmail(doc.owner_id);
-          const finalLogo = urlLogo || settings.logoUrl;
+          const finalEmail = settings.email || await db.getUserEmail(doc.owner_id);
+          const finalLogo = settings.logoUrl;
           setBranding({ logoUrl: finalLogo, email: finalEmail });
         }
 

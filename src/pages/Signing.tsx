@@ -55,16 +55,12 @@ export default function Signing() {
 
       setDocument(doc);
       db.getTags(doc.id).then(setTags);
-      const urlPlan = searchParams.get('plan');
-      const urlEmail = searchParams.get('email');
-      const urlLogo = searchParams.get('logo');
-
-      const plan = urlPlan || await db.getUserPlan(doc.owner_id);
+      const plan = await db.getUserPlan(doc.owner_id);
       setOwnerPlan(plan);
       if (plan !== 'Free') {
         const settings = await db.getBrandingSettings(doc.owner_id);
-        const finalEmail = urlEmail || settings.email || await db.getUserEmail(doc.owner_id);
-        const finalLogo = urlLogo || settings.logoUrl;
+        const finalEmail = settings.email || await db.getUserEmail(doc.owner_id);
+        const finalLogo = settings.logoUrl;
         setBranding({ logoUrl: finalLogo, email: finalEmail });
       }
     }

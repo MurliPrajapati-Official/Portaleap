@@ -353,16 +353,7 @@ export default function Builder() {
       // Create recipient
       const rec = await db.addRecipient(id!, clientEmail);
       const baseUrl = window.location.origin;
-      let signUrl = `${baseUrl}/sign?token=${rec.token}`;
-      if (ownerPlan !== 'Free') {
-        signUrl += `&plan=${ownerPlan}`;
-        if (branding.email) {
-          signUrl += `&email=${encodeURIComponent(branding.email)}`;
-        }
-        if (branding.logoUrl && !branding.logoUrl.startsWith('data:image/')) {
-          signUrl += `&logo=${encodeURIComponent(branding.logoUrl)}`;
-        }
-      }
+      const signUrl = `${baseUrl}/sign?token=${rec.token}`;
       
       // Format final body and send
       const finalHtmlBody = generateEmailHtml(emailBody, signUrl, document?.title || 'Agreement');
@@ -423,16 +414,7 @@ export default function Builder() {
       // Create recipient
       const rec = await db.addRecipient(id!, clientEmail);
       const baseUrl = window.location.origin;
-      let signUrl = `${baseUrl}/sign?token=${rec.token}`;
-      if (ownerPlan !== 'Free') {
-        signUrl += `&plan=${ownerPlan}`;
-        if (branding.email) {
-          signUrl += `&email=${encodeURIComponent(branding.email)}`;
-        }
-        if (branding.logoUrl && !branding.logoUrl.startsWith('data:image/')) {
-          signUrl += `&logo=${encodeURIComponent(branding.logoUrl)}`;
-        }
-      }
+      const signUrl = `${baseUrl}/sign?token=${rec.token}`;
       setGeneratedLink(signUrl);
       
       // Mark as sent

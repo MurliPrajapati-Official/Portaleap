@@ -1714,7 +1714,7 @@ export default function Dashboard() {
                     <img 
                       src={brandingLogo} 
                       alt="Agency Logo" 
-                      style={{ height: '24px', width: 'auto', objectFit: 'contain' }} 
+                      style={{ maxWidth: '140px', height: 'auto', objectFit: 'contain' }} 
                       onError={(e) => {
                         (e.target as HTMLImageElement).src = '/lib/logo.png';
                       }}
@@ -2151,7 +2151,7 @@ export default function Dashboard() {
                 fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif'
               }}>
                 <div style={{ display: 'flex', alignItems: 'center', marginBottom: '16px' }}>
-                  <img src="/lib/logo.png" alt="AgencyFlow" style={{ height: '36px', width: 'auto', objectFit: 'contain' }} />
+                  <img src="/lib/logo.png" alt="AgencyFlow" style={{ maxWidth: '140px', height: 'auto', objectFit: 'contain' }} />
                 </div>
                 <h4 style={{ fontSize: '18px', fontWeight: '700', color: '#111111', margin: '0 0 10px 0' }}>You have been invited!</h4>
                 <p style={{ fontSize: '13px', color: '#505256', lineHeight: '1.5', margin: '0 0 18px 0' }}>

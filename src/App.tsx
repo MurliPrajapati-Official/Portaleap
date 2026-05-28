@@ -317,7 +317,7 @@ function Layout({ children }: { children: React.ReactNode }) {
         <div className="nav-container">
           <div className="nav-left">
             <Link to="/" className="brand-logo" style={{ display: 'flex', alignItems: 'center' }}>
-              <img src="/lib/logo.png" alt="AgencyFlow" style={{ height: '42px', width: 'auto', objectFit: 'contain' }} />
+              <img src="/lib/logo.png" alt="AgencyFlow" style={{ maxWidth: '160px', height: 'auto', objectFit: 'contain' }} />
             </Link>
           </div>
           <div className="nav-center" id="nav-links">
@@ -405,7 +405,7 @@ function Layout({ children }: { children: React.ReactNode }) {
       <div className={`mobile-drawer ${mobileMenuOpen ? 'open' : ''}`}>
         <div className="mobile-drawer-header">
           <Link to="/" onClick={closeMobileMenu} style={{ display: 'flex', alignItems: 'center' }}>
-            <img src="/lib/logo.png" alt="AgencyFlow" style={{ height: '40px', width: 'auto', objectFit: 'contain' }} />
+            <img src="/lib/logo.png" alt="AgencyFlow" style={{ maxWidth: '140px', height: 'auto', objectFit: 'contain' }} />
           </Link>
           <button className="hamburger-btn" onClick={closeMobileMenu} style={{ display: 'flex' }}>
             <X size={20} />
@@ -556,7 +556,7 @@ function Layout({ children }: { children: React.ReactNode }) {
 
             {/* Modal Header */}
             <div style={{ marginBottom: '24px' }}>
-              <img src="/lib/logo.png" alt="AgencyFlow Logo" style={{ height: '44px', width: 'auto', objectFit: 'contain', marginBottom: '16px' }} />
+              <img src="/lib/logo.png" alt="AgencyFlow Logo" style={{ maxWidth: '170px', height: 'auto', objectFit: 'contain', marginBottom: '16px' }} />
               <h3 className="heading-md" style={{ fontSize: '24px', letterSpacing: '-0.5px' }}>
                 {authMode === 'signin' ? 'Welcome Back' : 'Create an Account'}
               </h3>

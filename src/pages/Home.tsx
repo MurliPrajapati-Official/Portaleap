@@ -32,6 +32,139 @@ export default function Home() {
   const [currentPlan, setCurrentPlan] = useState<string>('Free');
   const [isAnnual, setIsAnnual] = useState(false);
 
+  // Interactive App Dashboard Simulator states
+  interface SimField {
+    uid: string;
+    type: 'sig' | 'date' | 'text';
+    label: string;
+    x: string;
+    y: string;
+  }
+  const [simActiveTab, setSimActiveTab] = useState<'builder' | 'portal' | 'tracker'>('builder');
+  const [simPlacedFields, setSimPlacedFields] = useState<SimField[]>([]);
+  const [simPadLines, setSimPadLines] = useState<Array<{ start: { x: number; y: number }; end: { x: number; y: number } }>>([]);
+  const [isSimDrawing, setIsSimDrawing] = useState(false);
+  const [simLastPoint, setSimLastPoint] = useState<{ x: number; y: number } | null>(null);
+  const [simSignedSuccess, setSimSignedSuccess] = useState(false);
+  const [draggedFieldUid, setDraggedFieldUid] = useState<string | null>(null);
+  const [dragOffset, setDragOffset] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
+
+  const handleTagDragStart = (e: React.MouseEvent<HTMLDivElement> | React.TouchEvent<HTMLDivElement>, uid: string) => {
+    const clientX = 'touches' in e ? e.touches[0].clientX : e.clientX;
+    const clientY = 'touches' in e ? e.touches[0].clientY : e.clientY;
+    const target = e.currentTarget.getBoundingClientRect();
+    setDraggedFieldUid(uid);
+    setDragOffset({
+      x: clientX - target.left,
+      y: clientY - target.top
+    });
+  };
+
+  const handleCanvasDragMove = (e: React.MouseEvent<HTMLDivElement> | React.TouchEvent<HTMLDivElement>) => {
+    if (!draggedFieldUid) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const clientX = 'touches' in e ? e.touches[0].clientX : e.clientX;
+    const clientY = 'touches' in e ? e.touches[0].clientY : e.clientY;
+    
+    let x = clientX - rect.left - dragOffset.x;
+    let y = clientY - rect.top - dragOffset.y;
+    
+    // Restrict within the PDF page container boundaries
+    x = Math.max(8, Math.min(x, rect.width - 120));
+    y = Math.max(8, Math.min(y, rect.height - 40));
+    
+    setSimPlacedFields(prev => prev.map(f => {
+      if (f.uid === draggedFieldUid) {
+        return { ...f, x: `${x}px`, y: `${y}px` };
+      }
+      return f;
+    }));
+  };
+
+  const handleCanvasDragEnd = () => {
+    setDraggedFieldUid(null);
+  };
+
+  const handleAddSimField = (type: string) => {
+    if (simPlacedFields.some(f => f.type === type)) return;
+
+    let baseLeft = 40;
+    let baseTop = 168;
+    let fieldLabel = 'Signature';
+    
+    if (type === 'date') {
+      baseLeft = 200;
+      baseTop = 168;
+      fieldLabel = 'Date';
+    } else if (type === 'text') {
+      baseLeft = 40;
+      baseTop = 108;
+      fieldLabel = 'Text Input';
+    }
+    
+    const newField: SimField = {
+      uid: type + '-' + Date.now(),
+      type: type as any,
+      label: fieldLabel,
+      x: `${baseLeft}px`,
+      y: `${baseTop}px`
+    };
+    setSimPlacedFields(prev => [...prev, newField]);
+  };
+
+  const handleRemoveSimField = (uid: string) => {
+    setSimPlacedFields(prev => prev.filter(f => f.uid !== uid));
+  };
+
+  const handleSimPadStart = (e: React.MouseEvent<HTMLDivElement> | React.TouchEvent<HTMLDivElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    let clientX = 0;
+    let clientY = 0;
+    if ('touches' in e) {
+      clientX = e.touches[0].clientX;
+      clientY = e.touches[0].clientY;
+    } else {
+      clientX = e.clientX;
+      clientY = e.clientY;
+    }
+    const x = clientX - rect.left;
+    const y = clientY - rect.top;
+    setIsSimDrawing(true);
+    setSimLastPoint({ x, y });
+  };
+
+  const handleSimPadMove = (e: React.MouseEvent<HTMLDivElement> | React.TouchEvent<HTMLDivElement>) => {
+    if (!isSimDrawing || !simLastPoint) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    let clientX = 0;
+    let clientY = 0;
+    if ('touches' in e) {
+      clientX = e.touches[0].clientX;
+      clientY = e.touches[0].clientY;
+    } else {
+      clientX = e.clientX;
+      clientY = e.clientY;
+    }
+    const x = clientX - rect.left;
+    const y = clientY - rect.top;
+
+    setSimPadLines(prev => [...prev, { start: simLastPoint, end: { x, y } }]);
+    setSimLastPoint({ x, y });
+  };
+
+  const handleSimPadEnd = () => {
+    setIsSimDrawing(false);
+    setSimLastPoint(null);
+  };
+
+  const handleSimSignSubmit = () => {
+    if (simPadLines.length === 0) {
+      alert("Please draw your signature first!");
+      return;
+    }
+    setSimSignedSuccess(true);
+  };
+
   useEffect(() => {
     db.getUser().then(user => {
       setCurrentUser(user);
@@ -249,7 +382,7 @@ export default function Home() {
 
   return (
     <section className="page-section active">
-      <div className="hero-stripe">
+      <div className="hero-stripe" style={{ paddingBottom: '32px' }}>
         <div className="glow-red"></div>
         <div className="hero-content">
           <span className="badge-pill">v1.0 Now Live</span>
@@ -261,7 +394,482 @@ export default function Home() {
             <button className="button-primary" onClick={() => navigate('/dashboard')}>
               Start building workflows
             </button>
-            <button className="button-ghost">Read documentation</button>
+            <button className="button-ghost" onClick={() => {
+              const element = document.getElementById('features');
+              if (element) {
+                element.scrollIntoView({ behavior: 'smooth', block: 'start' });
+              }
+            }}>
+              Explore platform features
+            </button>
+          </div>
+        </div>
+
+        {/* Interactive App Dashboard Simulator */}
+        <div style={{ maxWidth: '960px', margin: '64px auto 0', position: 'relative', zIndex: 10 }}>
+          {/* Glow behind the simulator */}
+          <div style={{ position: 'absolute', inset: '-30px', background: 'radial-gradient(circle, rgba(255, 128, 31, 0.06) 0%, transparent 75%)', filter: 'blur(40px)', zIndex: -1, pointerEvents: 'none' }} />
+          
+          {/* Simulator Card Container */}
+          <div style={{
+            background: 'rgba(8, 8, 10, 0.65)',
+            backdropFilter: 'blur(20px)',
+            border: '1px solid var(--hairline-strong)',
+            borderRadius: '16px',
+            overflow: 'hidden',
+            boxShadow: '0 40px 100px -20px rgba(0,0,0,0.8), 0 0 40px rgba(255, 128, 31, 0.03)'
+          }}>
+            {/* Mock Browser Header */}
+            <div style={{
+              background: 'rgba(255,255,255,0.02)',
+              padding: '12px 24px',
+              borderBottom: '1px solid var(--hairline)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between'
+            }}>
+              {/* Window controls */}
+              <div style={{ display: 'flex', gap: '8px' }}>
+                <div style={{ width: '12px', height: '12px', borderRadius: '50%', background: 'var(--accent-red)', opacity: 0.8 }} />
+                <div style={{ width: '12px', height: '12px', borderRadius: '50%', background: 'var(--accent-yellow)', opacity: 0.8 }} />
+                <div style={{ width: '12px', height: '12px', borderRadius: '50%', background: 'var(--accent-green)', opacity: 0.8 }} />
+              </div>
+              {/* Window Title */}
+              <div style={{
+                background: 'rgba(255,255,255,0.04)',
+                border: '1px solid var(--hairline)',
+                borderRadius: '6px',
+                padding: '2px 32px',
+                fontSize: '11px',
+                color: 'var(--mute)',
+                fontFamily: 'var(--font-mono)',
+                letterSpacing: '0.2px'
+              }}>
+                agencyflow.co/demo/interactive_sandbox
+              </div>
+              <div style={{ width: '52px' }} /> {/* Spacing spacer */}
+            </div>
+
+            {/* Simulator Tab Selectors */}
+            <div style={{
+              display: 'flex',
+              background: 'rgba(255,255,255,0.01)',
+              borderBottom: '1px solid var(--hairline)',
+              padding: '4px 16px',
+              flexWrap: 'wrap'
+            }}>
+              {[
+                { id: 'builder', icon: '📝', label: '1. Agreement Builder' },
+                { id: 'portal', icon: '✍️', label: '2. Client Portal View' },
+                { id: 'tracker', icon: '📊', label: '3. Real-time Workflow Tracker' }
+              ].map(tab => (
+                <button
+                  key={tab.id}
+                  onClick={() => setSimActiveTab(tab.id as any)}
+                  style={{
+                    padding: '12px 20px',
+                    color: simActiveTab === tab.id ? 'var(--ink)' : 'var(--mute)',
+                    borderBottom: `2px solid ${simActiveTab === tab.id ? 'var(--accent-orange)' : 'transparent'}`,
+                    fontSize: '13px',
+                    fontWeight: 600,
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '8px',
+                    transition: 'all 0.25s cubic-bezier(0.4, 0, 0.2, 1)'
+                  }}
+                >
+                  <span>{tab.icon}</span>
+                  <span>{tab.label}</span>
+                </button>
+              ))}
+            </div>
+
+            {/* Simulator Main Display Box */}
+            <div style={{ minHeight: '380px', padding: '24px', background: 'rgba(0,0,0,0.1)' }}>
+              
+              {/* Tab Content: Builder */}
+              {simActiveTab === 'builder' && (
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '20px', animation: 'fadeIn 0.2s ease-out' }}>
+                  {/* Left: Draggable Field Drawer */}
+                  <div style={{ background: 'rgba(255,255,255,0.01)', border: '1px solid var(--hairline)', borderRadius: '10px', padding: '16px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', textAlign: 'left' }}>
+                    <div>
+                      <h4 className="caption font-semibold" style={{ color: 'var(--mute)', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '14px' }}>
+                        Click fields to place
+                      </h4>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                        {[
+                          { id: 'sig', label: '🖊️ Signature Block', color: 'rgba(59, 158, 255, 0.1)', border: 'rgba(59, 158, 255, 0.2)' },
+                          { id: 'date', label: '📅 Date Auto-fill', color: 'rgba(255, 128, 31, 0.1)', border: 'rgba(255, 128, 31, 0.2)' },
+                          { id: 'text', label: '✍️ Client Text Input', color: 'rgba(17, 255, 153, 0.1)', border: 'rgba(17, 255, 153, 0.2)' }
+                        ].map(field => {
+                          const isPlaced = simPlacedFields.some(f => f.type === field.id);
+                          return (
+                            <button
+                              key={field.id}
+                              onClick={() => {
+                                if (isPlaced) {
+                                  const target = simPlacedFields.find(f => f.type === field.id);
+                                  if (target) handleRemoveSimField(target.uid);
+                                } else {
+                                  handleAddSimField(field.id);
+                                }
+                              }}
+                              className="draggable-tag"
+                              style={{
+                                margin: 0,
+                                textAlign: 'left',
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'space-between',
+                                gap: '8px',
+                                background: isPlaced ? 'rgba(255, 255, 255, 0.05)' : field.color,
+                                borderColor: isPlaced ? 'var(--hairline)' : field.border,
+                                opacity: isPlaced ? 0.6 : 1,
+                                cursor: 'pointer',
+                                transition: 'all 0.2s ease',
+                                width: '100%'
+                              }}
+                            >
+                              <span>{field.label}</span>
+                              {isPlaced && <span style={{ fontSize: '10px', color: 'var(--accent-green)', fontWeight: 'bold' }}>Added ✓</span>}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                    
+                    <div style={{ marginTop: '24px', paddingTop: '16px', borderTop: '1px solid var(--hairline)' }}>
+                      <p className="caption mute" style={{ lineHeight: '1.4' }}>
+                        💡 Click any smart tag to place it on the contract canvas. You can reset anytime.
+                      </p>
+                      <button 
+                        onClick={() => setSimPlacedFields([])}
+                        className="button-outline w-full"
+                        style={{ height: '30px', fontSize: '11px', marginTop: '12px', padding: 0 }}
+                      >
+                        Clear Canvas
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Right: Mock PDF Canvas */}
+                  <div 
+                    onMouseMove={handleCanvasDragMove}
+                    onMouseUp={handleCanvasDragEnd}
+                    onMouseLeave={handleCanvasDragEnd}
+                    onTouchMove={handleCanvasDragMove}
+                    onTouchEnd={handleCanvasDragEnd}
+                    style={{
+                      background: '#ffffff',
+                      borderRadius: '10px',
+                      border: '1px solid var(--hairline-strong)',
+                      padding: '24px',
+                      color: '#1a1a1a',
+                      position: 'relative',
+                      minHeight: '350px',
+                      boxShadow: 'inset 0 0 20px rgba(0,0,0,0.05)',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      justifyContent: 'space-between',
+                      overflow: 'hidden'
+                    }}
+                  >
+                    {/* Mock contract header */}
+                    <div style={{ textAlign: 'left' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', borderBottom: '1px solid #e0e0e0', paddingBottom: '12px' }}>
+                        <span style={{ fontSize: '10px', fontWeight: 'bold', color: '#666', fontFamily: 'var(--font-mono)' }}>AGREEMENT: retainer_services.pdf</span>
+                        <span style={{ fontSize: '9px', color: '#ff801f', fontWeight: 'bold', border: '1px solid #ff801f', padding: '1px 5px', borderRadius: '4px' }}>DRAFT PREVIEW</span>
+                      </div>
+                      <h3 style={{ fontSize: '16px', fontWeight: 'bold', color: '#000', marginBottom: '8px' }}>Creative Retainer Agreement</h3>
+                      <p style={{ fontSize: '10px', color: '#444', lineHeight: '1.6' }}>
+                        This Agreement is entered into by and between the Agency **(Nexus Design Group)** and the Client **(Sarah Jenkins)**. The Agency agrees to deliver recurring design and optimization services...
+                      </p>
+                    </div>
+
+                    {/* Canvas instructions when empty */}
+                    {simPlacedFields.length === 0 && (
+                      <div style={{ flex: 1, position: 'relative', margin: '16px 0', minHeight: '120px' }}>
+                        <div style={{
+                          position: 'absolute',
+                          inset: 0,
+                          border: '2px dashed #e2e8f0',
+                          borderRadius: '8px',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          color: '#888',
+                          fontSize: '11px',
+                          background: '#fcfcfc',
+                          padding: '16px',
+                          textAlign: 'center'
+                        }}>
+                          🚫 No smart fields placed yet.<br />Click fields in the left panel to position them.
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Elegant Visual Target Guides (Always visible so user knows where tags land) */}
+                    <div style={{ position: 'absolute', left: '40px', top: '130px', width: '240px', borderBottom: '1px dashed #cbd5e1', pointerEvents: 'none', height: '1px' }}>
+                      <span style={{ fontSize: '7px', color: '#94a3b8', textTransform: 'uppercase', position: 'absolute', bottom: '3px', left: 0, fontWeight: 600, letterSpacing: '0.3px' }}>Additional Notes / Client Text Input</span>
+                    </div>
+
+                    <div style={{ position: 'absolute', left: '40px', top: '190px', width: '130px', borderBottom: '1px dashed #cbd5e1', pointerEvents: 'none', height: '1px' }}>
+                      <span style={{ fontSize: '7px', color: '#94a3b8', textTransform: 'uppercase', position: 'absolute', bottom: '3px', left: 0, fontWeight: 600, letterSpacing: '0.3px' }}>Client Signature Tag</span>
+                    </div>
+
+                    <div style={{ position: 'absolute', left: '200px', top: '190px', width: '100px', borderBottom: '1px dashed #cbd5e1', pointerEvents: 'none', height: '1px' }}>
+                      <span style={{ fontSize: '7px', color: '#94a3b8', textTransform: 'uppercase', position: 'absolute', bottom: '3px', left: 0, fontWeight: 600, letterSpacing: '0.3px' }}>Date Signed Tag</span>
+                    </div>
+
+                    {/* Placed Fields absolute mapping directly inside parent relative canvas */}
+                    {simPlacedFields.map(field => (
+                      <div
+                        key={field.uid}
+                        onMouseDown={(e) => handleTagDragStart(e, field.uid)}
+                        onTouchStart={(e) => handleTagDragStart(e, field.uid)}
+                        style={{
+                          position: 'absolute',
+                          left: field.x,
+                          top: field.y,
+                          background: field.type === 'sig' ? 'rgba(59, 158, 255, 0.15)' : field.type === 'date' ? 'rgba(255, 128, 31, 0.15)' : 'rgba(17, 255, 153, 0.15)',
+                          border: `1.5px dashed ${field.type === 'sig' ? '#3b9eff' : field.type === 'date' ? '#ff801f' : '#11ff99'}`,
+                          borderRadius: '4px',
+                          padding: '4px 8px',
+                          fontSize: '9px',
+                          color: '#000',
+                          fontWeight: 600,
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '6px',
+                          boxShadow: draggedFieldUid === field.uid ? '0 8px 24px rgba(0,0,0,0.18)' : '0 4px 12px rgba(0,0,0,0.1)',
+                          zIndex: draggedFieldUid === field.uid ? 100 : 5,
+                          cursor: draggedFieldUid === field.uid ? 'grabbing' : 'grab',
+                          userSelect: 'none',
+                          touchAction: 'none',
+                          transform: draggedFieldUid === field.uid ? 'scale(1.05)' : 'scale(1)',
+                          transition: 'transform 0.15s ease, box-shadow 0.15s ease'
+                        }}
+                      >
+                        <span>{field.label}</span>
+                        <button
+                          onClick={(e) => { e.stopPropagation(); handleRemoveSimField(field.uid); }}
+                          style={{ border: 'none', background: 'none', color: '#ff2047', cursor: 'pointer', padding: '0 2px', fontSize: '9px' }}
+                        >
+                          ✕
+                        </button>
+                      </div>
+                    ))}
+
+                    {/* Mock contract footer */}
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderTop: '1px solid #e0e0e0', paddingTop: '12px', fontSize: '9px', color: '#666' }}>
+                      <span>Client signature required at tags.</span>
+                      <button 
+                        onClick={() => setSimActiveTab('portal')}
+                        className="button-primary"
+                        style={{ height: '26px', background: 'var(--accent-orange)', color: 'black', fontWeight: 'bold', fontSize: '10px', padding: '0 12px' }}
+                      >
+                        Next: Client Portal View →
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Tab Content: Portal */}
+              {simActiveTab === 'portal' && (
+                <div style={{ maxWidth: '540px', margin: '0 auto', animation: 'fadeIn 0.2s ease-out' }}>
+                  {simSignedSuccess ? (
+                    <div style={{
+                      background: 'rgba(17, 255, 153, 0.03)',
+                      border: '1px solid rgba(17, 255, 153, 0.2)',
+                      borderRadius: '12px',
+                      padding: '40px',
+                      textAlign: 'center',
+                      boxShadow: '0 10px 30px rgba(0,0,0,0.4)'
+                    }}>
+                      <span style={{ fontSize: '40px', display: 'block', marginBottom: '16px' }}>🎉</span>
+                      <h3 className="heading-md" style={{ color: 'var(--accent-green)', marginBottom: '8px' }}>Simulation Successful!</h3>
+                      <p className="body-sm mute" style={{ marginBottom: '24px' }}>
+                        You signed the document in under 10 seconds. The audit logs have updated, and whitelabeled webhooks were triggered instantly!
+                      </p>
+                      <div style={{ display: 'flex', justifyContent: 'center', gap: '12px' }}>
+                        <button
+                          onClick={() => { setSimSignedSuccess(false); setSimPadLines([]); }}
+                          className="button-outline"
+                          style={{ height: '36px' }}
+                        >
+                          Reset Sign Pad
+                        </button>
+                        <button
+                          onClick={() => setSimActiveTab('tracker')}
+                          className="button-primary"
+                          style={{ height: '36px', background: 'var(--accent-orange)', color: 'black', fontWeight: 'bold' }}
+                        >
+                          Step 3: See Active Logs →
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div style={{
+                      background: '#ffffff',
+                      borderRadius: '12px',
+                      border: '1px solid var(--hairline-strong)',
+                      padding: '24px',
+                      color: '#1a1a1a',
+                      boxShadow: '0 20px 40px rgba(0,0,0,0.5)'
+                    }}>
+                      {/* Mock Portal Header */}
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px', borderBottom: '1px solid #e0e0e0', paddingBottom: '12px' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                          <div style={{ width: '28px', height: '28px', borderRadius: '6px', background: 'linear-gradient(135deg, var(--accent-orange) 0%, #ff5e3a 100%)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#000', fontWeight: 'bold', fontSize: '11px' }}>ND</div>
+                          <div style={{ textAlign: 'left' }}>
+                            <h4 style={{ fontSize: '12px', color: '#000', margin: 0, fontWeight: 'bold' }}>Nexus Design Portal</h4>
+                            <span style={{ fontSize: '9px', color: '#666' }}>Support: billing@nexus.co</span>
+                          </div>
+                        </div>
+                        <span style={{ fontSize: '9px', color: '#11ff99', fontWeight: 'bold', background: 'rgba(17, 255, 153, 0.1)', border: '1px solid #11ff99', padding: '2px 8px', borderRadius: '4px' }}>SSL SECURED</span>
+                      </div>
+
+                      <p style={{ fontSize: '11px', color: '#333', marginBottom: '16px', lineHeight: '1.5', textAlign: 'left' }}>
+                        ✍️ <strong>Action Required:</strong> Draw your signature below inside the canvas to legally execute this creative contract.
+                      </p>
+
+                      {/* Interactive Simulated Sign Pad */}
+                      <div 
+                        onMouseDown={handleSimPadStart}
+                        onMouseMove={handleSimPadMove}
+                        onMouseUp={handleSimPadEnd}
+                        onMouseLeave={handleSimPadEnd}
+                        onTouchStart={handleSimPadStart}
+                        onTouchMove={handleSimPadMove}
+                        onTouchEnd={handleSimPadEnd}
+                        style={{
+                          height: '160px',
+                          background: '#fcfdff',
+                          border: '2px dashed #cccccc',
+                          borderRadius: '8px',
+                          position: 'relative',
+                          cursor: 'crosshair',
+                          overflow: 'hidden',
+                          userSelect: 'none',
+                          touchAction: 'none',
+                          boxShadow: 'inset 0 2px 8px rgba(0,0,0,0.03)'
+                        }}
+                      >
+                        {/* SVG Canvas to render lines */}
+                        <svg style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none' }}>
+                          {simPadLines.map((line, idx) => (
+                            <path
+                              key={idx}
+                              d={`M ${line.start.x} ${line.start.y} L ${line.end.x} ${line.end.y}`}
+                              stroke="#000000"
+                              strokeWidth="2.5"
+                              strokeLinecap="round"
+                              fill="none"
+                            />
+                          ))}
+                        </svg>
+
+                        {simPadLines.length === 0 && (
+                          <div style={{
+                            position: 'absolute',
+                            inset: 0,
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            color: '#aaaaaa',
+                            fontSize: '12px',
+                            pointerEvents: 'none'
+                          }}>
+                            🖊️ Click & drag to draw signature here
+                          </div>
+                        )}
+                      </div>
+
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '20px' }}>
+                        <button
+                          onClick={() => setSimPadLines([])}
+                          className="button-outline"
+                          style={{ height: '32px', borderColor: '#cccccc', color: '#666', fontSize: '11px', padding: '0 12px' }}
+                        >
+                          Clear Canvas
+                        </button>
+                        <button
+                          onClick={handleSimSignSubmit}
+                          className="button-primary"
+                          style={{ height: '32px', background: 'var(--accent-green)', color: 'black', fontWeight: 'bold', fontSize: '11px', padding: '0 16px' }}
+                        >
+                          Sign Securely ✓
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Tab Content: Tracker */}
+              {simActiveTab === 'tracker' && (
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '20px', animation: 'fadeIn 0.2s ease-out' }}>
+                  {/* Left column: Analytics Counters */}
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                    <div style={{ background: 'var(--surface-elevated)', border: '1px solid var(--hairline)', borderRadius: '10px', padding: '20px', display: 'flex', alignItems: 'center', gap: '16px', textAlign: 'left' }}>
+                      <div style={{ width: '48px', height: '48px', borderRadius: '10px', background: 'rgba(59, 158, 255, 0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--accent-blue)', flexShrink: 0 }}>
+                        <CheckCircle2 size={24} />
+                      </div>
+                      <div>
+                        <h4 className="caption mute" style={{ textTransform: 'uppercase', letterSpacing: '0.5px' }}>Completion Rate</h4>
+                        <h3 style={{ fontSize: '24px', fontWeight: 'bold', color: 'var(--ink)', margin: 0 }}>94.2%</h3>
+                      </div>
+                    </div>
+                    
+                    <div style={{ background: 'var(--surface-elevated)', border: '1px solid var(--hairline)', borderRadius: '10px', padding: '20px', display: 'flex', alignItems: 'center', gap: '16px', textAlign: 'left' }}>
+                      <div style={{ width: '48px', height: '48px', borderRadius: '10px', background: 'rgba(255, 128, 31, 0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--accent-orange)', flexShrink: 0 }}>
+                        <Zap size={24} />
+                      </div>
+                      <div>
+                        <h4 className="caption mute" style={{ textTransform: 'uppercase', letterSpacing: '0.5px' }}>Average Sign Time</h4>
+                        <h3 style={{ fontSize: '24px', fontWeight: 'bold', color: 'var(--ink)', margin: 0 }}>14.8 Min</h3>
+                      </div>
+                    </div>
+                    
+                    <div style={{ background: 'var(--surface-elevated)', border: '1px solid var(--hairline)', borderRadius: '10px', padding: '20px', display: 'flex', alignItems: 'center', gap: '16px', textAlign: 'left' }}>
+                      <div style={{ width: '48px', height: '48px', borderRadius: '10px', background: 'rgba(17, 255, 153, 0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--accent-green)', flexShrink: 0 }}>
+                        <CreditCard size={24} />
+                      </div>
+                      <div>
+                        <h4 className="caption mute" style={{ textTransform: 'uppercase', letterSpacing: '0.5px' }}>Subscription Tier</h4>
+                        <h3 style={{ fontSize: '24px', fontWeight: 'bold', color: 'var(--accent-green)', margin: 0 }}>
+                          {currentPlan} Active
+                        </h3>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Right column: Audit Timeline logs */}
+                  <div style={{ background: 'rgba(255,255,255,0.01)', border: '1px solid var(--hairline)', borderRadius: '10px', padding: '20px', display: 'flex', flexDirection: 'column', textAlign: 'left' }}>
+                    <h4 className="caption font-semibold" style={{ color: 'var(--mute)', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '16px' }}>
+                      Live Activity timeline
+                    </h4>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', flex: 1, overflowY: 'auto' }}>
+                      {[
+                        { event: "Secure whitelist token verified", time: "Just now", badgeColor: "var(--accent-blue)" },
+                        { event: "Signature captured securely from client (Sarah Jenkins)", time: "30s ago", badgeColor: "var(--accent-green)" },
+                        { event: "Client opened secure link from Jenkins Lab", time: "3m ago", badgeColor: "var(--accent-orange)" },
+                        { event: "Agreement created and whitelabel email sent to client", time: "8m ago", badgeColor: "var(--mute)" }
+                      ].map((log, idx) => (
+                        <div key={idx} style={{ display: 'flex', gap: '12px', fontSize: '11px', paddingBottom: '12px', borderBottom: idx !== 3 ? '1px solid var(--hairline)' : 'none' }}>
+                          <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: log.badgeColor, marginTop: '5px', flexShrink: 0 }} />
+                          <div style={{ flex: 1 }}>
+                            <p style={{ color: 'var(--ink)', margin: 0, fontWeight: 500 }}>{log.event}</p>
+                            <span className="caption mute">{log.time}</span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
         </div>
       </div>

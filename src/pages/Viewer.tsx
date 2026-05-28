@@ -265,7 +265,6 @@ export default function Viewer() {
                   left: pctLeft, 
                   top: pctTop, 
                   width: pctWidth, 
-                  height: pctHeight,
                   border: 'none',
                   background: 'transparent',
                   cursor: 'default',
@@ -276,7 +275,7 @@ export default function Viewer() {
                 }}
               >
                 {branding.logoUrl ? (
-                  <img src={branding.logoUrl} alt="Agency Logo" style={{ maxHeight: '100%', maxWidth: '100%', objectFit: 'contain' }} />
+                  <img src={branding.logoUrl} alt="Agency Logo" style={{ maxWidth: '100%', objectFit: 'contain' }} />
                 ) : (
                   <span style={{ fontSize: '10px', color: 'var(--mute)' }}>Logo</span>
                 )}

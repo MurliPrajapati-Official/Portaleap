@@ -269,7 +269,7 @@ export default function Signing() {
               <img 
                 src={branding.logoUrl} 
                 alt="Agency Logo" 
-                style={{ maxHeight: '36px', maxWidth: '180px', objectFit: 'contain' }} 
+                style={{ maxWidth: '180px', height: 'auto', objectFit: 'contain' }} 
               />
             ) : (
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -323,7 +323,7 @@ export default function Signing() {
             <img 
               src="/lib/logo.png" 
               alt="AgencyFlow Logo" 
-              style={{ height: '36px', width: 'auto', objectFit: 'contain', filter: 'invert(1)' }} 
+              style={{ maxWidth: '130px', height: 'auto', objectFit: 'contain', filter: 'invert(1)' }} 
             />
             <span style={{ fontSize: '14px', fontWeight: 'bold', color: '#fff', letterSpacing: '-0.3px' }}>AgencyFlow</span>
           </div>
@@ -399,7 +399,6 @@ export default function Signing() {
                     left: pctLeft, 
                     top: pctTop, 
                     width: pctWidth, 
-                    height: pctHeight,
                     border: 'none',
                     background: 'transparent',
                     display: 'flex',
@@ -412,7 +411,7 @@ export default function Signing() {
                     <img 
                       src={branding.logoUrl} 
                       alt="Agency Logo" 
-                      style={{ width: '100%', height: '100%', objectFit: 'contain' }} 
+                      style={{ width: '100%', objectFit: 'contain' }} 
                     />
                   ) : (
                     <div style={{ fontSize: '10px', color: 'var(--mute)' }}>Logo</div>

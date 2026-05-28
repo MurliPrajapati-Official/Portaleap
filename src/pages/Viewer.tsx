@@ -49,25 +49,34 @@ export default function Viewer() {
         let finalEmail = '';
         let finalLogo = '';
 
-        if (urlPlan && urlSig) {
+        const hasWhitelabelParams = !!(urlPlan || urlEmail || urlLogo || urlSig);
+
+        if (hasWhitelabelParams) {
+          if (!urlPlan || !urlSig) {
+            navigate('/404', { replace: true });
+            return;
+          }
+
           const recs = await db.getRecipients(doc.id);
           const token = recs && recs.length > 0 ? recs[0].token : '';
           const computedSig = await generateSignature(token, urlPlan, urlEmail || '', urlLogo || '');
-          if (computedSig === urlSig) {
-            plan = urlPlan;
-            finalEmail = urlEmail || '';
-            if (urlLogo) {
-              if (urlLogo.startsWith('http') || urlLogo.startsWith('data:')) {
-                finalLogo = urlLogo;
-              } else if (supabase) {
-                const { data } = supabase.storage.from('documents').getPublicUrl(urlLogo);
-                finalLogo = data?.publicUrl || '';
-              } else {
-                finalLogo = urlLogo;
-              }
+          if (computedSig !== urlSig) {
+            // Cryptographic signature check failed! URL parameters have been tampered with.
+            navigate('/404', { replace: true });
+            return;
+          }
+
+          plan = urlPlan;
+          finalEmail = urlEmail || '';
+          if (urlLogo) {
+            if (urlLogo.startsWith('http') || urlLogo.startsWith('data:')) {
+              finalLogo = urlLogo;
+            } else if (supabase) {
+              const { data } = supabase.storage.from('documents').getPublicUrl(urlLogo);
+              finalLogo = data?.publicUrl || '';
+            } else {
+              finalLogo = urlLogo;
             }
-          } else {
-            console.warn("Branding signature check failed! URL parameters have been tampered with.");
           }
         }
 

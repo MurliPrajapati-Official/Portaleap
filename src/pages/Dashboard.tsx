@@ -4,6 +4,7 @@ import { useDropzone } from 'react-dropzone';
 import { db, User, Document, Template, TeamMember, ActivityLog } from '../lib/db';
 import { emailService } from '../lib/email';
 import { supabase, OWNER_EMAIL } from '../lib/supabase';
+import { generateSignature } from '../lib/utils';
 import {
   FileText,
   CheckCircle,
@@ -270,7 +271,31 @@ export default function Dashboard() {
       if (recs && recs.length > 0) {
         const token = recs[0].token;
         const baseUrl = window.location.origin;
-        const url = `${baseUrl}/sign?token=${token}`;
+        let url = `${baseUrl}/sign?token=${token}`;
+        
+        if (currentUser) {
+          const plan = await db.getUserPlan(currentUser.id);
+          const settings = await db.getBrandingSettings(currentUser.id);
+          if (plan !== 'Free') {
+            url += `&plan=${plan}`;
+            if (settings.email) {
+              url += `&email=${encodeURIComponent(settings.email)}`;
+            }
+            let logoParam = '';
+            if (settings.logoUrl) {
+              logoParam = settings.logoUrl;
+              const bucketUrl = 'storage/v1/object/public/documents/';
+              const idx = logoParam.indexOf(bucketUrl);
+              if (idx !== -1) {
+                logoParam = logoParam.substring(idx + bucketUrl.length);
+              }
+              url += `&logo=${encodeURIComponent(logoParam)}`;
+            }
+            
+            const sig = await generateSignature(token, plan, settings.email || '', logoParam);
+            url += `&sig=${sig}`;
+          }
+        }
         
         await navigator.clipboard.writeText(url);
 
@@ -505,12 +530,8 @@ export default function Dashboard() {
         {/* Header */}
         <div className="sidebar-header">
           <div className="sidebar-brand" style={{ cursor: 'pointer' }} onClick={() => navigate('/')} title="Go to Website Home">
-            <img src="/lib/logo.png" alt="AgencyFlow" style={{ display: isSidebarCollapsed ? 'none' : 'block', height: '42px', width: 'auto' }} />
-            {isSidebarCollapsed && (
-              <div className="sidebar-avatar" style={{ margin: '0 auto', background: 'linear-gradient(135deg, var(--accent-orange) 0%, #ff5e3a 100%)', color: '#000', fontWeight: 'bold' }}>
-                AF
-              </div>
-            )}
+            <img src="/lib/logo.png" alt="AgencyFlow" className="sidebar-logo-img" />
+            <div className="sidebar-avatar-fallback">AF</div>
           </div>
           
           <button className="sidebar-toggle-btn" onClick={toggleSidebar} title={isSidebarCollapsed ? "Expand Sidebar" : "Collapse Sidebar"}>
@@ -519,10 +540,12 @@ export default function Dashboard() {
         </div>
 
         {/* Workspace Selector Section */}
-        {isSidebarCollapsed ? (
-          <div className="sidebar-workspace-section" style={{ display: 'flex', justifyContent: 'center', padding: '14px 0' }}>
-            <div className="sidebar-avatar" style={{ width: '32px', height: '32px', fontSize: '12px', background: 'var(--accent-blue)', boxShadow: '0 2px 8px rgba(59,158,255,0.2)', position: 'relative', cursor: 'pointer' }} title={`Active Workspace: ${activeWorkspace?.name || ''}`}>
+        <div className="sidebar-workspace-section">
+          <div className="sidebar-workspace-wrapper">
+            <div className="sidebar-avatar workspace-avatar" title={`Active Workspace: ${activeWorkspace?.name || ''}`}>
               {getWorkspaceMonogram(activeWorkspace?.name)}
+            </div>
+            <div className="sidebar-workspace-select-container">
               <select
                 value={activeWorkspace?.id || ''}
                 onChange={async (e) => {
@@ -536,14 +559,7 @@ export default function Dashboard() {
                     await db.switchWorkspace(val);
                   }
                 }}
-                style={{
-                  position: 'absolute',
-                  inset: 0,
-                  opacity: 0,
-                  cursor: 'pointer',
-                  width: '100%',
-                  height: '100%'
-                }}
+                className="sidebar-workspace-select"
               >
                 {workspaces.map(w => (
                   <option key={w.id} value={w.id} style={{ background: '#0a0a0c', color: 'var(--ink)' }}>
@@ -556,51 +572,7 @@ export default function Dashboard() {
               </select>
             </div>
           </div>
-        ) : (
-          <div className="sidebar-workspace-section">
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-              <div className="sidebar-avatar" style={{ width: '28px', height: '28px', fontSize: '10px', background: 'var(--accent-blue)', boxShadow: '0 2px 8px rgba(59,158,255,0.2)', fontWeight: 'bold' }}>
-                {getWorkspaceMonogram(activeWorkspace?.name)}
-              </div>
-              <div style={{ flex: 1, minWidth: 0, position: 'relative' }}>
-                <select
-                  value={activeWorkspace?.id || ''}
-                  onChange={async (e) => {
-                    const val = e.target.value;
-                    if (val === '__new__') {
-                      const name = prompt("Enter new workspace name:");
-                      if (name?.trim()) {
-                        await db.createWorkspace(name.trim());
-                      }
-                    } else {
-                      await db.switchWorkspace(val);
-                    }
-                  }}
-                  style={{
-                    background: 'transparent',
-                    color: 'var(--ink)',
-                    border: 'none',
-                    fontSize: '13px',
-                    fontWeight: 600,
-                    outline: 'none',
-                    cursor: 'pointer',
-                    width: '100%',
-                    paddingRight: '16px'
-                  }}
-                >
-                  {workspaces.map(w => (
-                    <option key={w.id} value={w.id} style={{ background: '#0a0a0c', color: 'var(--ink)' }}>
-                      {w.name}
-                    </option>
-                  ))}
-                  <option value="__new__" style={{ background: '#0a0a0c', color: 'var(--accent-blue)', fontWeight: 'bold' }}>
-                    + Create Workspace
-                  </option>
-                </select>
-              </div>
-            </div>
-          </div>
-        )}
+        </div>
 
         {/* Navigation Links */}
         <nav className="sidebar-nav">
@@ -610,8 +582,8 @@ export default function Dashboard() {
             style={{ borderBottom: '1px solid rgba(255,255,255,0.04)', borderRadius: '0', paddingBottom: '12px', marginBottom: '8px' }}
           >
             <Home size={18} style={{ color: 'var(--accent-orange)' }} />
-            <span style={{ display: isSidebarCollapsed ? 'none' : 'inline', fontWeight: 600 }}>Portal Website</span>
-            {isSidebarCollapsed && <span className="sidebar-tooltip">Website Home</span>}
+            <span className="sidebar-nav-label" style={{ fontWeight: 600 }}>Portal Website</span>
+            <span className="sidebar-tooltip">Website Home</span>
           </button>
 
           <button 
@@ -619,8 +591,8 @@ export default function Dashboard() {
             onClick={() => { setActiveTab('documents'); setIsMobileSidebarOpen(false); }}
           >
             <FileText size={18} />
-            <span style={{ display: isSidebarCollapsed ? 'none' : 'inline' }}>Documents</span>
-            {isSidebarCollapsed && <span className="sidebar-tooltip">Documents</span>}
+            <span className="sidebar-nav-label">Documents</span>
+            <span className="sidebar-tooltip">Documents</span>
           </button>
           
           <button 
@@ -628,8 +600,8 @@ export default function Dashboard() {
             onClick={() => { setActiveTab('templates'); setIsMobileSidebarOpen(false); }}
           >
             <Layers size={18} />
-            <span style={{ display: isSidebarCollapsed ? 'none' : 'inline' }}>Templates</span>
-            {isSidebarCollapsed && <span className="sidebar-tooltip">Templates</span>}
+            <span className="sidebar-nav-label">Templates</span>
+            <span className="sidebar-tooltip">Templates</span>
           </button>
 
           <button 
@@ -637,8 +609,8 @@ export default function Dashboard() {
             onClick={() => { setActiveTab('team'); setIsMobileSidebarOpen(false); }}
           >
             <Users size={18} />
-            <span style={{ display: isSidebarCollapsed ? 'none' : 'inline' }}>Team Members</span>
-            {isSidebarCollapsed && <span className="sidebar-tooltip">Team Members</span>}
+            <span className="sidebar-nav-label">Team Members</span>
+            <span className="sidebar-tooltip">Team Members</span>
           </button>
 
           <button 
@@ -646,8 +618,8 @@ export default function Dashboard() {
             onClick={() => { setActiveTab('activity'); setIsMobileSidebarOpen(false); }}
           >
             <Activity size={18} />
-            <span style={{ display: isSidebarCollapsed ? 'none' : 'inline' }}>Activity Logs</span>
-            {isSidebarCollapsed && <span className="sidebar-tooltip">Activity Logs</span>}
+            <span className="sidebar-nav-label">Activity Logs</span>
+            <span className="sidebar-tooltip">Activity Logs</span>
           </button>
 
           <button 
@@ -655,8 +627,8 @@ export default function Dashboard() {
             onClick={() => { setActiveTab('branding'); setIsMobileSidebarOpen(false); }}
           >
             <Palette size={18} />
-            <span style={{ display: isSidebarCollapsed ? 'none' : 'inline' }}>Custom Branding</span>
-            {isSidebarCollapsed && <span className="sidebar-tooltip">Custom Branding</span>}
+            <span className="sidebar-nav-label">Custom Branding</span>
+            <span className="sidebar-tooltip">Custom Branding</span>
           </button>
 
           <button 
@@ -664,8 +636,8 @@ export default function Dashboard() {
             onClick={() => { setActiveTab('profile'); setIsMobileSidebarOpen(false); }}
           >
             <UserIcon size={18} />
-            <span style={{ display: isSidebarCollapsed ? 'none' : 'inline' }}>Profile & Security</span>
-            {isSidebarCollapsed && <span className="sidebar-tooltip">Profile & Security</span>}
+            <span className="sidebar-nav-label">Profile & Security</span>
+            <span className="sidebar-tooltip">Profile & Security</span>
           </button>
 
           {currentUser?.email === OWNER_EMAIL && (
@@ -675,10 +647,10 @@ export default function Dashboard() {
               style={{ color: activeTab === 'approvals' ? 'var(--accent-orange)' : 'var(--accent-orange)', opacity: 0.9 }}
             >
               <Shield size={18} />
-              <span style={{ display: isSidebarCollapsed ? 'none' : 'inline' }}>
+              <span className="sidebar-nav-label">
                 UPI Approvals {pendingRequests.length > 0 ? `(${pendingRequests.length})` : ''}
               </span>
-              {isSidebarCollapsed && <span className="sidebar-tooltip">UPI Approvals ({pendingRequests.length})</span>}
+              <span className="sidebar-tooltip">UPI Approvals ({pendingRequests.length})</span>
             </button>
           )}
 
@@ -688,8 +660,8 @@ export default function Dashboard() {
             style={{ borderTop: '1px solid rgba(255,255,255,0.04)', borderRadius: '0', paddingTop: '12px', marginTop: '8px' }}
           >
             <CreditCard size={18} style={{ color: 'var(--accent-blue)' }} />
-            <span style={{ display: isSidebarCollapsed ? 'none' : 'inline' }}>Pricing & Plans</span>
-            {isSidebarCollapsed && <span className="sidebar-tooltip">Pricing & Plans</span>}
+            <span className="sidebar-nav-label">Pricing & Plans</span>
+            <span className="sidebar-tooltip">Pricing & Plans</span>
           </button>
         </nav>
 

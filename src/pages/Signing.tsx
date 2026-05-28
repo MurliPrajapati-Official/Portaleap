@@ -5,7 +5,8 @@ import SignatureCanvas from 'react-signature-canvas';
 import { db, Tag, Document } from '../lib/db';
 import { emailService } from '../lib/email';
 import { PdfViewer } from '../components/PdfViewer';
-import { OWNER_EMAIL } from '../lib/supabase';
+import { OWNER_EMAIL, supabase } from '../lib/supabase';
+import { generateSignature } from '../lib/utils';
 
 export default function Signing() {
   const [searchParams] = useSearchParams();
@@ -55,12 +56,48 @@ export default function Signing() {
 
       setDocument(doc);
       db.getTags(doc.id).then(setTags);
-      const plan = await db.getUserPlan(doc.owner_id);
+      const urlPlan = searchParams.get('plan');
+      const urlEmail = searchParams.get('email');
+      const urlLogo = searchParams.get('logo');
+      const urlSig = searchParams.get('sig');
+
+      let plan = 'Free';
+      let finalEmail = '';
+      let finalLogo = '';
+
+      if (urlPlan && urlSig) {
+        const computedSig = await generateSignature(token, urlPlan, urlEmail || '', urlLogo || '');
+        if (computedSig === urlSig) {
+          plan = urlPlan;
+          finalEmail = urlEmail || '';
+          if (urlLogo) {
+            if (urlLogo.startsWith('http') || urlLogo.startsWith('data:')) {
+              finalLogo = urlLogo;
+            } else if (supabase) {
+              const { data } = supabase.storage.from('documents').getPublicUrl(urlLogo);
+              finalLogo = data?.publicUrl || '';
+            } else {
+              finalLogo = urlLogo;
+            }
+          }
+        } else {
+          console.warn("Branding signature check failed! URL parameters have been tampered with.");
+        }
+      }
+
+      // Secure database backup fallback
+      if (plan === 'Free') {
+        const dbPlan = await db.getUserPlan(doc.owner_id);
+        if (dbPlan !== 'Free') {
+          plan = dbPlan;
+          const settings = await db.getBrandingSettings(doc.owner_id);
+          finalEmail = settings.email || await db.getUserEmail(doc.owner_id);
+          finalLogo = settings.logoUrl;
+        }
+      }
+
       setOwnerPlan(plan);
       if (plan !== 'Free') {
-        const settings = await db.getBrandingSettings(doc.owner_id);
-        const finalEmail = settings.email || await db.getUserEmail(doc.owner_id);
-        const finalLogo = settings.logoUrl;
         setBranding({ logoUrl: finalLogo, email: finalEmail });
       }
     }
@@ -170,17 +207,20 @@ export default function Signing() {
           
           <div style={{ background: 'rgba(255,255,255,0.02)', border: '1px solid var(--hairline)', borderRadius: 'var(--rounded-lg)', padding: '24px', marginBottom: '28px', textAlign: 'left' }}>
             <h4 className="body-sm font-medium" style={{ color: 'var(--ink)', marginBottom: '8px', display: 'flex', alignItems: 'center', gap: '6px' }}>
-              🔒 Download Your Certified Copy
+              🔒 View & Download Signed Document
             </h4>
             <p className="caption mute" style={{ lineHeight: '1.5', marginBottom: '16px' }}>
-              To view your signed agreement, download a certified PDF copy, and keep a secure history of your documents, please create a free account or log in.
+              Your agreement is finalized and securely recorded. You can view it, print it, or export a certified PDF copy directly below.
             </p>
             <button 
               className="button-primary w-full" 
-              onClick={() => navigate(`/view/${document.id}`)}
+              onClick={() => {
+                const searchStr = window.location.search;
+                navigate(`/view/${document.id}${searchStr}`);
+              }}
               style={{ height: '40px' }}
             >
-              Sign Up or Login to Download
+              View & Download Document
             </button>
           </div>
 
@@ -276,7 +316,7 @@ export default function Signing() {
             <img 
               src="/lib/logo.png" 
               alt="AgencyFlow Logo" 
-              style={{ height: '22px', width: 'auto', objectFit: 'contain', filter: 'invert(1)' }} 
+              style={{ height: '36px', width: 'auto', objectFit: 'contain', filter: 'invert(1)' }} 
             />
             <span style={{ fontSize: '14px', fontWeight: 'bold', color: '#fff', letterSpacing: '-0.3px' }}>AgencyFlow</span>
           </div>

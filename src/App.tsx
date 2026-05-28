@@ -297,12 +297,13 @@ function Layout({ children }: { children: React.ReactNode }) {
     }
   };
 
-  // Hide nav on signing page
+  // Hide nav on signing & viewer page
   const isSigningRoute = location.pathname === '/sign';
+  const isViewerRoute = location.pathname.startsWith('/view');
   // Check if current route is protected (workspace screens)
-  const isProtectedRoute = location.pathname === '/dashboard' || location.pathname.startsWith('/builder') || location.pathname.startsWith('/view');
+  const isProtectedRoute = location.pathname === '/dashboard' || location.pathname.startsWith('/builder');
 
-  if (isSigningRoute || (isProtectedRoute && isLoggedIn)) {
+  if (isSigningRoute || isViewerRoute || (isProtectedRoute && isLoggedIn)) {
     return <main id="app-container" style={{ minHeight: '100vh', background: 'var(--bg)' }}>{children}</main>;
   }
 
@@ -315,7 +316,7 @@ function Layout({ children }: { children: React.ReactNode }) {
         <div className="nav-container">
           <div className="nav-left">
             <Link to="/" className="brand-logo" style={{ display: 'flex', alignItems: 'center' }}>
-              <img src="/lib/logo.png" alt="AgencyFlow" style={{ height: '120px', width: 'auto', objectFit: 'contain' }} />
+              <img src="/lib/logo.png" alt="AgencyFlow" style={{ height: '42px', width: 'auto', objectFit: 'contain' }} />
             </Link>
           </div>
           <div className="nav-center" id="nav-links">

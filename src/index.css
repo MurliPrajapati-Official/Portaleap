@@ -1004,6 +1004,7 @@ button {
   top: 0;
   z-index: 100;
   backdrop-filter: blur(20px);
+  overflow: hidden;
 }
 
 .dashboard-sidebar.collapsed {
@@ -1014,23 +1015,56 @@ button {
   padding: 20px 16px;
   display: flex;
   align-items: center;
-  justify-content: space-between;
   border-bottom: 1px solid var(--hairline);
   height: 72px;
+  position: relative;
 }
 
 .sidebar-brand {
+  position: absolute;
+  left: 16px;
+  top: 15px;
   display: flex;
   align-items: center;
-  gap: 10px;
-  overflow: hidden;
-  transition: opacity 0.2s;
+  height: 42px;
+  width: 160px;
 }
 
-.sidebar-brand img {
-  height: 38px;
+.sidebar-logo-img {
+  height: 42px;
   width: auto;
-  object-fit: contain;
+  opacity: 1;
+  transform: scale(1);
+  transition: opacity 0.25s cubic-bezier(0.4, 0, 0.2, 1), transform 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+  transform-origin: left center;
+}
+
+.sidebar-avatar-fallback {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: linear-gradient(135deg, var(--accent-orange) 0%, #ff5e3a 100%);
+  color: #000;
+  font-weight: bold;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  transform: scale(0.8);
+  transition: opacity 0.25s cubic-bezier(0.4, 0, 0.2, 1), transform 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+  position: absolute;
+  left: 4px;
+}
+
+.collapsed .sidebar-logo-img {
+  opacity: 0;
+  transform: scale(0.8);
+  pointer-events: none;
+}
+
+.collapsed .sidebar-avatar-fallback {
+  opacity: 1;
+  transform: scale(1);
 }
 
 .sidebar-toggle-btn {
@@ -1045,6 +1079,9 @@ button {
   justify-content: center;
   cursor: pointer;
   transition: all 0.2s;
+  position: absolute;
+  right: 22px;
+  top: 22px;
 }
 
 .sidebar-toggle-btn:hover {
@@ -1055,6 +1092,89 @@ button {
 .sidebar-workspace-section {
   padding: 14px 16px;
   border-bottom: 1px solid var(--hairline);
+  transition: padding 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.sidebar-workspace-wrapper {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  position: relative;
+  width: 100%;
+  transition: justify-content 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.workspace-avatar {
+  width: 28px;
+  height: 28px;
+  font-size: 10px;
+  background: var(--accent-blue);
+  box-shadow: 0 2px 8px rgba(59,158,255,0.2);
+  font-weight: bold;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.sidebar-workspace-select-container {
+  flex: 1;
+  min-width: 0;
+  position: relative;
+  opacity: 1;
+  transition: opacity 0.25s cubic-bezier(0.4, 0, 0.2, 1), width 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.sidebar-workspace-select {
+  background: transparent;
+  color: var(--ink);
+  border: none;
+  font-size: 13px;
+  font-weight: 600;
+  outline: none;
+  cursor: pointer;
+  width: 100%;
+  padding-right: 16px;
+}
+
+/* When collapsed */
+.collapsed .sidebar-workspace-section {
+  padding: 14px 0;
+  display: flex;
+  justify-content: center;
+}
+
+.collapsed .sidebar-workspace-wrapper {
+  justify-content: center;
+  width: auto;
+}
+
+.collapsed .workspace-avatar {
+  width: 32px;
+  height: 32px;
+  font-size: 12px;
+}
+
+.collapsed .sidebar-workspace-select-container {
+  opacity: 0;
+  width: 0;
+  pointer-events: none;
+  position: absolute;
+}
+
+.collapsed .sidebar-workspace-wrapper .sidebar-workspace-select-container {
+  position: absolute;
+  inset: 0;
+  width: 32px;
+  height: 32px;
+  opacity: 0;
+  pointer-events: auto;
+}
+
+.collapsed .sidebar-workspace-wrapper .sidebar-workspace-select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
 }
 
 .sidebar-nav {
@@ -1118,12 +1238,19 @@ button {
   background: var(--accent-orange);
 }
 
+.sidebar-nav-label {
+  opacity: 1;
+  transition: opacity 0.2s ease;
+  white-space: nowrap;
+}
+
 .collapsed .sidebar-nav-item {
   justify-content: center;
   padding: 0;
   width: 44px;
   margin: 0 auto;
   border-radius: 8px;
+  gap: 0;
 }
 
 .collapsed .sidebar-nav-item:hover {
@@ -1135,6 +1262,15 @@ button {
   left: 2px;
   top: 10px;
   bottom: 10px;
+}
+
+.collapsed .sidebar-nav-label {
+  opacity: 0;
+  width: 0;
+  margin: 0;
+  pointer-events: none;
+  position: absolute;
+  overflow: hidden;
 }
 
 .sidebar-footer {
@@ -1178,7 +1314,8 @@ button {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  transition: opacity 0.2s;
+  opacity: 1;
+  transition: opacity 0.25s cubic-bezier(0.4, 0, 0.2, 1), width 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 .sidebar-profile-email {
@@ -1199,13 +1336,32 @@ button {
   margin-top: 1px;
 }
 
+.sidebar-profile-widget button {
+  transition: opacity 0.2s ease, width 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+  opacity: 1;
+}
+
 .collapsed .sidebar-profile-widget {
   justify-content: center;
   padding: 4px;
 }
 
 .collapsed .sidebar-profile-info {
-  display: none;
+  opacity: 0;
+  width: 0;
+  pointer-events: none;
+  overflow: hidden;
+  position: absolute;
+}
+
+.collapsed .sidebar-profile-widget button {
+  opacity: 0;
+  width: 0;
+  pointer-events: none;
+  overflow: hidden;
+  padding: 0 !important;
+  margin: 0 !important;
+  display: none !important;
 }
 
 /* Tooltip System for Collapsed State */

@@ -1,12 +1,15 @@
 import { useState, useEffect } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { db, Tag, Document, Response } from '../lib/db';
 import { PdfViewer } from '../components/PdfViewer';
 import { ChevronLeft, Download, ShieldCheck } from 'lucide-react';
+import { supabase } from '../lib/supabase';
+import { generateSignature } from '../lib/utils';
 
 export default function Viewer() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
 
   const [document, setDocument] = useState<Document | null>(null);
   const [tags, setTags] = useState<Tag[]>([]);
@@ -15,12 +18,16 @@ export default function Viewer() {
   const [loading, setLoading] = useState(true);
   const [ownerPlan, setOwnerPlan] = useState<string>('Free');
   const [branding, setBranding] = useState({ logoUrl: '', email: '' });
+  const [isOwnerLoggedIn, setIsOwnerLoggedIn] = useState(false);
 
   useEffect(() => {
     async function fetchCompletedDoc() {
       if (!id) return;
       try {
         setLoading(true);
+        const user = await db.getUser();
+        setIsOwnerLoggedIn(!!user);
+
         const doc = await db.getDocument(id);
         if (!doc) {
           alert("Document not found");
@@ -33,13 +40,50 @@ export default function Viewer() {
 
         setDocument(doc);
         setTags(tagList);
-        const plan = await db.getUserPlan(doc.owner_id);
-        setOwnerPlan(plan);
+        const urlPlan = searchParams.get('plan');
+        const urlEmail = searchParams.get('email');
+        const urlLogo = searchParams.get('logo');
+        const urlSig = searchParams.get('sig');
 
+        let plan = 'Free';
+        let finalEmail = '';
+        let finalLogo = '';
+
+        if (urlPlan && urlSig) {
+          const recs = await db.getRecipients(doc.id);
+          const token = recs && recs.length > 0 ? recs[0].token : '';
+          const computedSig = await generateSignature(token, urlPlan, urlEmail || '', urlLogo || '');
+          if (computedSig === urlSig) {
+            plan = urlPlan;
+            finalEmail = urlEmail || '';
+            if (urlLogo) {
+              if (urlLogo.startsWith('http') || urlLogo.startsWith('data:')) {
+                finalLogo = urlLogo;
+              } else if (supabase) {
+                const { data } = supabase.storage.from('documents').getPublicUrl(urlLogo);
+                finalLogo = data?.publicUrl || '';
+              } else {
+                finalLogo = urlLogo;
+              }
+            }
+          } else {
+            console.warn("Branding signature check failed! URL parameters have been tampered with.");
+          }
+        }
+
+        // Secure database backup fallback
+        if (plan === 'Free') {
+          const dbPlan = await db.getUserPlan(doc.owner_id);
+          if (dbPlan !== 'Free') {
+            plan = dbPlan;
+            const settings = await db.getBrandingSettings(doc.owner_id);
+            finalEmail = settings.email || await db.getUserEmail(doc.owner_id);
+            finalLogo = settings.logoUrl;
+          }
+        }
+
+        setOwnerPlan(plan);
         if (plan !== 'Free') {
-          const settings = await db.getBrandingSettings(doc.owner_id);
-          const finalEmail = settings.email || await db.getUserEmail(doc.owner_id);
-          const finalLogo = settings.logoUrl;
           setBranding({ logoUrl: finalLogo, email: finalEmail });
         }
 
@@ -73,13 +117,15 @@ export default function Viewer() {
       {/* Header with back button & metadata */}
       <div className="no-print" style={{ maxWidth: '1000px', margin: '0 auto 32px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', position: 'relative', zIndex: 10 }}>
         <div>
-          <button 
-            className="button-ghost" 
-            onClick={() => navigate('/dashboard')}
-            style={{ display: 'flex', alignItems: 'center', gap: '6px', height: '32px', padding: '0 12px', fontSize: '13px', marginBottom: '16px' }}
-          >
-            <ChevronLeft size={16} /> Back to Dashboard
-          </button>
+          {isOwnerLoggedIn && (
+            <button 
+              className="button-ghost" 
+              onClick={() => navigate('/dashboard')}
+              style={{ display: 'flex', alignItems: 'center', gap: '6px', height: '32px', padding: '0 12px', fontSize: '13px', marginBottom: '16px' }}
+            >
+              <ChevronLeft size={16} /> Back to Dashboard
+            </button>
+          )}
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
             <h2 className="heading-md" style={{ fontSize: '28px', letterSpacing: '-0.5px' }}>{document.title}</h2>
             {document.status === 'Signed' ? (

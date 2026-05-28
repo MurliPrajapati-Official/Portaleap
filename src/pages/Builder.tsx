@@ -5,6 +5,7 @@ import { emailService } from '../lib/email';
 import { X } from 'lucide-react';
 import { OWNER_EMAIL } from '../lib/supabase';
 import { PdfViewer } from '../components/PdfViewer';
+import { generateSignature } from '../lib/utils';
 
 export default function Builder() {
   const { id } = useParams<{ id: string }>();
@@ -353,7 +354,25 @@ export default function Builder() {
       // Create recipient
       const rec = await db.addRecipient(id!, clientEmail);
       const baseUrl = window.location.origin;
-      const signUrl = `${baseUrl}/sign?token=${rec.token}`;
+      let signUrl = `${baseUrl}/sign?token=${rec.token}`;
+      if (ownerPlan !== 'Free') {
+        signUrl += `&plan=${ownerPlan}`;
+        if (branding.email) {
+          signUrl += `&email=${encodeURIComponent(branding.email)}`;
+        }
+        let logoParam = '';
+        if (branding.logoUrl) {
+          logoParam = branding.logoUrl;
+          const bucketUrl = 'storage/v1/object/public/documents/';
+          const idx = logoParam.indexOf(bucketUrl);
+          if (idx !== -1) {
+            logoParam = logoParam.substring(idx + bucketUrl.length);
+          }
+          signUrl += `&logo=${encodeURIComponent(logoParam)}`;
+        }
+        const sig = await generateSignature(rec.token, ownerPlan, branding.email || '', logoParam);
+        signUrl += `&sig=${sig}`;
+      }
       
       // Format final body and send
       const finalHtmlBody = generateEmailHtml(emailBody, signUrl, document?.title || 'Agreement');
@@ -414,7 +433,25 @@ export default function Builder() {
       // Create recipient
       const rec = await db.addRecipient(id!, clientEmail);
       const baseUrl = window.location.origin;
-      const signUrl = `${baseUrl}/sign?token=${rec.token}`;
+      let signUrl = `${baseUrl}/sign?token=${rec.token}`;
+      if (ownerPlan !== 'Free') {
+        signUrl += `&plan=${ownerPlan}`;
+        if (branding.email) {
+          signUrl += `&email=${encodeURIComponent(branding.email)}`;
+        }
+        let logoParam = '';
+        if (branding.logoUrl) {
+          logoParam = branding.logoUrl;
+          const bucketUrl = 'storage/v1/object/public/documents/';
+          const idx = logoParam.indexOf(bucketUrl);
+          if (idx !== -1) {
+            logoParam = logoParam.substring(idx + bucketUrl.length);
+          }
+          signUrl += `&logo=${encodeURIComponent(logoParam)}`;
+        }
+        const sig = await generateSignature(rec.token, ownerPlan, branding.email || '', logoParam);
+        signUrl += `&sig=${sig}`;
+      }
       setGeneratedLink(signUrl);
       
       // Mark as sent

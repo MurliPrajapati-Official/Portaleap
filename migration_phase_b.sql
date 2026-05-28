@@ -35,6 +35,8 @@ CREATE TABLE IF NOT EXISTS subscription_requests (
   id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
   workspace_id UUID REFERENCES workspaces(id) ON DELETE CASCADE NOT NULL,
   user_id UUID REFERENCES auth.users(id) ON DELETE SET NULL,
+  user_email TEXT, -- Added to display requested account email in admin approvals dashboard
+  payer_name TEXT, -- The name of the payer used in the transaction
   plan TEXT NOT NULL, -- 'Starter', 'Agency'
   payment_method TEXT NOT NULL, -- 'UPI', 'PayPal'
   transaction_id TEXT NOT NULL UNIQUE, -- UTR transaction ID or PayPal ID
@@ -211,3 +213,11 @@ ALTER TABLE activity_logs ENABLE ROW LEVEL SECURITY;
 -- Public select and insert policies (recursion-free and simple)
 CREATE POLICY "Public read activity logs" ON activity_logs FOR SELECT USING (true);
 CREATE POLICY "Anyone can insert activity logs" ON activity_logs FOR INSERT WITH CHECK (true);
+
+-- Ensure user_email column exists on existing databases
+ALTER TABLE subscription_requests ADD COLUMN IF NOT EXISTS user_email TEXT;
+
+-- Ensure payer_name column exists on existing databases
+ALTER TABLE subscription_requests ADD COLUMN IF NOT EXISTS payer_name TEXT;
+
+

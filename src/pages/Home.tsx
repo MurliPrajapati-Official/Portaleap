@@ -275,8 +275,14 @@ export default function Home() {
           return;
         }
 
+        if (upiTxId.length < 12) {
+          setCheckoutError("Invalid Transaction ID: The UTR / Reference Number must be at least 12 characters long.");
+          setCheckoutLoading(false);
+          return;
+        }
+
         // Submit manual UPI request
-        await db.submitSubscriptionRequest(wsId, checkoutPlan as any, 'UPI', upiTxId);
+        await db.submitSubscriptionRequest(wsId, checkoutPlan as any, 'UPI', upiTxId, upiPayerName);
 
         setCheckoutLoading(false);
         setCheckoutSuccess(true);
@@ -299,7 +305,7 @@ export default function Home() {
             const mockPaypalId = 'PAY-' + Math.random().toString(36).substring(2, 11).toUpperCase();
             
             // Submit request and auto approve (simulating instant payment callback)
-            await db.submitSubscriptionRequest(wsId, checkoutPlan as any, 'PayPal', mockPaypalId);
+            await db.submitSubscriptionRequest(wsId, checkoutPlan as any, 'PayPal', mockPaypalId, cardName);
             const requests = await db.getPendingSubscriptionRequests();
             const targetReq = requests.find(r => r.transaction_id === mockPaypalId);
             if (targetReq) {

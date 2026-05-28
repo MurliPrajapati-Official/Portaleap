@@ -84,6 +84,7 @@ export default function Dashboard() {
   const [workspaces, setWorkspaces] = useState<any[]>([]);
   const [activeWorkspace, setActiveWorkspace] = useState<any>(null);
   const [pendingRequests, setPendingRequests] = useState<any[]>([]);
+  const [myRequests, setMyRequests] = useState<any[]>([]);
 
   // Roster states
   const [templates, setTemplates] = useState<Template[]>([]);
@@ -240,6 +241,9 @@ export default function Dashboard() {
       const logsList = await db.getActivityLogs();
       setActivities(logsList);
 
+      const myReqs = await db.getMySubscriptionRequests();
+      setMyRequests(myReqs);
+
       if (user.email === OWNER_EMAIL) {
         const reqs = await db.getPendingSubscriptionRequests();
         setPendingRequests(reqs);
@@ -263,9 +267,14 @@ export default function Dashboard() {
       setDocs(freshDocs);
 
       const user = await db.getUser();
-      if (user?.email === OWNER_EMAIL) {
-        const reqs = await db.getPendingSubscriptionRequests();
-        setPendingRequests(reqs);
+      if (user) {
+        const myReqs = await db.getMySubscriptionRequests();
+        setMyRequests(myReqs);
+
+        if (user.email === OWNER_EMAIL) {
+          const reqs = await db.getPendingSubscriptionRequests();
+          setPendingRequests(reqs);
+        }
       }
     }, 4000);
 
@@ -800,6 +809,88 @@ export default function Dashboard() {
         {/* Scrollable Viewport Content */}
         <div style={{ flex: 1, padding: '32px 0 var(--section)', overflowY: 'auto' }}>
           <div style={{ maxWidth: '1000px', margin: '0 auto', padding: '0 var(--xl)' }}>
+
+            {/* Subscription Request Status Banners */}
+            {myRequests.map(req => {
+              if (req.status === 'Pending') {
+                return (
+                  <div key={req.id} style={{
+                    background: 'rgba(255, 128, 31, 0.04)',
+                    border: '1px solid rgba(255, 128, 31, 0.2)',
+                    borderRadius: '8px',
+                    padding: '14px 18px',
+                    marginBottom: '24px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '12px',
+                    animation: 'fadeIn 0.25s ease-out'
+                  }}>
+                    <span style={{ fontSize: '18px' }}>⏳</span>
+                    <div style={{ flex: 1 }}>
+                      <p className="body-sm font-semibold" style={{ margin: 0, color: 'var(--ink)' }}>
+                        Subscription Upgrade Request Pending
+                      </p>
+                      <p className="caption mute" style={{ margin: '2px 0 0', lineHeight: '1.4' }}>
+                        Your request to upgrade to the <strong>{req.plan}</strong> tier is currently being verified by the administrator. (UTR/Ref: <code style={{ color: 'var(--accent-orange)' }}>{req.transaction_id}</code>)
+                      </p>
+                    </div>
+                  </div>
+                );
+              }
+              if (req.status === 'Rejected') {
+                return (
+                  <div key={req.id} style={{
+                    background: 'rgba(255, 32, 71, 0.04)',
+                    border: '1px solid rgba(255, 32, 71, 0.2)',
+                    borderRadius: '8px',
+                    padding: '14px 18px',
+                    marginBottom: '24px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '16px',
+                    animation: 'fadeIn 0.25s ease-out'
+                  }}>
+                    <div style={{ display: 'flex', alignItems: 'flex-start', gap: '12px', flex: 1 }}>
+                      <span style={{ fontSize: '18px', marginTop: '2px' }}>❌</span>
+                      <div style={{ flex: 1 }}>
+                        <p className="body-sm font-semibold" style={{ margin: 0, color: 'var(--accent-red)' }}>
+                          Subscription Upgrade Request Rejected
+                        </p>
+                        <p className="caption mute" style={{ margin: '2px 0 0', lineHeight: '1.4' }}>
+                          Your request to upgrade to the <strong>{req.plan}</strong> tier was rejected.
+                        </p>
+                        {req.rejection_reason && (
+                          <p className="caption" style={{ margin: '6px 0 0', color: 'var(--ink)', background: 'rgba(255, 32, 71, 0.08)', padding: '6px 10px', borderRadius: '4px', borderLeft: '3px solid var(--accent-red)' }}>
+                            <strong>Reason for rejection:</strong> {req.rejection_reason}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                    <a
+                      href={`mailto:${OWNER_EMAIL || 'support@agencyclientportal.com'}?subject=Appeal%20Subscription%20Rejection&body=Hello,%20my%20UPI%20transaction%20reference%20${req.transaction_id}%20for%20plan%20${req.plan}%20was%20rejected.%20I%20believe%20this%20was%20a%20mistake%20because...`}
+                      className="button-outline"
+                      style={{
+                        height: '28px',
+                        fontSize: '11px',
+                        padding: '0 10px',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '6px',
+                        color: 'var(--ink)',
+                        borderColor: 'var(--hairline-strong)',
+                        textDecoration: 'none',
+                        borderRadius: '6px',
+                        flexShrink: 0
+                      }}
+                    >
+                      ✉️ Report Mistake
+                    </a>
+                  </div>
+                );
+              }
+              return null;
+            })}
 
       {/* 1. DOCUMENTS TAB */}
       {activeTab === 'documents' && (
@@ -1805,13 +1896,14 @@ export default function Dashboard() {
                   <th style={{ padding: '16px 20px', fontSize: '12px', color: 'var(--mute)', fontWeight: 600 }}>PLAN</th>
                   <th style={{ padding: '16px 20px', fontSize: '12px', color: 'var(--mute)', fontWeight: 600 }}>METHOD</th>
                   <th style={{ padding: '16px 20px', fontSize: '12px', color: 'var(--mute)', fontWeight: 600 }}>TRANSACTION ID (UTR)</th>
+                  <th style={{ padding: '16px 20px', fontSize: '12px', color: 'var(--mute)', fontWeight: 600 }}>PAYER NAME</th>
                   <th style={{ padding: '16px 20px', fontSize: '12px', color: 'var(--mute)', fontWeight: 600, textAlign: 'right' }}>ACTIONS</th>
                 </tr>
               </thead>
               <tbody>
                 {pendingRequests.length === 0 ? (
                   <tr>
-                    <td colSpan={5} style={{ padding: '40px', textAlign: 'center', color: 'var(--mute)' }} className="body-sm">
+                    <td colSpan={6} style={{ padding: '40px', textAlign: 'center', color: 'var(--mute)' }} className="body-sm">
                       No pending subscription upgrade requests.
                     </td>
                   </tr>
@@ -1822,6 +1914,7 @@ export default function Dashboard() {
                       <td style={{ padding: '16px 20px', fontSize: '14px', color: 'var(--ink)', fontWeight: 600 }}>{req.plan}</td>
                       <td style={{ padding: '16px 20px', fontSize: '14px', color: 'var(--mute)' }}>{req.payment_method}</td>
                       <td style={{ padding: '16px 20px', fontSize: '14px', color: 'var(--accent-blue)', fontFamily: 'monospace', letterSpacing: '0.5px' }}>{req.transaction_id}</td>
+                      <td style={{ padding: '16px 20px', fontSize: '14px', color: 'var(--ink)' }}>{req.payer_name || 'N/A'}</td>
                       <td style={{ padding: '16px 20px', textAlign: 'right' }}>
                         <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end' }}>
                           <button
@@ -1845,9 +1938,10 @@ export default function Dashboard() {
                           </button>
                           <button
                             onClick={async () => {
-                              if (window.confirm(`Reject request from ${req.user_email}?`)) {
+                              const reason = prompt(`Enter reason for rejecting request from ${req.user_email} (optional):`);
+                              if (reason !== null) {
                                 try {
-                                  await db.rejectSubscriptionRequest(req.id);
+                                  await db.rejectSubscriptionRequest(req.id, reason || undefined);
                                   setPendingRequests(prev => prev.filter(r => r.id !== req.id));
                                   alert("Request rejected.");
                                 } catch (err: any) {

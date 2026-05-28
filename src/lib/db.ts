@@ -102,11 +102,13 @@ export interface SubscriptionRequest {
   workspace_id: string;
   user_id: string;
   user_email: string;
+  payer_name?: string;
   plan: 'Starter' | 'Agency';
   payment_method: 'UPI' | 'PayPal';
   transaction_id: string;
   status: 'Pending' | 'Approved' | 'Rejected';
   created_at: string;
+  rejection_reason?: string;
 }
 
 const DB_KEY = 'agencyflow_db';
@@ -613,14 +615,14 @@ class MockDatabase {
     return user ? user.email : 'support@agencyclientportal.com';
   }
 
-  // --- Payment Queue Methods ---
-  async submitSubscriptionRequest(workspaceId: string, plan: 'Starter' | 'Agency', paymentMethod: 'UPI' | 'PayPal', transactionId: string): Promise<SubscriptionRequest> {
+  async submitSubscriptionRequest(workspaceId: string, plan: 'Starter' | 'Agency', paymentMethod: 'UPI' | 'PayPal', transactionId: string, payerName?: string): Promise<SubscriptionRequest> {
     const user = await this.getUser();
     const req: SubscriptionRequest = {
       id: this.genId('req'),
       workspace_id: workspaceId,
       user_id: user?.id || 'unknown',
       user_email: user?.email || 'unknown@agencyflow.com',
+      payer_name: payerName,
       plan,
       payment_method: paymentMethod,
       transaction_id: transactionId,
@@ -634,6 +636,14 @@ class MockDatabase {
 
   async getPendingSubscriptionRequests(): Promise<SubscriptionRequest[]> {
     return this.data.subscriptionRequests.filter((r: any) => r.status === 'Pending');
+  }
+
+  async getMySubscriptionRequests(): Promise<SubscriptionRequest[]> {
+    const user = await this.getUser();
+    if (!user) return [];
+    return this.data.subscriptionRequests
+      .filter((r: any) => r.user_id === user.id)
+      .sort((a: any, b: any) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
   }
 
   async approveSubscriptionRequest(requestId: string): Promise<void> {
@@ -663,10 +673,11 @@ class MockDatabase {
     }
   }
 
-  async rejectSubscriptionRequest(requestId: string): Promise<void> {
+  async rejectSubscriptionRequest(requestId: string, reason?: string): Promise<void> {
     const req = this.data.subscriptionRequests.find((r: any) => r.id === requestId);
     if (req) {
       req.status = 'Rejected';
+      req.rejection_reason = reason;
       this.save();
     }
   }
@@ -867,14 +878,15 @@ class SupabaseDatabase {
   }
 
   // UPI Approval queue
-  async submitSubscriptionRequest(workspaceId: string, plan: 'Starter' | 'Agency', paymentMethod: 'UPI' | 'PayPal', transactionId: string): Promise<SubscriptionRequest> {
-    if (!supabase) return mockDb.submitSubscriptionRequest(workspaceId, plan, paymentMethod, transactionId);
+  async submitSubscriptionRequest(workspaceId: string, plan: 'Starter' | 'Agency', paymentMethod: 'UPI' | 'PayPal', transactionId: string, payerName?: string): Promise<SubscriptionRequest> {
+    if (!supabase) return mockDb.submitSubscriptionRequest(workspaceId, plan, paymentMethod, transactionId, payerName);
     const user = await this.getUser();
     if (!user) throw new Error("User required");
     const { data, error } = await supabase.from('subscription_requests').insert({
       workspace_id: workspaceId,
       user_id: user.id,
       user_email: user.email,
+      payer_name: payerName,
       plan,
       payment_method: paymentMethod,
       transaction_id: transactionId,
@@ -887,6 +899,19 @@ class SupabaseDatabase {
   async getPendingSubscriptionRequests(): Promise<SubscriptionRequest[]> {
     if (!supabase) return mockDb.getPendingSubscriptionRequests();
     const { data, error } = await supabase.from('subscription_requests').select('*').eq('status', 'Pending');
+    if (error) throw error;
+    return data || [];
+  }
+
+  async getMySubscriptionRequests(): Promise<SubscriptionRequest[]> {
+    if (!supabase) return mockDb.getMySubscriptionRequests();
+    const user = await this.getUser();
+    if (!user) return [];
+    const { data, error } = await supabase
+      .from('subscription_requests')
+      .select('*')
+      .eq('user_id', user.id)
+      .order('created_at', { ascending: false });
     if (error) throw error;
     return data || [];
   }
@@ -906,9 +931,9 @@ class SupabaseDatabase {
     }
   }
 
-  async rejectSubscriptionRequest(requestId: string): Promise<void> {
-    if (!supabase) return mockDb.rejectSubscriptionRequest(requestId);
-    const { error } = await supabase.from('subscription_requests').update({ status: 'Rejected' }).eq('id', requestId);
+  async rejectSubscriptionRequest(requestId: string, reason?: string): Promise<void> {
+    if (!supabase) return mockDb.rejectSubscriptionRequest(requestId, reason);
+    const { error } = await supabase.from('subscription_requests').update({ status: 'Rejected', rejection_reason: reason }).eq('id', requestId);
     if (error) throw error;
   }
 

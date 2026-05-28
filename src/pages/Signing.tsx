@@ -182,7 +182,8 @@ export default function Signing() {
       // Log signing event
       await db.addActivityLog({
         event: `Client successfully completed and signed document "${document.title}"`,
-        type: 'signing'
+        type: 'signing',
+        workspace_id: document.workspace_id
       });
 
       // Trigger Resend transactional email notification to the owner

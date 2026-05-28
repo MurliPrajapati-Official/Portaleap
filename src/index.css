@@ -398,14 +398,14 @@ button {
   margin: 0 auto;
   padding: 0 var(--xl) var(--section);
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-  gap: var(--xl);
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: var(--md);
 }
 .doc-card {
   background: var(--surface-card);
   border: 1px solid var(--hairline-strong);
   border-radius: var(--rounded-lg);
-  padding: var(--xl);
+  padding: var(--md);
   cursor: pointer;
   transition: border-color 0.2s ease;
 }
@@ -1043,9 +1043,7 @@ button {
   width: 32px;
   height: 32px;
   border-radius: 8px;
-  background: linear-gradient(135deg, var(--accent-orange) 0%, #ff5e3a 100%);
-  color: #000;
-  font-weight: bold;
+  background: transparent;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1053,7 +1051,8 @@ button {
   transform: scale(0.8);
   transition: opacity 0.25s cubic-bezier(0.4, 0, 0.2, 1), transform 0.25s cubic-bezier(0.4, 0, 0.2, 1);
   position: absolute;
-  left: 4px;
+  left: 20px;
+  top: 20px;
 }
 
 .collapsed .sidebar-logo-img {

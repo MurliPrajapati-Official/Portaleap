@@ -115,6 +115,7 @@ export default function Dashboard() {
   const [timeRange, setTimeRange] = useState<'1w' | '1m' | '3m' | '5m'>('1m');
   const [logSearch, setLogSearch] = useState('');
   const [logFilterType, setLogFilterType] = useState<'all' | 'document' | 'signing' | 'invite' | 'template'>('all');
+  const [visibleLogsCount, setVisibleLogsCount] = useState<number>(10);
 
   // Profile settings states
   const [newPassword, setNewPassword] = useState('');
@@ -136,6 +137,22 @@ export default function Dashboard() {
     setPasswordError(null);
     setPasswordSuccess(null);
 
+    // Rate-limiting: Check if password was changed in the last 7 days
+    const lastChange = localStorage.getItem('last_password_change_timestamp');
+    const now = Date.now();
+    const sevenDaysMs = 7 * 24 * 60 * 60 * 1000;
+
+    if (lastChange) {
+      const timePassed = now - parseInt(lastChange, 10);
+      if (timePassed < sevenDaysMs) {
+        const remainingMs = sevenDaysMs - timePassed;
+        const availableDate = new Date(now + remainingMs).toLocaleDateString();
+        setPasswordError(`Security Rate Limit: For your protection, password changes are restricted to once every 7 days. Next change available on ${availableDate}.`);
+        setIsUpdatingPassword(false);
+        return;
+      }
+    }
+
     if (!newPassword || newPassword.length < 6) {
       setPasswordError("Password must be at least 6 characters long.");
       setIsUpdatingPassword(false);
@@ -150,6 +167,7 @@ export default function Dashboard() {
 
     try {
       await db.changePassword(newPassword);
+      localStorage.setItem('last_password_change_timestamp', now.toString());
       setPasswordSuccess("Password updated successfully!");
       setNewPassword('');
       setConfirmPassword('');
@@ -488,7 +506,7 @@ export default function Dashboard() {
       
       // Generate actual join invitation link
       const baseUrl = window.location.origin;
-      const inviteUrl = `${baseUrl}/join?email=${encodeURIComponent(inviteEmail)}&name=${encodeURIComponent(derivedName)}&role=${inviteRole}`;
+      const inviteUrl = `${baseUrl}/join?email=${encodeURIComponent(inviteEmail)}&name=${encodeURIComponent(derivedName)}&role=${inviteRole}&ws=${activeWorkspace?.id || ''}`;
       
       // Send invitation email
       emailService.sendTeamInviteEmail(inviteEmail, derivedName, inviteUrl);
@@ -503,7 +521,11 @@ export default function Dashboard() {
     });
 
     // Update Activity timeline
-    const newLog: Omit<ActivityLog, 'id' | 'time'> = { event: `Invitation link generated & sent to team invitee: ${inviteEmail}`, type: 'invite' };
+    const newLog = { 
+      event: `Invitation link generated & sent to team invitee: ${inviteEmail}`, 
+      type: 'invite' as const,
+      workspace_id: activeWorkspace?.id 
+    };
     db.addActivityLog(newLog).then(log => setActivities(prev => [log, ...prev]));
 
     // Reset form field
@@ -531,7 +553,9 @@ export default function Dashboard() {
         <div className="sidebar-header">
           <div className="sidebar-brand" style={{ cursor: 'pointer' }} onClick={() => navigate('/')} title="Go to Website Home">
             <img src="/lib/logo.png" alt="AgencyFlow" className="sidebar-logo-img" />
-            <div className="sidebar-avatar-fallback">AF</div>
+            <div className="sidebar-avatar-fallback">
+              <img src="/lib/logo.png" alt="Favicon" style={{ width: '22px', height: '22px', objectFit: 'contain' }} />
+            </div>
           </div>
           
           <button className="sidebar-toggle-btn" onClick={toggleSidebar} title={isSidebarCollapsed ? "Expand Sidebar" : "Collapse Sidebar"}>
@@ -1030,7 +1054,7 @@ export default function Dashboard() {
                       <button 
                         onClick={async () => {
                           const baseUrl = window.location.origin;
-                          const inviteUrl = `${baseUrl}/join?email=${encodeURIComponent(member.email)}&name=${encodeURIComponent(member.name)}&role=${member.role}`;
+                          const inviteUrl = `${baseUrl}/join?email=${encodeURIComponent(member.email)}&name=${encodeURIComponent(member.name)}&role=${member.role}&ws=${activeWorkspace?.id || ''}`;
                           await navigator.clipboard.writeText(inviteUrl);
                           alert("Invitation link copied to clipboard!");
                         }}
@@ -1465,24 +1489,38 @@ export default function Dashboard() {
                     )}
 
                     {filteredLogs.length > 0 ? (
-                      filteredLogs.map(log => (
-                        <div key={log.id} style={{ position: 'relative', display: 'flex', flexDirection: 'column', gap: '4px', animation: 'fadeIn 0.2s ease-out' }}>
-                          {/* Timeline Dot */}
-                          <div style={{
-                            position: 'absolute',
-                            left: '-23px',
-                            top: '6px',
-                            width: '9px',
-                            height: '9px',
-                            borderRadius: '50%',
-                            background: log.type === 'signing' ? 'var(--accent-green)' : log.type === 'document' ? 'var(--accent-blue)' : log.type === 'template' ? 'var(--accent-orange)' : 'var(--accent-yellow)',
-                            boxShadow: `0 0 10px ${log.type === 'signing' ? 'var(--accent-green)' : 'var(--accent-blue)'}`
-                          }}></div>
+                      <>
+                        {filteredLogs.slice(0, visibleLogsCount).map(log => (
+                          <div key={log.id} style={{ position: 'relative', display: 'flex', flexDirection: 'column', gap: '4px', animation: 'fadeIn 0.2s ease-out' }}>
+                            {/* Timeline Dot */}
+                            <div style={{
+                              position: 'absolute',
+                              left: '-23px',
+                              top: '6px',
+                              width: '9px',
+                              height: '9px',
+                              borderRadius: '50%',
+                              background: log.type === 'signing' ? 'var(--accent-green)' : log.type === 'document' ? 'var(--accent-blue)' : log.type === 'template' ? 'var(--accent-orange)' : 'var(--accent-yellow)',
+                              boxShadow: `0 0 10px ${log.type === 'signing' ? 'var(--accent-green)' : 'var(--accent-blue)'}`
+                            }}></div>
 
-                          <p className="body-sm" style={{ color: 'var(--ink)', lineHeight: '1.4' }}>{log.event}</p>
-                          <span className="caption mute" style={{ fontSize: '11px' }}>{log.time}</span>
-                        </div>
-                      ))
+                            <p className="body-sm" style={{ color: 'var(--ink)', lineHeight: '1.4' }}>{log.event}</p>
+                            <span className="caption mute" style={{ fontSize: '11px' }}>{log.time}</span>
+                          </div>
+                        ))}
+
+                        {filteredLogs.length > visibleLogsCount && (
+                          <div style={{ display: 'flex', justifyContent: 'center', marginTop: '24px', borderTop: '1px solid var(--divider-soft)', paddingTop: '16px' }}>
+                            <button
+                              onClick={() => setVisibleLogsCount(prev => prev + 10)}
+                              className="button-outline"
+                              style={{ height: '32px', fontSize: '12px', padding: '0 16px', borderRadius: '6px' }}
+                            >
+                              Load More Logs ↓
+                            </button>
+                          </div>
+                        )}
+                      </>
                     ) : (
                       <div style={{ textAlign: 'center', padding: '40px 0', color: 'var(--mute)' }} className="body-sm">
                         No matching activity logs found.

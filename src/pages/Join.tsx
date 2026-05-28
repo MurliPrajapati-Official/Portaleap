@@ -9,6 +9,7 @@ export default function Join() {
   const email = searchParams.get('email') || '';
   const name = searchParams.get('name') || '';
   const role = searchParams.get('role') || 'Member';
+  const workspaceId = searchParams.get('ws') || '';
 
   const navigate = useNavigate();
 
@@ -46,7 +47,8 @@ export default function Join() {
         // Add to activities
         await db.addActivityLog({
           event: `New colleague ${name} (${email}) accepted roster invitation and joined team`,
-          type: 'invite'
+          type: 'invite',
+          workspace_id: workspaceId || undefined
         });
 
         setSuccessMsg('Account created successfully! Redirecting...');
@@ -69,7 +71,8 @@ export default function Join() {
       // Add activity log
       await db.addActivityLog({
         event: `New colleague ${name} (${email}) accepted roster invitation and joined team`,
-        type: 'invite'
+        type: 'invite',
+        workspace_id: workspaceId || undefined
       });
 
       if (data.session) {

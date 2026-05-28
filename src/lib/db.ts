@@ -545,15 +545,16 @@ class MockDatabase {
     return this.data.activityLogs.filter((log: any) => log.workspace_id === ws.id);
   }
 
-  async addActivityLog(log: Omit<ActivityLog, 'id' | 'time' | 'workspace_id'>): Promise<ActivityLog> {
+  async addActivityLog(log: Omit<ActivityLog, 'id' | 'time' | 'workspace_id'> & { workspace_id?: string }): Promise<ActivityLog> {
     const ws = await this.getActiveWorkspace();
-    const wsId = ws?.id || 'default';
+    const wsId = log.workspace_id || ws?.id || 'default';
     const newLog: ActivityLog = {
       id: `log_${Date.now()}`,
       workspace_id: wsId,
       time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + ', ' + new Date().toLocaleDateString(),
       timestamp: Date.now(),
-      ...log
+      event: log.event,
+      type: log.type
     };
     this.data.activityLogs.unshift(newLog);
     this.save();
@@ -1297,10 +1298,26 @@ class SupabaseDatabase {
     }
   }
 
-  async addActivityLog(log: Omit<ActivityLog, 'id' | 'time' | 'workspace_id'>): Promise<ActivityLog> {
+  async addActivityLog(log: Omit<ActivityLog, 'id' | 'time' | 'workspace_id'> & { workspace_id?: string }): Promise<ActivityLog> {
     if (!supabase) return mockDb.addActivityLog(log);
-    const ws = await this.getActiveWorkspace();
-    const wsId = ws?.id || 'default';
+    
+    let wsId = log.workspace_id;
+    if (!wsId) {
+      const ws = await this.getActiveWorkspace();
+      wsId = ws?.id;
+    }
+    
+    if (!wsId) {
+      console.warn("Could not determine workspace_id for activity log. Log event:", log.event);
+      return {
+        id: `log_dummy_${Date.now()}`,
+        workspace_id: 'default',
+        event: log.event,
+        type: log.type,
+        time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + ', ' + new Date().toLocaleDateString(),
+        timestamp: Date.now()
+      };
+    }
     
     try {
       const { data, error } = await supabase
@@ -1331,7 +1348,8 @@ class SupabaseDatabase {
         workspace_id: wsId,
         time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + ', ' + new Date().toLocaleDateString(),
         timestamp: Date.now(),
-        ...log
+        event: log.event,
+        type: log.type
       };
       logs.unshift(newLog);
       localStorage.setItem('agencyflow_activity_logs', JSON.stringify(logs));

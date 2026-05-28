@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { CreditCard, Shield, Sparkles, CheckCircle2, X, Upload, Tag, Send, Lock, Zap, Palette, BarChart3, ChevronDown, Users, Building2, Briefcase, UserCheck } from 'lucide-react';
+import { CreditCard, Shield, Sparkles, CheckCircle2, X, Upload, Tag, Send, Lock, Zap, Palette, BarChart3, ChevronDown, Users, Building2, Briefcase, UserCheck, AlertCircle } from 'lucide-react';
 import { db } from '../lib/db';
 import { OWNER_EMAIL, UPI_ID } from '../lib/supabase';
 
@@ -20,6 +20,7 @@ export default function Home() {
   const [checkoutLoading, setCheckoutLoading] = useState(false);
   const [checkoutSuccess, setCheckoutSuccess] = useState(false);
   const [checkoutMessage, setCheckoutMessage] = useState('');
+  const [checkoutError, setCheckoutError] = useState<string | null>(null);
   const [openFaq, setOpenFaq] = useState<number | null>(null);
 
   // UPI payment fields state
@@ -224,6 +225,7 @@ export default function Home() {
       setCheckoutPrice(price);
       setShowCheckout(true);
       setCheckoutSuccess(false);
+      setCheckoutError(null);
       setCheckoutLoading(false);
       setPaymentMethod('upi');
       // Reset inputs
@@ -261,13 +263,14 @@ export default function Home() {
     setCheckoutLoading(true);
 
     try {
+      setCheckoutError(null);
       const user = await db.getUser();
       const ws = await db.getActiveWorkspace();
       const wsId = ws?.id || 'default';
 
       if (paymentMethod === 'upi') {
         if (!upiTxId || !upiPayerName) {
-          alert("Please enter both Transaction ID and Payer Name.");
+          setCheckoutError("Missing Fields: Please enter both Transaction ID (UTR) and Payer Name.");
           setCheckoutLoading(false);
           return;
         }
@@ -286,40 +289,55 @@ export default function Home() {
       } else {
         // PayPal/Card payment simulation
         if (!cardName || cardNumber.length < 19 || cardExpiry.length < 5 || cardCvv.length < 3) {
-          alert("Please enter a valid credit card details.");
+          setCheckoutError("Payment Validation Error: Please enter valid credit card details.");
           setCheckoutLoading(false);
           return;
         }
 
         setTimeout(async () => {
-          const mockPaypalId = 'PAY-' + Math.random().toString(36).substring(2, 11).toUpperCase();
-          
-          // Submit request and auto approve (simulating instant payment callback)
-          await db.submitSubscriptionRequest(wsId, checkoutPlan as any, 'PayPal', mockPaypalId);
-          const requests = await db.getPendingSubscriptionRequests();
-          const targetReq = requests.find(r => r.transaction_id === mockPaypalId);
-          if (targetReq) {
-            await db.approveSubscriptionRequest(targetReq.id);
+          try {
+            const mockPaypalId = 'PAY-' + Math.random().toString(36).substring(2, 11).toUpperCase();
+            
+            // Submit request and auto approve (simulating instant payment callback)
+            await db.submitSubscriptionRequest(wsId, checkoutPlan as any, 'PayPal', mockPaypalId);
+            const requests = await db.getPendingSubscriptionRequests();
+            const targetReq = requests.find(r => r.transaction_id === mockPaypalId);
+            if (targetReq) {
+              await db.approveSubscriptionRequest(targetReq.id);
+            }
+
+            localStorage.setItem('agencyflow_plan', checkoutPlan);
+            if (user) {
+              localStorage.setItem('agencyflow_plan_' + user.id, checkoutPlan);
+            }
+            window.dispatchEvent(new Event('plan-updated'));
+
+            setCheckoutLoading(false);
+            setCheckoutSuccess(true);
+            setCheckoutMessage(`PayPal Authorized! Transaction Reference: ${mockPaypalId}. Your plan has been upgraded to ${checkoutPlan}!`);
+
+            setTimeout(() => {
+              setShowCheckout(false);
+              navigate('/dashboard');
+            }, 2000);
+          } catch (innerErr: any) {
+            console.error(innerErr);
+            let userMsg = innerErr.message || String(innerErr);
+            if (userMsg.includes('user_email') || userMsg.includes('schema') || userMsg.includes('column')) {
+              userMsg = "Billing sync warning: Unable to map active workspace email automatically. The admin will verify your payment and activate your plan manually within a few minutes.";
+            }
+            setCheckoutError(userMsg);
+            setCheckoutLoading(false);
           }
-
-          localStorage.setItem('agencyflow_plan', checkoutPlan);
-          if (user) {
-            localStorage.setItem('agencyflow_plan_' + user.id, checkoutPlan);
-          }
-          window.dispatchEvent(new Event('plan-updated'));
-
-          setCheckoutLoading(false);
-          setCheckoutSuccess(true);
-          setCheckoutMessage(`PayPal Authorized! Transaction Reference: ${mockPaypalId}. Your plan has been upgraded to ${checkoutPlan}!`);
-
-          setTimeout(() => {
-            setShowCheckout(false);
-            navigate('/dashboard');
-          }, 2000);
         }, 1500);
       }
     } catch (err: any) {
-      alert("Checkout failed: " + err.message);
+      console.error(err);
+      let userMsg = err.message || String(err);
+      if (userMsg.includes('user_email') || userMsg.includes('schema') || userMsg.includes('column')) {
+        userMsg = "Billing sync warning: Unable to map active workspace email automatically. The admin will verify your payment and activate your plan manually within a few minutes.";
+      }
+      setCheckoutError(userMsg);
       setCheckoutLoading(false);
     }
   };
@@ -1421,6 +1439,13 @@ export default function Home() {
                     </p>
                   </div>
                 </div>
+
+                {checkoutError && (
+                  <div style={{ display: 'flex', gap: '8px', background: 'rgba(255, 32, 71, 0.08)', border: '1px solid rgba(255, 32, 71, 0.2)', padding: '10px 14px', borderRadius: '8px', marginBottom: '16px', color: 'var(--accent-red)', animation: 'fadeIn 0.2s ease-out' }} className="caption">
+                    <AlertCircle size={16} style={{ flexShrink: 0, marginTop: '2px' }} />
+                    <span style={{ lineHeight: '1.4' }}>{checkoutError}</span>
+                  </div>
+                )}
 
                 {/* Payment Method Tabs */}
                 <div style={{ display: 'flex', gap: '8px', background: 'rgba(255,255,255,0.02)', border: '1px solid var(--hairline)', padding: '4px', borderRadius: '8px', marginBottom: '20px' }}>

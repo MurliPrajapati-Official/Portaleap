@@ -7,6 +7,7 @@ import { emailService } from '../lib/email';
 import { PdfViewer } from '../components/PdfViewer';
 import { OWNER_EMAIL, supabase } from '../lib/supabase';
 import { generateSignature } from '../lib/utils';
+import { EmailContactModal } from '../components/EmailContactModal';
 
 export default function Signing() {
   const [searchParams] = useSearchParams();
@@ -31,6 +32,7 @@ export default function Signing() {
 
   // Growth-loop post-signing success screen state
   const [isSubmitted, setIsSubmitted] = useState(false);
+  const [showContactModal, setShowContactModal] = useState(false);
 
   useEffect(() => {
     async function fetchData() {
@@ -281,8 +283,8 @@ export default function Signing() {
           </div>
           <div>
             {branding.email ? (
-              <a 
-                href={`mailto:${branding.email}`}
+              <button 
+                onClick={() => setShowContactModal(true)}
                 className="caption"
                 style={{ 
                   color: 'var(--accent-blue)', 
@@ -291,11 +293,15 @@ export default function Signing() {
                   display: 'flex', 
                   alignItems: 'center', 
                   gap: '6px',
-                  fontWeight: 500
+                  fontWeight: 500,
+                  background: 'transparent',
+                  border: 'none',
+                  padding: 0,
+                  cursor: 'pointer'
                 }}
               >
                 ✉️ Support: {branding.email}
-              </a>
+              </button>
             ) : (
               <span className="caption mute" style={{ fontSize: '12px' }}>
                 Certified Document Workspace
@@ -443,9 +449,20 @@ export default function Signing() {
                   }}
                 >
                   {branding.email ? (
-                    <a href={`mailto:${branding.email}`} style={{ color: 'var(--accent-blue)', textDecoration: 'underline' }}>
+                    <button 
+                      onClick={() => setShowContactModal(true)} 
+                      style={{ 
+                        color: 'var(--accent-blue)', 
+                        textDecoration: 'underline', 
+                        background: 'transparent',
+                        border: 'none',
+                        padding: 0,
+                        font: 'inherit',
+                        cursor: 'pointer'
+                      }}
+                    >
                       {branding.email}
-                    </a>
+                    </button>
                   ) : (
                     <span>support@agencyflow.com</span>
                   )}
@@ -704,6 +721,13 @@ export default function Signing() {
           </div>
         </div>
       )}
+      <EmailContactModal
+        isOpen={showContactModal}
+        onClose={() => setShowContactModal(false)}
+        email={branding.email || 'support@agencyflow.com'}
+        title="Contact Agency"
+        description="Need to reach the agency regarding this contract? You can copy their contact address or compose an email using the options below."
+      />
     </section>
   );
 }

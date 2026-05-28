@@ -1,7 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { db, Tag } from '../lib/db';
-import { emailService } from '../lib/email';
 import { X } from 'lucide-react';
 import { OWNER_EMAIL } from '../lib/supabase';
 import { PdfViewer } from '../components/PdfViewer';
@@ -28,7 +27,8 @@ export default function Builder() {
   const [selectedTemplate, setSelectedTemplate] = useState<'standard' | 'invoice' | 'nda' | 'retainer'>('standard');
   const [isSending, setIsSending] = useState(false);
   const [sendSuccess, setSendSuccess] = useState(false);
-  const [mailPreviewLink, setMailPreviewLink] = useState<string | null>(null);
+  const [generatedGmailUrl, setGeneratedGmailUrl] = useState<string | null>(null);
+  const [generatedMailtoUrl, setGeneratedMailtoUrl] = useState<string | null>(null);
 
   // Custom Tags and Overlays
   const [customTools, setCustomTools] = useState<{ name: string; placeholder: string }[]>([]);
@@ -289,36 +289,7 @@ export default function Builder() {
     setEmailBody(tmpl.body.replace('[Document Title]', docTitle));
   };
 
-  const generateEmailHtml = (messageBody: string, signUrl: string, title: string) => {
-    const hasCustomLogo = ownerPlan !== 'Free' && !!branding.logoUrl;
-    const hasCustomEmail = ownerPlan !== 'Free' && !!branding.email;
 
-    const logoHtml = hasCustomLogo 
-      ? `<img src="${branding.logoUrl}" alt="Agency Logo" style="max-height: 36px; max-width: 180px; object-fit: contain;" />`
-      : (ownerPlan !== 'Free'
-        ? `<span style="display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 8px; background: #3b9eff; color: #fff; font-size: 18px; font-weight: bold; margin-right: 10px;">✍️</span>
-           <span style="font-size: 16px; font-weight: bold; color: #111111; letter-spacing: -0.5px;">Client Portal</span>`
-        : `<span style="display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 8px; background: #000; color: #fff; font-size: 18px; font-weight: bold; margin-right: 10px;">A</span>
-           <span style="font-size: 16px; font-weight: bold; color: #000; letter-spacing: -0.5px;">AgencyFlow</span>`);
-
-    const footerText = hasCustomEmail
-      ? `This secure signing link is unique to your client profile. If you have questions about this contract request, please contact us directly at <a href="mailto:${branding.email}" style="color: #3b9eff; text-decoration: underline;">${branding.email}</a>.`
-      : `This secure signing link is unique to your client profile. If you have questions about this contract request, please contact the sending agency directly.`;
-
-    return `
-      <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; color: #1c1d1f; max-width: 540px; margin: 20px auto; border: 1px solid #e1e4e6; padding: 32px; border-radius: 12px; background: #ffffff; box-shadow: 0 4px 12px rgba(0,0,0,0.03);">
-        <div style="display: flex; align-items: center; margin-bottom: 24px;">
-          ${logoHtml}
-        </div>
-        <h2 style="font-size: 22px; font-weight: 700; color: #111111; margin-bottom: 12px; letter-spacing: -0.5px;">${title}</h2>
-        <p style="font-size: 14px; color: #505256; line-height: 1.6; margin-bottom: 24px;">${messageBody.replace(/\n/g, '<br />')}</p>
-        <p style="margin: 28px 0 12px;">
-          <a href="${signUrl}" style="background-color: #000000; color: #ffffff; text-decoration: none; padding: 14px 28px; border-radius: 8px; font-weight: 600; font-size: 14px; display: inline-block; text-align: center; width: 100%; box-sizing: border-box; box-shadow: 0 4px 8px rgba(0,0,0,0.1);">Review & Sign Agreement</a>
-        </p>
-        <p style="color: #888e90; font-size: 12px; line-height: 1.5; margin-top: 32px; border-top: 1px solid #f1f3f5; padding-top: 20px;">${footerText}</p>
-      </div>
-    `;
-  };
 
   const executeSendEmail = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -375,25 +346,27 @@ export default function Builder() {
       }
       
       // Format final body and send
-      const finalHtmlBody = generateEmailHtml(emailBody, signUrl, document?.title || 'Agreement');
-      const result = await emailService.send(clientEmail, emailSubject, finalHtmlBody, 'sign_request', signUrl);
+      const plainTextMailBody = `${emailBody}\n\nReview & Sign Agreement: ${signUrl}`;
       
+      const finalGmailUrl = `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(clientEmail)}&su=${encodeURIComponent(emailSubject)}&body=${encodeURIComponent(plainTextMailBody)}`;
+      const finalMailtoUrl = `mailto:${clientEmail}?subject=${encodeURIComponent(emailSubject)}&body=${encodeURIComponent(plainTextMailBody)}`;
+      
+      setGeneratedGmailUrl(finalGmailUrl);
+      setGeneratedMailtoUrl(finalMailtoUrl);
+
       // Mark as sent
       await db.updateDocumentStatus(id!, 'Sent');
-
-      if (result && result.previewUrl) {
-        setSendSuccess(true);
-        setMailPreviewLink(result.previewUrl);
-      } else {
-        setSendSuccess(true);
-        setTimeout(() => {
-          setShowEmailModal(false);
-          navigate('/dashboard');
-        }, 1500);
-      }
+      
+      await db.addActivityLog({
+        event: `Contract signature request link generated for client ${clientEmail}`,
+        type: 'document'
+      });
+      
+      window.open(finalGmailUrl, '_blank');
+      setSendSuccess(true);
     } catch (err: any) {
       console.error(err);
-      alert("Failed to send signature request: " + err.message);
+      alert("Failed to generate signature request: " + err.message);
     } finally {
       setIsSending(false);
     }
@@ -1025,27 +998,15 @@ export default function Builder() {
                 <div style={{ background: 'rgba(17, 255, 153, 0.05)', width: '64px', height: '64px', borderRadius: '16px', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 24px', border: '1px solid rgba(17, 255, 153, 0.2)' }}>
                   <span style={{ fontSize: '28px' }}>🚀</span>
                 </div>
-                <h3 className="heading-md" style={{ fontSize: '24px', color: 'var(--accent-green)', letterSpacing: '-0.5px' }}>Email Transmitted!</h3>
-                <p className="body-sm mute mt-sm mb-lg">
-                  The customized contract signature invitation has been successfully sent to <strong>{clientEmail}</strong>.
+                <h3 className="heading-md" style={{ fontSize: '22px', color: 'var(--accent-green)', letterSpacing: '-0.5px', marginBottom: '8px' }}>Signature Request Generated!</h3>
+                <p className="body-sm mute mt-sm mb-lg" style={{ lineHeight: '1.5' }}>
+                  The signature link for <strong>{clientEmail}</strong> was created. We attempted to open Gmail in a new tab. If it was blocked, select an option below to compose the message:
                 </p>
 
-                {mailPreviewLink ? (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                    <div style={{
-                      background: 'rgba(59, 158, 255, 0.05)',
-                      border: '1px solid rgba(59, 158, 255, 0.15)',
-                      borderRadius: '8px',
-                      padding: '14px',
-                      fontSize: '12px',
-                      color: 'var(--mute)',
-                      lineHeight: '1.5',
-                      textAlign: 'left'
-                    }}>
-                      💡 <strong>Developer Test Mode:</strong> Ethereal SMTP captured the email. Click below to view the actual received message, template layout, and check the signature link.
-                    </div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                  {generatedGmailUrl && (
                     <a 
-                      href={mailPreviewLink} 
+                      href={generatedGmailUrl} 
                       target="_blank" 
                       rel="noopener noreferrer" 
                       className="button-primary w-full"
@@ -1057,27 +1018,45 @@ export default function Builder() {
                         textDecoration: 'none',
                         background: 'var(--accent-blue)',
                         color: 'black',
-                        fontWeight: 600
+                        fontWeight: 600,
+                        gap: '8px'
                       }}
                     >
-                      ✉️ View Received Email (Test Inbox)
+                      ✉️ Open in Gmail Web
                     </a>
-                    <button
-                      onClick={() => {
-                        setShowEmailModal(false);
-                        setSendSuccess(false);
-                        setMailPreviewLink(null);
-                        navigate('/dashboard');
-                      }}
+                  )}
+                  {generatedMailtoUrl && (
+                    <a 
+                      href={generatedMailtoUrl} 
                       className="button-outline w-full"
-                      style={{ height: '42px' }}
+                      style={{ 
+                        height: '42px', 
+                        display: 'flex', 
+                        alignItems: 'center', 
+                        justifyContent: 'center',
+                        textDecoration: 'none',
+                        color: 'var(--ink)',
+                        fontWeight: 500,
+                        gap: '8px'
+                      }}
                     >
-                      Close & Return to Dashboard
-                    </button>
-                  </div>
-                ) : (
-                  <p className="caption mute">Redirecting you to the dashboard...</p>
-                )}
+                      💻 Open Default Mail Client
+                    </a>
+                  )}
+                  <button
+                    onClick={() => {
+                      setShowEmailModal(false);
+                      setSendSuccess(false);
+                      setGeneratedGmailUrl(null);
+                      setGeneratedMailtoUrl(null);
+                      navigate('/dashboard');
+                    }}
+                    className="button-ghost w-full"
+                    style={{ height: '42px', marginTop: '8px' }}
+                  >
+                    Done & Return to Dashboard
+                  </button>
+                </div>
               </div>
             ) : (
               <div>

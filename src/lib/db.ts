@@ -144,7 +144,8 @@ class MockDatabase {
       workspaces: parsed.workspaces || [],
       workspaceMembers: parsed.workspaceMembers || [],
       workspaceSubscriptions: parsed.workspaceSubscriptions || [],
-      subscriptionRequests: parsed.subscriptionRequests || []
+      subscriptionRequests: parsed.subscriptionRequests || [],
+      bannedUsers: parsed.bannedUsers || []
     };
 
     this.data.teamMembers = this.data.teamMembers.filter((m: any) => 
@@ -534,6 +535,27 @@ class MockDatabase {
     }
   }
 
+  async isUserBanned(email: string): Promise<boolean> {
+    return this.data.bannedUsers.some((u: any) => u.email.toLowerCase() === email.toLowerCase());
+  }
+
+  async banUser(email: string): Promise<void> {
+    if (!this.data.bannedUsers.some((u: any) => u.email.toLowerCase() === email.toLowerCase())) {
+      this.data.bannedUsers.push({ email: email.toLowerCase(), banned_at: new Date().toISOString() });
+      this.save();
+    }
+  }
+
+  async acceptWorkspaceInvite(workspaceId: string, inviteEmail: string, actualEmail: string, userId: string): Promise<void> {
+    const memberIdx = this.data.workspaceMembers.findIndex((m: any) => m.workspace_id === workspaceId && m.email.toLowerCase() === inviteEmail.toLowerCase());
+    if (memberIdx !== -1) {
+      this.data.workspaceMembers[memberIdx].email = actualEmail;
+      this.data.workspaceMembers[memberIdx].user_id = userId;
+      this.data.workspaceMembers[memberIdx].status = 'Active';
+      this.save();
+    }
+  }
+
   async deleteTeamMember(memberId: string): Promise<void> {
     const ws = await this.getActiveWorkspace();
     if (ws) {
@@ -576,6 +598,17 @@ class MockDatabase {
       this.data.workspaceSubscriptions.push(sub);
       this.save();
     }
+    
+    // Check if subscription has expired
+    if (sub.expires_at && new Date(sub.expires_at).getTime() < Date.now()) {
+      if (sub.plan !== 'Free') {
+        sub.plan = 'Free';
+        sub.status = 'Canceled';
+        sub.updated_at = new Date().toISOString();
+        this.save();
+      }
+    }
+    
     return sub;
   }
 
@@ -652,12 +685,23 @@ class MockDatabase {
       req.status = 'Approved';
       // Upgrade workspace subscription
       let sub = this.data.workspaceSubscriptions.find((s: any) => s.workspace_id === req.workspace_id);
+      const expiresAt = new Date();
+      expiresAt.setMonth(expiresAt.getMonth() + 1);
+      
       if (!sub) {
-        sub = { id: this.genId('wss'), workspace_id: req.workspace_id, plan: req.plan, status: 'Active', updated_at: new Date().toISOString() };
+        sub = { 
+          id: this.genId('wss'), 
+          workspace_id: req.workspace_id, 
+          plan: req.plan, 
+          status: 'Active', 
+          expires_at: expiresAt.toISOString(),
+          updated_at: new Date().toISOString() 
+        };
         this.data.workspaceSubscriptions.push(sub);
       } else {
         sub.plan = req.plan;
         sub.status = 'Active';
+        sub.expires_at = expiresAt.toISOString();
         sub.updated_at = new Date().toISOString();
       }
       // Trigger notification/log
@@ -874,6 +918,26 @@ class SupabaseDatabase {
       if (crtErr) throw crtErr;
       return created;
     }
+    
+    // Check if subscription has expired
+    if (data.expires_at && new Date(data.expires_at).getTime() < Date.now()) {
+      if (data.plan !== 'Free') {
+        const { data: updated, error: updErr } = await supabase
+          .from('workspace_subscriptions')
+          .update({ 
+            plan: 'Free', 
+            status: 'Canceled', 
+            updated_at: new Date().toISOString() 
+          })
+          .eq('workspace_id', workspaceId)
+          .select()
+          .single();
+        if (!updErr && updated) {
+          return updated;
+        }
+      }
+    }
+    
     return data;
   }
 
@@ -921,11 +985,15 @@ class SupabaseDatabase {
     const { data: req, error: fErr } = await supabase.from('subscription_requests').select('*').eq('id', requestId).single();
     if (fErr) throw fErr;
     if (req) {
+      const expiresAt = new Date();
+      expiresAt.setMonth(expiresAt.getMonth() + 1);
+      
       await supabase.from('subscription_requests').update({ status: 'Approved' }).eq('id', requestId);
       await supabase.from('workspace_subscriptions').upsert({
         workspace_id: req.workspace_id,
         plan: req.plan,
         status: 'Active',
+        expires_at: expiresAt.toISOString(),
         updated_at: new Date().toISOString()
       }, { onConflict: 'workspace_id' });
     }
@@ -1520,6 +1588,77 @@ class SupabaseDatabase {
 
     // 5. Sign out
     await supabase.auth.signOut();
+  }
+
+  async isUserBanned(email: string): Promise<boolean> {
+    if (!supabase) return mockDb.isUserBanned(email);
+    try {
+      const { data, error } = await supabase
+        .from('banned_users')
+        .select('*')
+        .eq('email', email.toLowerCase())
+        .maybeSingle();
+      if (error) {
+        console.warn("banned_users query failed, falling back to mockDb:", error);
+        return mockDb.isUserBanned(email);
+      }
+      return !!data;
+    } catch {
+      return mockDb.isUserBanned(email);
+    }
+  }
+
+  async banUser(email: string): Promise<void> {
+    localStorage.setItem('af_banned', 'true');
+    localStorage.setItem('af_banned_email', email);
+    
+    await mockDb.banUser(email);
+    
+    if (supabase) {
+      try {
+        await supabase.from('banned_users').upsert({ email: email.toLowerCase() }, { onConflict: 'email' });
+      } catch (err) {
+        console.warn("Supabase banUser failed:", err);
+      }
+    }
+  }
+
+  async acceptWorkspaceInvite(workspaceId: string, inviteEmail: string, actualEmail: string, userId: string): Promise<void> {
+    if (!supabase) {
+      await mockDb.acceptWorkspaceInvite(workspaceId, inviteEmail, actualEmail, userId);
+      return;
+    }
+    
+    try {
+      const { data: existing } = await supabase
+        .from('workspace_members')
+        .select('*')
+        .eq('workspace_id', workspaceId)
+        .eq('email', actualEmail)
+        .maybeSingle();
+         
+      if (existing) {
+        await supabase
+          .from('workspace_members')
+          .update({ status: 'Active', user_id: userId })
+          .eq('id', existing.id);
+           
+        await supabase
+          .from('workspace_members')
+          .delete()
+          .eq('workspace_id', workspaceId)
+          .eq('email', inviteEmail);
+      } else {
+        await supabase
+          .from('workspace_members')
+          .update({ email: actualEmail, user_id: userId, status: 'Active' })
+          .eq('workspace_id', workspaceId)
+          .eq('email', inviteEmail);
+      }
+    } catch (err) {
+      console.error("Supabase acceptWorkspaceInvite failed, falling back to mockDb:", err);
+      await mockDb.acceptWorkspaceInvite(workspaceId, inviteEmail, actualEmail, userId);
+    }
   }
 }
 

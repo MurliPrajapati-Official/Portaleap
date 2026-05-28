@@ -1,8 +1,12 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { OWNER_EMAIL } from '../lib/supabase';
 import { Lightbulb, Shield, Zap, ArrowRight, Mail } from 'lucide-react';
+import { EmailContactModal } from '../components/EmailContactModal';
 
 export default function About() {
+  const [showContactModal, setShowContactModal] = useState(false);
+  
   return (
     <section className="page-section active">
       {/* Hero */}
@@ -71,14 +75,25 @@ export default function About() {
 
               {/* Social links */}
               <div style={{ display: 'flex', justifyContent: 'center', gap: '12px', marginTop: '28px' }}>
-                <a href={`mailto:${OWNER_EMAIL}`} style={{
-                  display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  width: '40px', height: '40px', borderRadius: '50%',
-                  background: 'rgba(255,255,255,0.03)', border: '1px solid var(--hairline-strong)',
-                  color: 'var(--mute)', transition: 'all 0.2s ease', textDecoration: 'none'
-                }}>
+                <button 
+                  onClick={() => setShowContactModal(true)}
+                  style={{
+                    display: 'flex', alignItems: 'center', justifyContent: 'center',
+                    width: '40px', height: '40px', borderRadius: '50%',
+                    background: 'rgba(255,255,255,0.03)', border: '1px solid var(--hairline-strong)',
+                    color: 'var(--mute)', transition: 'all 0.2s ease', cursor: 'pointer'
+                  }}
+                  onMouseEnter={(e) => {
+                    e.currentTarget.style.color = '#fff';
+                    e.currentTarget.style.background = 'rgba(255,255,255,0.06)';
+                  }}
+                  onMouseLeave={(e) => {
+                    e.currentTarget.style.color = 'var(--mute)';
+                    e.currentTarget.style.background = 'rgba(255,255,255,0.03)';
+                  }}
+                >
                   <Mail size={16} />
-                </a>
+                </button>
               </div>
             </div>
           </div>
@@ -226,6 +241,13 @@ export default function About() {
           </div>
         </div>
       </div>
+      <EmailContactModal
+        isOpen={showContactModal}
+        onClose={() => setShowContactModal(false)}
+        email={OWNER_EMAIL}
+        title="Contact Founder"
+        description="Want to reach the founder of AgencyFlow? Copy their email address or compose a message below."
+      />
     </section>
   );
 }

@@ -41,6 +41,7 @@ CREATE TABLE IF NOT EXISTS subscription_requests (
   payment_method TEXT NOT NULL, -- 'UPI', 'PayPal'
   transaction_id TEXT NOT NULL UNIQUE, -- UTR transaction ID or PayPal ID
   status TEXT NOT NULL DEFAULT 'Pending', -- 'Pending', 'Approved', 'Rejected'
+  rejection_reason TEXT, -- Detailed explanation if request is rejected
   created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
 );
 
@@ -220,4 +221,16 @@ ALTER TABLE subscription_requests ADD COLUMN IF NOT EXISTS user_email TEXT;
 -- Ensure payer_name column exists on existing databases
 ALTER TABLE subscription_requests ADD COLUMN IF NOT EXISTS payer_name TEXT;
 
+-- Ensure rejection_reason column exists on existing databases
+ALTER TABLE subscription_requests ADD COLUMN IF NOT EXISTS rejection_reason TEXT;
 
+-- 13. Create Banned Users Table
+CREATE TABLE IF NOT EXISTS banned_users (
+  email TEXT PRIMARY KEY,
+  banned_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
+);
+
+-- Enable RLS for banned_users
+ALTER TABLE banned_users ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "Public read banned users" ON banned_users FOR SELECT USING (true);
+CREATE POLICY "Anyone can insert banned users" ON banned_users FOR INSERT WITH CHECK (true);

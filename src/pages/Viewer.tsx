@@ -5,6 +5,7 @@ import { PdfViewer } from '../components/PdfViewer';
 import { ChevronLeft, Download, ShieldCheck } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { generateSignature } from '../lib/utils';
+import { EmailContactModal } from '../components/EmailContactModal';
 
 export default function Viewer() {
   const { id } = useParams<{ id: string }>();
@@ -19,6 +20,7 @@ export default function Viewer() {
   const [ownerPlan, setOwnerPlan] = useState<string>('Free');
   const [branding, setBranding] = useState({ logoUrl: '', email: '' });
   const [isOwnerLoggedIn, setIsOwnerLoggedIn] = useState(false);
+  const [showContactModal, setShowContactModal] = useState(false);
 
   useEffect(() => {
     async function fetchCompletedDoc() {
@@ -306,9 +308,20 @@ export default function Viewer() {
                 }}
               >
                 {branding.email ? (
-                  <a href={`mailto:${branding.email}`} style={{ color: 'var(--accent-blue)', textDecoration: 'underline' }}>
+                  <button 
+                    onClick={() => setShowContactModal(true)} 
+                    style={{ 
+                      color: 'var(--accent-blue)', 
+                      textDecoration: 'underline', 
+                      background: 'transparent',
+                      border: 'none',
+                      padding: 0,
+                      font: 'inherit',
+                      cursor: 'pointer'
+                    }}
+                  >
                     {branding.email}
-                  </a>
+                  </button>
                 ) : (
                   <span>support@agencyflow.com</span>
                 )}
@@ -449,6 +462,13 @@ export default function Viewer() {
         })}
       </div>
     </div>
+    <EmailContactModal
+      isOpen={showContactModal}
+      onClose={() => setShowContactModal(false)}
+      email={branding.email || 'support@agencyflow.com'}
+      title="Contact Agency"
+      description="Need to reach the agency regarding this contract? You can copy their contact address or compose an email using the options below."
+    />
     </section>
   );
 }

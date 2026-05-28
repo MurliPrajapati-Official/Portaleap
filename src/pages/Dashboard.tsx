@@ -2,9 +2,9 @@ import { useState, useEffect, useCallback } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useDropzone } from 'react-dropzone';
 import { db, User, Document, Template, TeamMember, ActivityLog } from '../lib/db';
-import { emailService } from '../lib/email';
 import { supabase, OWNER_EMAIL } from '../lib/supabase';
 import { generateSignature } from '../lib/utils';
+import { EmailContactModal } from '../components/EmailContactModal';
 import {
   FileText,
   CheckCircle,
@@ -39,6 +39,8 @@ export default function Dashboard() {
   const tabParam = searchParams.get('tab');
   const [docs, setDocs] = useState<Document[]>([]);
   const [isUploading, setIsUploading] = useState(false);
+  const [showAppealModal, setShowAppealModal] = useState(false);
+  const [selectedAppealReq, setSelectedAppealReq] = useState<any>(null);
   const [activeTab, setActiveTab] = useState<'documents' | 'templates' | 'team' | 'activity' | 'branding' | 'approvals' | 'profile'>(
     (tabParam === 'profile' || tabParam === 'branding' || tabParam === 'team' || tabParam === 'activity' || tabParam === 'templates' || tabParam === 'approvals') 
       ? tabParam as any
@@ -105,7 +107,7 @@ export default function Dashboard() {
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [currentPlan, setCurrentPlan] = useState<string>('Free');
   const [showUpgradeModal, setShowUpgradeModal] = useState(false);
-  const [sentDocsCount, setSentDocsCount] = useState<number>(0);
+  const [workspaceSub, setWorkspaceSub] = useState<any>(null);
 
   // Branding states
   const [brandingLogo, setBrandingLogo] = useState('');
@@ -222,8 +224,8 @@ export default function Dashboard() {
       const plan = await db.getUserPlan(user.id);
       setCurrentPlan(plan);
 
-      const sentCount = await db.getSentDocumentsCount(user.id);
-      setSentDocsCount(sentCount);
+      const subObj = await db.getWorkspaceSubscription(active.id);
+      setWorkspaceSub(subObj);
 
       const settings = await db.getBrandingSettings(user.id);
       setBrandingLogo(settings.logoUrl || '');
@@ -349,10 +351,7 @@ export default function Dashboard() {
       await db.deleteDocument(docId);
       setDocs(prev => prev.filter(d => d.id !== docId));
 
-      if (currentUser) {
-        const sentCount = await db.getSentDocumentsCount(currentUser.id);
-        setSentDocsCount(sentCount);
-      }
+
 
       const newLog = await db.addActivityLog({
         event: `Draft document deleted from active repository`,
@@ -516,9 +515,6 @@ export default function Dashboard() {
       // Generate actual join invitation link
       const baseUrl = window.location.origin;
       const inviteUrl = `${baseUrl}/join?email=${encodeURIComponent(inviteEmail)}&name=${encodeURIComponent(derivedName)}&role=${inviteRole}&ws=${activeWorkspace?.id || ''}`;
-      
-      // Send invitation email
-      emailService.sendTeamInviteEmail(inviteEmail, derivedName, inviteUrl);
       
       setLastInviteData({
         email: inviteEmail,
@@ -772,15 +768,15 @@ export default function Dashboard() {
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
                 <span className="caption mute" style={{ fontSize: '9px', textTransform: 'uppercase', letterSpacing: '0.5px', fontWeight: 600 }}>Plan Usage</span>
                 <span className="caption font-semibold" style={{ color: 'var(--ink)', fontSize: '10px' }}>
-                  {sentDocsCount}{limit === Infinity ? '' : ` / ${limit}`}
+                  {docs.length}{limit === Infinity ? '' : ` / ${limit}`}
                 </span>
               </div>
               {limit !== Infinity ? (
                 <div style={{ width: '100%', height: '3px', background: 'rgba(255,255,255,0.06)', borderRadius: '1.5px', overflow: 'hidden' }}>
                   <div style={{
-                    width: `${Math.min(100, (sentDocsCount / limit) * 100)}%`,
+                    width: `${Math.min(100, (docs.length / (limit || 1)) * 100)}%`,
                     height: '100%',
-                    background: (sentDocsCount / limit) >= 0.9 ? 'var(--accent-red)' : (sentDocsCount / limit) >= 0.7 ? 'var(--accent-orange)' : 'var(--accent-blue)',
+                    background: (docs.length / (limit || 1)) >= 0.9 ? 'var(--accent-red)' : (docs.length / (limit || 1)) >= 0.7 ? 'var(--accent-orange)' : 'var(--accent-blue)',
                     borderRadius: '1.5px'
                   }} />
                 </div>
@@ -791,7 +787,7 @@ export default function Dashboard() {
             <span className="caption" style={{
               background: currentPlan === 'Free' ? 'rgba(255,255,255,0.03)' : currentPlan === 'Starter' ? 'rgba(59, 158, 255, 0.08)' : 'rgba(255, 128, 31, 0.12)',
               color: currentPlan === 'Free' ? 'var(--mute)' : currentPlan === 'Starter' ? 'var(--accent-blue)' : 'var(--accent-orange)',
-              border: `1px solid ${currentPlan === 'Free' ? 'var(--hairline)' : currentPlan === 'Starter' ? 'rgba(59, 158, 255, 0.2)' : 'rgba(255, 128, 31, 0.25)'}`,
+              border: `1px solid ${currentPlan === 'Free' ? 'var(--hairline)' : currentPlan === 'Starter' ? 'rgba(59, 158, 255, 0.25)' : 'rgba(255, 128, 31, 0.3)'}`,
               padding: '2px 6px',
               borderRadius: '6px',
               fontSize: '9px',
@@ -802,6 +798,12 @@ export default function Dashboard() {
               alignItems: 'center'
             }}>
               {currentPlan}
+              {(() => {
+                if (!workspaceSub || !workspaceSub.expires_at) return '';
+                const diff = new Date(workspaceSub.expires_at).getTime() - Date.now();
+                const days = Math.ceil(diff / (1000 * 60 * 60 * 24));
+                return ` (${days > 0 ? days : 0}d left)`;
+              })()}
             </span>
           </div>
         </header>
@@ -867,8 +869,11 @@ export default function Dashboard() {
                         )}
                       </div>
                     </div>
-                    <a
-                      href={`mailto:${OWNER_EMAIL || 'support@agencyclientportal.com'}?subject=Appeal%20Subscription%20Rejection&body=Hello,%20my%20UPI%20transaction%20reference%20${req.transaction_id}%20for%20plan%20${req.plan}%20was%20rejected.%20I%20believe%20this%20was%20a%20mistake%20because...`}
+                    <button
+                      onClick={() => {
+                        setSelectedAppealReq(req);
+                        setShowAppealModal(true);
+                      }}
                       className="button-outline"
                       style={{
                         height: '28px',
@@ -879,13 +884,14 @@ export default function Dashboard() {
                         gap: '6px',
                         color: 'var(--ink)',
                         borderColor: 'var(--hairline-strong)',
-                        textDecoration: 'none',
+                        background: 'transparent',
                         borderRadius: '6px',
-                        flexShrink: 0
+                        flexShrink: 0,
+                        cursor: 'pointer'
                       }}
                     >
                       ✉️ Report Mistake
-                    </a>
+                    </button>
                   </div>
                 );
               }
@@ -1998,16 +2004,42 @@ export default function Dashboard() {
                       {currentPlan}
                     </span>
                   </div>
+                  
+                  {workspaceSub && workspaceSub.plan !== 'Free' && (
+                    <>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid var(--divider-soft)', paddingBottom: '12px' }}>
+                        <span className="caption mute">Purchased On</span>
+                        <span className="body-sm font-semibold" style={{ color: 'var(--ink)' }}>
+                          {new Date(workspaceSub.updated_at).toLocaleDateString(undefined, { dateStyle: 'medium' })}
+                        </span>
+                      </div>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid var(--divider-soft)', paddingBottom: '12px' }}>
+                        <span className="caption mute">Expires On</span>
+                        <span className="body-sm font-semibold" style={{ color: 'var(--ink)' }}>
+                          {workspaceSub.expires_at ? new Date(workspaceSub.expires_at).toLocaleDateString(undefined, { dateStyle: 'medium' }) : 'Never'}
+                          {(() => {
+                            if (!workspaceSub.expires_at) return '';
+                            const diff = new Date(workspaceSub.expires_at).getTime() - Date.now();
+                            const days = Math.ceil(diff / (1000 * 60 * 60 * 24));
+                            return ` (${days > 0 ? days : 0} days left)`;
+                          })()}
+                        </span>
+                      </div>
+                    </>
+                  )}
+
                   <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid var(--divider-soft)', paddingBottom: '12px' }}>
                     <span className="caption mute">Active Workspace</span>
                     <span className="body-sm font-medium" style={{ color: 'var(--ink)' }}>{activeWorkspace?.name || 'Personal Workspace'}</span>
                   </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                    <span className="caption mute">Designated Role</span>
-                    <span className="body-sm font-medium" style={{ color: 'var(--mute)' }}>
-                      {currentUser?.email === OWNER_EMAIL ? '👑 System Owner' : '💼 Agency Associate'}
-                    </span>
-                  </div>
+                  {currentUser?.email === OWNER_EMAIL && (
+                    <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                      <span className="caption mute">Designated Role</span>
+                      <span className="body-sm font-medium" style={{ color: 'var(--mute)' }}>
+                        👑 System Owner
+                      </span>
+                    </div>
+                  )}
                 </div>
               </div>
 
@@ -2414,6 +2446,21 @@ export default function Dashboard() {
     </div>
   )
 }
+
+      {showAppealModal && selectedAppealReq && (
+        <EmailContactModal
+          isOpen={showAppealModal}
+          onClose={() => {
+            setShowAppealModal(false);
+            setSelectedAppealReq(null);
+          }}
+          email={OWNER_EMAIL || 'support@agencyclientportal.com'}
+          title="Appeal Subscription Rejection"
+          description={`Appeal the rejection of your upgrade request for the ${selectedAppealReq.plan} tier.`}
+          subject="Appeal Subscription Rejection"
+          body={`Hello,\n\nmy UPI transaction reference ${selectedAppealReq.transaction_id} for plan ${selectedAppealReq.plan} was rejected.\n\nI believe this was a mistake because...\n\n[Explain details here]`}
+        />
+      )}
           </div>
         </div>
       </div>

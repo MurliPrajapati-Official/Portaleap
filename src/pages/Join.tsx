@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { db } from '../lib/db';
 import { supabase } from '../lib/supabase';
@@ -7,12 +7,12 @@ import { Mail, Eye, EyeOff, Sparkles, CheckCircle2 } from 'lucide-react';
 export default function Join() {
   const [searchParams] = useSearchParams();
   const email = searchParams.get('email') || '';
-  const name = searchParams.get('name') || '';
   const role = searchParams.get('role') || 'Member';
   const workspaceId = searchParams.get('ws') || '';
 
   const navigate = useNavigate();
 
+  const [currentUser, setCurrentUser] = useState<any>(null);
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
@@ -23,7 +23,18 @@ export default function Join() {
     if (!email) {
       alert("Invalid or missing invitation link.");
       navigate('/');
+      return;
     }
+
+    async function checkUser() {
+      try {
+        const user = await db.getUser();
+        setCurrentUser(user);
+      } catch (err) {
+        console.error("Failed to check user:", err);
+      }
+    }
+    checkUser();
   }, [email, navigate]);
 
   const handleRegisterJoin = async (e: React.FormEvent) => {
@@ -39,53 +50,77 @@ export default function Join() {
     }
 
     try {
+      let activeUser = currentUser;
+
       if (!supabase) {
         // Mock Auth Flow
+        // Log in mock user or sign up
+        const targetEmail = activeUser ? activeUser.email : email;
         localStorage.setItem('mock_is_logged_in', 'true');
-        await db.activateTeamMember(email);
-
-        // Add to activities
-        await db.addActivityLog({
-          event: `New colleague ${name} (${email}) accepted roster invitation and joined team`,
-          type: 'invite',
-          workspace_id: workspaceId || undefined
-        });
-
-        setSuccessMsg('Account created successfully! Redirecting...');
-        setTimeout(() => {
-          navigate('/dashboard');
-        }, 1200);
-        return;
+        localStorage.setItem('mock_user_email', targetEmail);
+        
+        // Calling getUser will auto-create user in mockDb if not exists
+        const mockUser = await db.getUser();
+        activeUser = mockUser;
+      } else {
+        // Supabase Flow
+        if (activeUser) {
+          // Verify password for currently logged-in account
+          const { error: signInError } = await supabase.auth.signInWithPassword({
+            email: activeUser.email,
+            password: password
+          });
+          if (signInError) {
+            throw new Error("Incorrect account password. Please enter the correct password for your currently logged-in account.");
+          }
+        } else {
+          // User is not logged in, attempt to log in as invited email
+          const { data: signInData, error: signInError } = await supabase.auth.signInWithPassword({
+            email: email,
+            password: password
+          });
+          
+          if (signInError) {
+            if (signInError.message.includes('Invalid login credentials') || signInError.message.includes('User not found')) {
+              // Sign up new user
+              const { data: signUpData, error: signUpError } = await supabase.auth.signUp({
+                email: email,
+                password: password
+              });
+              if (signUpError) throw signUpError;
+              activeUser = signUpData.user ? { id: signUpData.user.id, email: signUpData.user.email } : null;
+            } else {
+              throw signInError;
+            }
+          } else {
+            activeUser = signInData.user ? { id: signInData.user.id, email: signInData.user.email } : null;
+          }
+        }
       }
 
-      // Supabase Sign Up Flow
-      const { data, error } = await supabase.auth.signUp({
-        email,
-        password,
-      });
+      if (!activeUser) {
+        throw new Error("Unable to resolve authenticated session.");
+      }
 
-      if (error) throw error;
-
-      await db.activateTeamMember(email);
+      // Accept invitation in the workspace members table
+      await db.acceptWorkspaceInvite(workspaceId, email, activeUser.email, activeUser.id);
 
       // Add activity log
       await db.addActivityLog({
-        event: `New colleague ${name} (${email}) accepted roster invitation and joined team`,
+        event: `Colleague ${activeUser.email} accepted invitation and joined team workspace as ${role}`,
         type: 'invite',
         workspace_id: workspaceId || undefined
       });
 
-      if (data.session) {
-        setSuccessMsg('Invitation accepted! Account set up complete.');
-        setTimeout(() => {
-          navigate('/dashboard');
-        }, 1200);
-      } else {
-        setSuccessMsg('Account registration successful! Please verify your email inbox to activate.');
-      }
+      setSuccessMsg('Invitation accepted successfully! Redirecting...');
+      setTimeout(() => {
+        navigate('/dashboard');
+        window.location.reload();
+      }, 1500);
+
     } catch (err: any) {
-      console.error('Registration/Join Error:', err);
-      setErrorMsg(err.message || 'Failed to complete registration. Please try again.');
+      console.error('Join Error:', err);
+      setErrorMsg(err.message || 'Failed to accept invitation. Please verify your credentials and try again.');
     } finally {
       setIsLoading(false);
     }
@@ -108,7 +143,7 @@ export default function Join() {
           boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.7)'
         }}
       >
-        <div style={{ marginBottom: '28px', textAlign: 'center' }}>
+        <div style={{ marginBottom: '24px', textAlign: 'center' }}>
           <span style={{ 
             background: 'rgba(59, 158, 255, 0.1)', 
             color: 'var(--accent-blue)', 
@@ -126,9 +161,27 @@ export default function Join() {
           }}>
             <Sparkles size={10} /> Team Invitation
           </span>
-          <h2 className="heading-md" style={{ fontSize: '26px', letterSpacing: '-0.5px', marginBottom: '8px' }}>Join AgencyFlow</h2>
-          <p className="caption mute">You have been invited by your administrator to join the team roster.</p>
+          <h2 className="heading-md" style={{ fontSize: '26px', letterSpacing: '-0.5px', marginBottom: '8px' }}>Join Team Workspace</h2>
+          <p className="caption mute">Verify credentials to accept invitation and join the workspace roster.</p>
         </div>
+
+        {currentUser && (
+          <div style={{
+            background: 'rgba(59, 158, 255, 0.06)',
+            border: '1px solid rgba(59, 158, 255, 0.15)',
+            borderRadius: '8px',
+            padding: '10px 14px',
+            marginBottom: '16px',
+            fontSize: '12px',
+            color: 'var(--accent-blue)',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '8px'
+          }}>
+            <span>👤</span>
+            <span>Currently logged in as: <strong>{currentUser.email}</strong></span>
+          </div>
+        )}
 
         {errorMsg && (
           <div style={{ background: 'rgba(255, 32, 71, 0.08)', border: '1px solid rgba(255, 32, 71, 0.2)', padding: '10px 14px', borderRadius: '8px', marginBottom: '16px', color: 'var(--accent-red)', display: 'flex', gap: '8px' }} className="caption">
@@ -146,18 +199,12 @@ export default function Join() {
 
         <form onSubmit={handleRegisterJoin} style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-            <label className="caption mute font-medium">Invited Email Address</label>
+            <label className="caption mute font-medium">
+              {currentUser ? 'Invited Under Email' : 'Your Email Address'}
+            </label>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', background: 'rgba(255,255,255,0.01)', border: '1px solid var(--hairline)', padding: '10px 14px', borderRadius: '8px', color: 'var(--mute)', fontSize: '14px' }}>
               <Mail size={14} />
-              <span>{email}</span>
-            </div>
-          </div>
-
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-            <label className="caption mute font-medium">Full Name</label>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', background: 'rgba(255,255,255,0.01)', border: '1px solid var(--hairline)', padding: '10px 14px', borderRadius: '8px', color: 'var(--mute)', fontSize: '14px' }}>
-              <span>👤</span>
-              <span>{name}</span>
+              <span>{currentUser ? email : email}</span>
             </div>
           </div>
 
@@ -170,12 +217,14 @@ export default function Join() {
           </div>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-            <label className="caption mute font-medium">Configure Password</label>
+            <label className="caption mute font-medium">
+              {currentUser ? 'Confirm Account Password' : 'Enter Account Password'}
+            </label>
             <div style={{ position: 'relative' }}>
               <input 
                 type={showPassword ? 'text' : 'password'} 
                 className="text-input" 
-                placeholder="Set account password" 
+                placeholder={currentUser ? "Password for logged-in account" : "Enter your password"} 
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 disabled={isLoading}
@@ -190,6 +239,11 @@ export default function Join() {
                 {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
               </button>
             </div>
+            <span style={{ fontSize: '11px', color: 'var(--mute)' }}>
+              {currentUser 
+                ? 'Type your password to confirm joining this team.' 
+                : 'If you do not have an account, this will create one for you.'}
+            </span>
           </div>
 
           <button 
@@ -198,7 +252,7 @@ export default function Join() {
             disabled={isLoading}
             style={{ height: '42px', marginTop: '8px' }}
           >
-            {isLoading ? 'Setting up Profile...' : 'Complete Profile & Accept Invite'}
+            {isLoading ? 'Processing Invitation...' : 'Accept Invitation & Join'}
           </button>
         </form>
       </div>

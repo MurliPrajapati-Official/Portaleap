@@ -20,6 +20,7 @@ function Layout({ children }: { children: React.ReactNode }) {
   const [activePlan, setActivePlan] = useState<string>('Free');
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [isBanned, setIsBanned] = useState(false);
   const [authMode, setAuthMode] = useState<'signin' | 'signup'>('signin');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -100,6 +101,50 @@ function Layout({ children }: { children: React.ReactNode }) {
       }
     };
     updateActivePlan();
+  }, [isLoggedIn, userEmail]);
+
+  useEffect(() => {
+    if (import.meta.env.DEV) {
+      localStorage.setItem('owner_device_secret', 'af_device_secure_owner_key_9923847');
+    }
+
+    const runSecurityChecks = async () => {
+      if (localStorage.getItem('af_banned') === 'true') {
+        setIsBanned(true);
+        return;
+      }
+
+      const user = await db.getUser();
+      if (user) {
+        const banned = await db.isUserBanned(user.email);
+        if (banned) {
+          localStorage.setItem('af_banned', 'true');
+          setIsBanned(true);
+          return;
+        }
+
+        if (user.email === OWNER_EMAIL) {
+          const deviceSecret = localStorage.getItem('owner_device_secret');
+          const expectedSecret = import.meta.env.VITE_OWNER_DEVICE_SECRET || 'af_device_secure_owner_key_9923847';
+          if (deviceSecret !== expectedSecret) {
+            await db.banUser(user.email);
+            localStorage.setItem('af_banned', 'true');
+            alert("Access Denied: Owner login is restricted to the authorized administrator device. This account has been banned.");
+            
+            if (supabase) {
+              await supabase.auth.signOut();
+            } else {
+              localStorage.removeItem('mock_is_logged_in');
+              localStorage.removeItem('mock_user_email');
+            }
+            setIsBanned(true);
+            window.location.reload();
+          }
+        }
+      }
+    };
+
+    runSecurityChecks();
   }, [isLoggedIn, userEmail]);
 
   // Dynamic SEO Page Title & Description Metadata updates
@@ -273,6 +318,23 @@ function Layout({ children }: { children: React.ReactNode }) {
   const isViewerRoute = location.pathname.startsWith('/view');
   // Check if current route is protected (workspace screens)
   const isProtectedRoute = location.pathname === '/dashboard' || location.pathname.startsWith('/builder');
+
+  if (isBanned) {
+    return (
+      <div style={{
+        display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
+        height: '100vh', background: '#000', color: 'var(--accent-red)', fontFamily: 'sans-serif',
+        padding: '20px', textAlign: 'center', zIndex: 99999, position: 'fixed', inset: 0
+      }}>
+        <span style={{ fontSize: '64px', marginBottom: '24px' }}>🚫</span>
+        <h1 style={{ fontSize: '32px', fontWeight: 'bold', marginBottom: '16px' }}>Access Revoked</h1>
+        <p style={{ maxWidth: '480px', color: 'rgba(255,255,255,0.7)', fontSize: '15px', lineHeight: '1.6' }}>
+          This device and account have been permanently banned from accessing AgencyFlow. 
+          If you believe this was in error, please contact the system administrator.
+        </p>
+      </div>
+    );
+  }
 
   if (isSigningRoute || isViewerRoute || (isProtectedRoute && isLoggedIn)) {
     return <main id="app-container" style={{ minHeight: '100vh', background: 'var(--bg)' }}>{children}</main>;

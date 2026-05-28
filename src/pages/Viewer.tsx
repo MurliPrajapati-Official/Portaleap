@@ -125,7 +125,9 @@ export default function Viewer() {
             margin: '0 auto', 
             color: 'black', 
             overflow: 'hidden',
-            boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.5)'
+            boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.5)',
+            // @ts-ignore
+            '--doc-aspect-ratio': `${docDimensions.width} / ${docDimensions.height}`
           }}
         >
         {document.file_url ? (
@@ -198,16 +200,22 @@ export default function Viewer() {
         {tags.map(tag => {
           const value = responses[tag.id] || '';
           
+          // Calculate percentage-based positioning for perfect print & screen scaling
+          const pctLeft = `${(tag.x / docDimensions.width) * 100}%`;
+          const pctTop = `${(tag.y / docDimensions.height) * 100}%`;
+          const pctWidth = `${(tag.width / docDimensions.width) * 100}%`;
+          const pctHeight = `${(tag.height / docDimensions.height) * 100}%`;
+          
           if (tag.type === 'logo') {
             return (
               <div 
                 key={tag.id} 
                 className="client-field-input" 
                 style={{ 
-                  left: tag.x, 
-                  top: tag.y, 
-                  width: tag.width, 
-                  height: tag.height,
+                  left: pctLeft, 
+                  top: pctTop, 
+                  width: pctWidth, 
+                  height: pctHeight,
                   border: 'none',
                   background: 'transparent',
                   cursor: 'default',
@@ -230,10 +238,10 @@ export default function Viewer() {
                 key={tag.id} 
                 className="client-field-input" 
                 style={{ 
-                  left: tag.x, 
-                  top: tag.y, 
-                  width: tag.width, 
-                  height: tag.height,
+                  left: pctLeft, 
+                  top: pctTop, 
+                  width: pctWidth, 
+                  height: pctHeight,
                   border: 'none',
                   background: 'transparent',
                   cursor: 'default',
@@ -263,10 +271,10 @@ export default function Viewer() {
                 key={tag.id} 
                 className="client-field-input" 
                 style={{ 
-                  left: tag.x, 
-                  top: tag.y, 
-                  width: tag.width, 
-                  height: tag.height,
+                  left: pctLeft, 
+                  top: pctTop, 
+                  width: pctWidth, 
+                  height: pctHeight,
                   border: value ? '1px solid rgba(17, 255, 153, 0.3)' : '1px dashed rgba(255, 128, 31, 0.4)',
                   background: value ? 'rgba(17, 255, 153, 0.05)' : 'rgba(255, 128, 31, 0.03)',
                   cursor: 'default',
@@ -290,10 +298,10 @@ export default function Viewer() {
                 key={tag.id} 
                 className="client-field-input" 
                 style={{ 
-                  left: tag.x, 
-                  top: tag.y, 
-                  width: tag.width, 
-                  height: tag.height,
+                  left: pctLeft, 
+                  top: pctTop, 
+                  width: pctWidth, 
+                  height: pctHeight,
                   border: isChecked ? '1px solid rgba(17, 255, 153, 0.4)' : '1px dashed rgba(0, 0, 0, 0.15)',
                   background: isChecked ? 'rgba(17, 255, 153, 0.05)' : 'rgba(0, 0, 0, 0.02)',
                   borderRadius: '4px',
@@ -317,10 +325,10 @@ export default function Viewer() {
                 key={tag.id} 
                 style={{ 
                   position: 'absolute',
-                  left: tag.x, 
-                  top: tag.y, 
-                  width: tag.width, 
-                  height: tag.height,
+                  left: pctLeft, 
+                  top: pctTop, 
+                  width: pctWidth, 
+                  height: pctHeight,
                   background: '#ffffff',
                   border: 'none',
                   zIndex: 9,
@@ -340,10 +348,10 @@ export default function Viewer() {
                 key={tag.id} 
                 style={{ 
                   position: 'absolute',
-                  left: tag.x, 
-                  top: tag.y, 
-                  width: tag.width, 
-                  height: tag.height,
+                  left: pctLeft, 
+                  top: pctTop, 
+                  width: pctWidth, 
+                  height: pctHeight,
                   border: 'none',
                   background: 'transparent',
                   display: 'flex',
@@ -370,10 +378,10 @@ export default function Viewer() {
                 key={tag.id} 
                 className="client-field-input" 
                 style={{ 
-                  left: tag.x, 
-                  top: tag.y, 
-                  width: tag.width, 
-                  height: tag.height,
+                  left: pctLeft, 
+                  top: pctTop, 
+                  width: pctWidth, 
+                  height: pctHeight,
                   border: value ? '1px solid rgba(0, 0, 0, 0.08)' : '1px dashed rgba(255, 128, 31, 0.4)',
                   background: value ? 'rgba(255, 255, 255, 0.8)' : 'rgba(255, 128, 31, 0.03)',
                   padding: '4px 8px',

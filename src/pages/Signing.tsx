@@ -342,16 +342,21 @@ export default function Signing() {
           )}
 
           {tags.map(tag => {
+            const pctLeft = `${(tag.x / docDimensions.width) * 100}%`;
+            const pctTop = `${(tag.y / docDimensions.height) * 100}%`;
+            const pctWidth = `${(tag.width / docDimensions.width) * 100}%`;
+            const pctHeight = `${(tag.height / docDimensions.height) * 100}%`;
+
             if (tag.type === 'logo') {
               return (
                 <div 
                   key={tag.id} 
                   className="client-field-input" 
                   style={{ 
-                    left: tag.x, 
-                    top: tag.y, 
-                    width: tag.width, 
-                    height: tag.height,
+                    left: pctLeft, 
+                    top: pctTop, 
+                    width: pctWidth, 
+                    height: pctHeight,
                     border: 'none',
                     background: 'transparent',
                     display: 'flex',
@@ -377,10 +382,10 @@ export default function Signing() {
                   key={tag.id} 
                   className="client-field-input" 
                   style={{ 
-                    left: tag.x, 
-                    top: tag.y, 
-                    width: tag.width, 
-                    height: tag.height,
+                    left: pctLeft, 
+                    top: pctTop, 
+                    width: pctWidth, 
+                    height: pctHeight,
                     border: 'none',
                     background: 'transparent',
                     display: 'flex',
@@ -409,7 +414,7 @@ export default function Signing() {
                 <div
                   key={tag.id}
                   className="client-field-input signature-btn"
-                  style={{ left: tag.x, top: tag.y, width: tag.width, height: tag.height }}
+                  style={{ left: pctLeft, top: pctTop, width: pctWidth, height: pctHeight }}
                   onClick={() => openSignaturePad(tag.id)}
                 >
                   {hasSignature ? (
@@ -426,10 +431,10 @@ export default function Signing() {
                   key={tag.id} 
                   className="client-field-input" 
                   style={{ 
-                    left: tag.x, 
-                    top: tag.y, 
-                    width: tag.width, 
-                    height: tag.height,
+                    left: pctLeft, 
+                    top: pctTop, 
+                    width: pctWidth, 
+                    height: pctHeight,
                     cursor: 'pointer',
                     display: 'flex',
                     alignItems: 'center',
@@ -451,7 +456,7 @@ export default function Signing() {
               );
             } else if (tag.type === 'date') {
               return (
-                <div key={tag.id} className="client-field-input" style={{ left: tag.x, top: tag.y, width: tag.width, height: tag.height, padding: '4px 6px' }}>
+                <div key={tag.id} className="client-field-input" style={{ left: pctLeft, top: pctTop, width: pctWidth, height: pctHeight, padding: '4px 6px' }}>
                   <input
                     type="date"
                     onChange={(e) => handleInputChange(tag.id, e.target.value)}
@@ -465,10 +470,10 @@ export default function Signing() {
                   key={tag.id} 
                   style={{ 
                     position: 'absolute',
-                    left: tag.x, 
-                    top: tag.y, 
-                    width: tag.width, 
-                    height: tag.height,
+                    left: pctLeft, 
+                    top: pctTop, 
+                    width: pctWidth, 
+                    height: pctHeight,
                     background: '#ffffff',
                     border: 'none',
                     zIndex: 9,
@@ -488,10 +493,10 @@ export default function Signing() {
                   key={tag.id} 
                   style={{ 
                     position: 'absolute',
-                    left: tag.x, 
-                    top: tag.y, 
-                    width: tag.width, 
-                    height: tag.height,
+                    left: pctLeft, 
+                    top: pctTop, 
+                    width: pctWidth, 
+                    height: pctHeight,
                     border: 'none',
                     background: 'transparent',
                     display: 'flex',
@@ -517,7 +522,7 @@ export default function Signing() {
               const label = parts[1] || 'Custom Field';
               const placeholder = parts[2] || `Enter ${label}...`;
               return (
-                <div key={tag.id} className="client-field-input" style={{ left: tag.x, top: tag.y, width: tag.width, height: tag.height }}>
+                <div key={tag.id} className="client-field-input" style={{ left: pctLeft, top: pctTop, width: pctWidth, height: pctHeight }}>
                   <input
                     type="text"
                     placeholder={placeholder}
@@ -527,7 +532,7 @@ export default function Signing() {
               );
             } else {
               return (
-                <div key={tag.id} className="client-field-input" style={{ left: tag.x, top: tag.y, width: tag.width, height: tag.height }}>
+                <div key={tag.id} className="client-field-input" style={{ left: pctLeft, top: pctTop, width: pctWidth, height: pctHeight }}>
                   <input
                     type="text"
                     placeholder={tag.type.charAt(0).toUpperCase() + tag.type.slice(1)}

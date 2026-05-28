@@ -619,8 +619,21 @@ button {
     box-shadow: none !important;
   }
 
-  /* Target completed document sheet to fit paper perfectly */
+  /* Reset scrollable container to allow full print layout */
+  .scrollable-wrapper {
+    overflow: visible !important;
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  /* Target completed document sheet to fit paper perfectly preserving proportions */
   #completed-document-viewer {
+    width: 100% !important;
+    max-width: 100% !important;
+    height: auto !important;
+    aspect-ratio: var(--doc-aspect-ratio, 640/900) !important;
+    max-height: 98vh !important;
     margin: 0 auto !important;
     box-shadow: none !important;
     border: none !important;
@@ -635,6 +648,8 @@ button {
   /* Fit canvas seamlessly on printable sheet */
   #completed-document-viewer canvas {
     box-shadow: none !important;
+    width: 100% !important;
+    height: 100% !important;
   }
 
   /* Strip borders, backgrounds, and shadows from overlays for a clean, natural ink-on-paper look */

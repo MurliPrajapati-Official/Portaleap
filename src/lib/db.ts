@@ -734,7 +734,43 @@ class SupabaseDatabase {
   // Workspaces support
   async getWorkspaces(): Promise<Workspace[]> {
     if (!supabase) return mockDb.getWorkspaces();
-    const { data, error } = await supabase.from('workspaces').select('*');
+    const user = await this.getUser();
+    if (!user) return [];
+
+    // Query workspaces where the user is an active member
+    const { data: memberships, error: err1 } = await supabase
+      .from('workspace_members')
+      .select('workspace_id')
+      .eq('email', user.email)
+      .eq('status', 'Active');
+
+    if (err1) throw err1;
+
+    const wsIds = new Set<string>();
+    if (memberships) {
+      memberships.forEach((m: any) => wsIds.add(m.workspace_id));
+    }
+
+    // Also include workspaces owned by the user
+    const { data: owned, error: err2 } = await supabase
+      .from('workspaces')
+      .select('id')
+      .eq('owner_id', user.id);
+
+    if (err2) throw err2;
+    
+    if (owned) {
+      owned.forEach((w: any) => wsIds.add(w.id));
+    }
+
+    if (wsIds.size === 0) return [];
+
+    // Fetch the workspaces corresponding to those IDs
+    const { data, error } = await supabase
+      .from('workspaces')
+      .select('*')
+      .in('id', Array.from(wsIds));
+
     if (error) throw error;
     return data || [];
   }

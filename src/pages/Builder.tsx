@@ -163,6 +163,96 @@ export default function Builder() {
     setTags([...tags, newTag]);
   };
 
+  // Keyboard controls & click-to-add placement system
+  const addTagDirectly = (type: string) => {
+    if (!id) return;
+
+    const canvas = window.document.getElementById('builder-document');
+    const canvasContainer = window.document.getElementById('builder-canvas-container');
+
+    let x = 100;
+    let y = 100;
+
+    if (canvas && canvasContainer) {
+      const scrollTop = canvasContainer.scrollTop;
+      const scrollLeft = canvasContainer.scrollLeft;
+      const height = canvasContainer.clientHeight;
+      const width = canvasContainer.clientWidth;
+
+      // Position the tag exactly at the center of the user's current scroll viewport
+      x = Math.max(20, Math.min(scrollLeft + width / 2 - 75, docDimensions.width - 170));
+      y = Math.max(20, Math.min(scrollTop + height / 2 - 20, docDimensions.height - 60));
+    }
+
+    // Offset position iteratively if another tag sits precisely at this coordinate
+    while (tags.some(t => Math.abs(t.x - x) < 5 && Math.abs(t.y - y) < 5)) {
+      x += 15;
+      y += 15;
+    }
+
+    const newTag: Tag = {
+      id: `temp_${Date.now()}`,
+      document_id: id,
+      type, x, y, width: 150, height: 40, page: 1
+    };
+
+    setTags(prev => [...prev, newTag]);
+    setSelectedTagId(newTag.id); // Autofocus newly placed tag for keyboard arrow nudges
+  };
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (!selectedTagId) return;
+
+      const activeEl = window.document.activeElement;
+      if (activeEl && (activeEl.tagName === 'INPUT' || activeEl.tagName === 'TEXTAREA' || activeEl.tagName === 'SELECT')) {
+        return;
+      }
+
+      const tag = tags.find(t => t.id === selectedTagId);
+      if (!tag) return;
+
+      const step = e.shiftKey ? 10 : 2; // Shift key boosts speed (10px nudge) for fast positioning
+      let moved = false;
+      let newX = tag.x;
+      let newY = tag.y;
+
+      const canvas = window.document.getElementById('builder-document');
+      const rect = canvas ? canvas.getBoundingClientRect() : { width: docDimensions.width, height: docDimensions.height };
+
+      if (e.key === 'ArrowUp') {
+        newY = Math.max(0, tag.y - step);
+        moved = true;
+        e.preventDefault();
+      } else if (e.key === 'ArrowDown') {
+        newY = Math.min(rect.height - tag.height, tag.y + step);
+        moved = true;
+        e.preventDefault();
+      } else if (e.key === 'ArrowLeft') {
+        newX = Math.max(0, tag.x - step);
+        moved = true;
+        e.preventDefault();
+      } else if (e.key === 'ArrowRight') {
+        newX = Math.min(rect.width - tag.width, tag.x + step);
+        moved = true;
+        e.preventDefault();
+      } else if (e.key === 'Delete' || e.key === 'Backspace') {
+        removeTag(selectedTagId);
+        setSelectedTagId(null);
+        e.preventDefault();
+      }
+
+      if (moved) {
+        setTags(prev => prev.map(t => t.id === selectedTagId ? { ...t, x: newX, y: newY } : t));
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [selectedTagId, tags, docDimensions]);
+
   const removeTag = (tagId: string) => {
     setTags(tags.filter(t => t.id !== tagId));
   };
@@ -362,17 +452,17 @@ export default function Builder() {
       <div className="builder-layout">
         <div className="builder-sidebar">
           <h3 className="heading-sm">Smart Tags</h3>
-          <p className="caption mute mb-md">Drag these fields onto the document.</p>
+          <p className="caption mute mb-md">Click or drag these fields to place them.</p>
           
           <div className="tag-tools" style={{ flex: 1, overflowY: 'auto', paddingRight: '4px' }}>
-            <div className="draggable-tag" draggable onDragStart={(e) => handleDragStart(e, 'signature')}>Signature Field</div>
-            <div className="draggable-tag" draggable onDragStart={(e) => handleDragStart(e, 'name')}>Full Name</div>
-            <div className="draggable-tag" draggable onDragStart={(e) => handleDragStart(e, 'date')}>Date</div>
-            <div className="draggable-tag" draggable onDragStart={(e) => handleDragStart(e, 'email')}>Email Address</div>
-            <div className="draggable-tag" draggable onDragStart={(e) => handleDragStart(e, 'checkbox')}>Checkbox</div>
-            <div className="draggable-tag" draggable onDragStart={(e) => handleDragStart(e, 'initials')}>Initials</div>
-            <div className="draggable-tag" draggable onDragStart={(e) => handleDragStart(e, 'phone')}>Phone Number</div>
-            <div className="draggable-tag" draggable onDragStart={(e) => handleDragStart(e, 'company')}>Company Name</div>
+            <div className="draggable-tag" draggable onDragStart={(e) => handleDragStart(e, 'signature')} onClick={() => addTagDirectly('signature')} title="Click or drag to add to document" style={{ cursor: 'pointer' }}>Signature Field</div>
+            <div className="draggable-tag" draggable onDragStart={(e) => handleDragStart(e, 'name')} onClick={() => addTagDirectly('name')} title="Click or drag to add to document" style={{ cursor: 'pointer' }}>Full Name</div>
+            <div className="draggable-tag" draggable onDragStart={(e) => handleDragStart(e, 'date')} onClick={() => addTagDirectly('date')} title="Click or drag to add to document" style={{ cursor: 'pointer' }}>Date</div>
+            <div className="draggable-tag" draggable onDragStart={(e) => handleDragStart(e, 'email')} onClick={() => addTagDirectly('email')} title="Click or drag to add to document" style={{ cursor: 'pointer' }}>Email Address</div>
+            <div className="draggable-tag" draggable onDragStart={(e) => handleDragStart(e, 'checkbox')} onClick={() => addTagDirectly('checkbox')} title="Click or drag to add to document" style={{ cursor: 'pointer' }}>Checkbox</div>
+            <div className="draggable-tag" draggable onDragStart={(e) => handleDragStart(e, 'initials')} onClick={() => addTagDirectly('initials')} title="Click or drag to add to document" style={{ cursor: 'pointer' }}>Initials</div>
+            <div className="draggable-tag" draggable onDragStart={(e) => handleDragStart(e, 'phone')} onClick={() => addTagDirectly('phone')} title="Click or drag to add to document" style={{ cursor: 'pointer' }}>Phone Number</div>
+            <div className="draggable-tag" draggable onDragStart={(e) => handleDragStart(e, 'company')} onClick={() => addTagDirectly('company')} title="Click or drag to add to document" style={{ cursor: 'pointer' }}>Company Name</div>
             
             {ownerPlan !== 'Free' && (
               <>
@@ -380,7 +470,9 @@ export default function Builder() {
                   className="draggable-tag" 
                   draggable 
                   onDragStart={(e) => handleDragStart(e, 'logo')} 
-                  style={{ borderColor: 'rgba(255, 128, 31, 0.4)', background: 'rgba(255, 128, 31, 0.05)', color: 'var(--accent-orange)' }}
+                  onClick={() => addTagDirectly('logo')}
+                  title="Click or drag to add to document"
+                  style={{ borderColor: 'rgba(255, 128, 31, 0.4)', background: 'rgba(255, 128, 31, 0.05)', color: 'var(--accent-orange)', cursor: 'pointer' }}
                 >
                   🖼️ Agency Logo
                 </div>
@@ -388,7 +480,9 @@ export default function Builder() {
                   className="draggable-tag" 
                   draggable 
                   onDragStart={(e) => handleDragStart(e, 'branding_email')} 
-                  style={{ borderColor: 'rgba(255, 128, 31, 0.4)', background: 'rgba(255, 128, 31, 0.05)', color: 'var(--accent-orange)' }}
+                  onClick={() => addTagDirectly('branding_email')}
+                  title="Click or drag to add to document"
+                  style={{ borderColor: 'rgba(255, 128, 31, 0.4)', background: 'rgba(255, 128, 31, 0.05)', color: 'var(--accent-orange)', cursor: 'pointer' }}
                 >
                   ✉️ Agency Email
                 </div>
@@ -403,7 +497,9 @@ export default function Builder() {
                   className="draggable-tag" 
                   draggable 
                   onDragStart={(e) => handleDragStart(e, 'whiteout')} 
-                  style={{ borderColor: 'rgba(59, 158, 255, 0.4)', background: 'rgba(59, 158, 255, 0.05)', color: 'var(--accent-blue)' }}
+                  onClick={() => addTagDirectly('whiteout')}
+                  title="Click or drag to add to document"
+                  style={{ borderColor: 'rgba(59, 158, 255, 0.4)', background: 'rgba(59, 158, 255, 0.05)', color: 'var(--accent-blue)', cursor: 'pointer' }}
                 >
                   ⬜ Eraser Block
                 </div>
@@ -411,7 +507,9 @@ export default function Builder() {
                   className="draggable-tag" 
                   draggable 
                   onDragStart={(e) => handleDragStart(e, 'text_overlay:Double click to edit:14:Arial:false:false')} 
-                  style={{ borderColor: 'rgba(59, 158, 255, 0.4)', background: 'rgba(59, 158, 255, 0.05)', color: 'var(--accent-blue)' }}
+                  onClick={() => addTagDirectly('text_overlay:Double click to edit:14:Arial:false:false')}
+                  title="Click or drag to add to document"
+                  style={{ borderColor: 'rgba(59, 158, 255, 0.4)', background: 'rgba(59, 158, 255, 0.05)', color: 'var(--accent-blue)', cursor: 'pointer' }}
                 >
                   ✍️ Text Block
                 </div>
@@ -425,7 +523,9 @@ export default function Builder() {
                     className="draggable-tag"
                     draggable
                     onDragStart={(e) => handleDragStart(e, `custom_tag:${t.name}:${t.placeholder}`)}
-                    style={{ borderColor: 'rgba(17, 255, 153, 0.4)', background: 'rgba(17, 255, 153, 0.03)', color: 'var(--accent-green)' }}
+                    onClick={() => addTagDirectly(`custom_tag:${t.name}:${t.placeholder}`)}
+                    title="Click or drag to add to document"
+                    style={{ borderColor: 'rgba(17, 255, 153, 0.4)', background: 'rgba(17, 255, 153, 0.03)', color: 'var(--accent-green)', cursor: 'pointer' }}
                   >
                     🏷️ {t.name}
                   </div>

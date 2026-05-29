@@ -580,9 +580,22 @@ export default function Dashboard() {
                 onChange={async (e) => {
                   const val = e.target.value;
                   if (val === '__new__') {
+                    const isOwner = currentUser?.email === OWNER_EMAIL;
+                    if (currentPlan !== 'Agency' && !isOwner) {
+                      alert("Upgrade Required: Creating multiple workspaces is an Agency tier feature. Please upgrade your subscription plan.");
+                      e.target.value = activeWorkspace?.id || '';
+                      return;
+                    }
                     const name = prompt("Enter new workspace name:");
                     if (name?.trim()) {
-                      await db.createWorkspace(name.trim());
+                      try {
+                        await db.createWorkspace(name.trim());
+                      } catch (err: any) {
+                        alert(err.message || "Failed to create workspace.");
+                        e.target.value = activeWorkspace?.id || '';
+                      }
+                    } else {
+                      e.target.value = activeWorkspace?.id || '';
                     }
                   } else {
                     await db.switchWorkspace(val);

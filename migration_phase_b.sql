@@ -104,6 +104,14 @@ CREATE POLICY "Workspace Admins/Owners can delete members" ON workspace_members
 CREATE POLICY "Public read workspace subscriptions" ON workspace_subscriptions
   FOR SELECT USING (true);
 
+CREATE POLICY "System admins can manage workspace subscriptions" ON workspace_subscriptions
+  FOR ALL USING (
+    EXISTS (
+      SELECT 1 FROM system_admins
+      WHERE system_admins.email = auth.jwt() ->> 'email'
+    )
+  );
+
 -- 9b. RLS Policies for System Admins Table
 CREATE POLICY "Authenticated users can select system admins" ON system_admins
   FOR SELECT TO authenticated USING (true);

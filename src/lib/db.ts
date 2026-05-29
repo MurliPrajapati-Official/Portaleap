@@ -235,6 +235,17 @@ class MockDatabase {
   async createWorkspace(name: string): Promise<Workspace> {
     const user = await this.getUser();
     if (!user) throw new Error("Unauthenticated");
+    
+    // Enforce workspace creation limit: must be on Agency plan to create additional workspaces
+    const myOwnedWorkspaces = this.data.workspaces.filter((w: any) => w.owner_id === user.id);
+    if (myOwnedWorkspaces.length > 0) {
+      const plan = await this.getUserPlan(user.id);
+      const isOwner = user.email === OWNER_EMAIL;
+      if (plan !== 'Agency' && !isOwner) {
+        throw new Error("Upgrade Required: Creating multiple workspaces is an Agency tier feature. Please upgrade your subscription plan.");
+      }
+    }
+
     const wsId = this.genId('ws');
     const ws: Workspace = {
       id: wsId,
@@ -835,6 +846,17 @@ class SupabaseDatabase {
     if (!supabase) return mockDb.createWorkspace(name);
     const user = await this.getUser();
     if (!user) throw new Error("Unauthenticated");
+    
+    // Enforce workspace creation limit: must be on Agency plan to create additional workspaces
+    const wsList = await this.getWorkspaces();
+    const myOwnedWorkspaces = wsList.filter(w => w.owner_id === user.id);
+    if (myOwnedWorkspaces.length > 0) {
+      const plan = await this.getUserPlan(user.id);
+      const isOwner = user.email === OWNER_EMAIL;
+      if (plan !== 'Agency' && !isOwner) {
+        throw new Error("Upgrade Required: Creating multiple workspaces is an Agency tier feature. Please upgrade your subscription plan.");
+      }
+    }
     
     const { data, error } = await supabase.from('workspaces').insert({
       name,

@@ -28,7 +28,8 @@ import {
   ChevronRight,
   LogOut,
   Home,
-  CreditCard
+  CreditCard,
+  AlertCircle
 } from 'lucide-react';
 
 
@@ -133,6 +134,12 @@ export default function Dashboard() {
   const [deleteEmailVerification, setDeleteEmailVerification] = useState('');
   const [isDeletingAccount, setIsDeletingAccount] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+
+  // Create Workspace Modal states
+  const [showCreateWorkspaceModal, setShowCreateWorkspaceModal] = useState(false);
+  const [newWorkspaceName, setNewWorkspaceName] = useState('');
+  const [isCreatingWorkspace, setIsCreatingWorkspace] = useState(false);
+  const [createWorkspaceError, setCreateWorkspaceError] = useState<string | null>(null);
 
   const handlePasswordChange = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -580,23 +587,9 @@ export default function Dashboard() {
                 onChange={async (e) => {
                   const val = e.target.value;
                   if (val === '__new__') {
-                    const isOwner = currentUser?.email === OWNER_EMAIL;
-                    if (currentPlan !== 'Agency' && !isOwner) {
-                      alert("Upgrade Required: Creating multiple workspaces is an Agency tier feature. Please upgrade your subscription plan.");
-                      e.target.value = activeWorkspace?.id || '';
-                      return;
-                    }
-                    const name = prompt("Enter new workspace name:");
-                    if (name?.trim()) {
-                      try {
-                        await db.createWorkspace(name.trim());
-                      } catch (err: any) {
-                        alert(err.message || "Failed to create workspace.");
-                        e.target.value = activeWorkspace?.id || '';
-                      }
-                    } else {
-                      e.target.value = activeWorkspace?.id || '';
-                    }
+                    // Reset select value so it doesn't stay selected on "+ Create Workspace"
+                    e.target.value = activeWorkspace?.id || '';
+                    setShowCreateWorkspaceModal(true);
                   } else {
                     await db.switchWorkspace(val);
                   }
@@ -608,9 +601,11 @@ export default function Dashboard() {
                     {w.name}
                   </option>
                 ))}
-                <option value="__new__" style={{ background: '#0a0a0c', color: 'var(--accent-blue)', fontWeight: 'bold' }}>
-                  + Create Workspace
-                </option>
+                {(currentPlan === 'Agency' || currentUser?.email === OWNER_EMAIL) && (
+                  <option value="__new__" style={{ background: '#0a0a0c', color: 'var(--accent-blue)', fontWeight: 'bold' }}>
+                    + Create Workspace
+                  </option>
+                )}
               </select>
             </div>
           </div>
@@ -2473,6 +2468,111 @@ export default function Dashboard() {
           subject="Appeal Subscription Rejection"
           body={`Hello,\n\nmy UPI transaction reference ${selectedAppealReq.transaction_id} for plan ${selectedAppealReq.plan} was rejected.\n\nI believe this was a mistake because...\n\n[Explain details here]`}
         />
+      )}
+
+      {/* CREATE WORKSPACE MODAL */}
+      {showCreateWorkspaceModal && (
+        <div className="modal-overlay" style={{ background: 'rgba(0,0,0,0.85)', backdropFilter: 'blur(16px)', zIndex: 9999 }} onClick={() => { setShowCreateWorkspaceModal(false); setNewWorkspaceName(''); setCreateWorkspaceError(null); }}>
+          <div
+            className="modal-card"
+            style={{
+              maxWidth: '420px',
+              padding: '32px',
+              position: 'relative',
+              background: 'rgba(10, 10, 12, 0.96)',
+              border: '1px solid rgba(255, 255, 255, 0.08)',
+              textAlign: 'left'
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              onClick={() => { setShowCreateWorkspaceModal(false); setNewWorkspaceName(''); setCreateWorkspaceError(null); }}
+              style={{ position: 'absolute', top: '20px', right: '20px', color: 'var(--mute)', display: 'flex', alignItems: 'center', justifyContent: 'center', width: '32px', height: '32px', borderRadius: '50%', background: 'rgba(255,255,255,0.03)', border: '1px solid var(--hairline)' }}
+              className="button-ghost"
+            >
+              <X size={16} />
+            </button>
+
+            <div style={{
+              background: 'rgba(59, 158, 255, 0.1)',
+              border: '1px solid rgba(59, 158, 255, 0.2)',
+              color: 'var(--accent-blue)',
+              width: '56px',
+              height: '56px',
+              borderRadius: '14px',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              margin: '0 0 20px'
+            }}>
+              <Layers size={24} />
+            </div>
+
+            <h3 className="heading-md" style={{ marginBottom: '8px', fontSize: '22px', letterSpacing: '-0.5px', color: 'var(--ink)' }}>
+              Create New Workspace
+            </h3>
+            <p className="caption mute mb-lg" style={{ lineHeight: '1.5' }}>
+              Workspaces isolate contracts, team rosters, and custom branding for different client divisions or organizations.
+            </p>
+
+            {createWorkspaceError && (
+              <div style={{ display: 'flex', gap: '8px', background: 'rgba(255, 32, 71, 0.08)', border: '1px solid rgba(255, 32, 71, 0.2)', padding: '10px 14px', borderRadius: '8px', marginBottom: '16px', color: 'var(--accent-red)' }} className="caption">
+                <AlertCircle size={16} style={{ flexShrink: 0, marginTop: '2px' }} />
+                <span>{createWorkspaceError}</span>
+              </div>
+            )}
+
+            <form onSubmit={async (e) => {
+              e.preventDefault();
+              if (!newWorkspaceName.trim()) return;
+              setIsCreatingWorkspace(true);
+              setCreateWorkspaceError(null);
+              try {
+                await db.createWorkspace(newWorkspaceName.trim());
+                setShowCreateWorkspaceModal(false);
+                setNewWorkspaceName('');
+              } catch (err: any) {
+                setCreateWorkspaceError(err.message || "Failed to create workspace.");
+              } finally {
+                setIsCreatingWorkspace(false);
+              }
+            }} style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                <label className="caption mute font-medium">Workspace Name</label>
+                <input
+                  type="text"
+                  className="text-input"
+                  placeholder="e.g. Acme Corp Portal"
+                  value={newWorkspaceName}
+                  onChange={(e) => setNewWorkspaceName(e.target.value)}
+                  disabled={isCreatingWorkspace}
+                  required
+                  autoFocus
+                  style={{ background: 'rgba(255,255,255,0.02)', borderColor: 'rgba(255,255,255,0.08)', width: '100%' }}
+                />
+              </div>
+
+              <div style={{ display: 'flex', gap: '12px', marginTop: '12px' }}>
+                <button
+                  type="button"
+                  onClick={() => { setShowCreateWorkspaceModal(false); setNewWorkspaceName(''); setCreateWorkspaceError(null); }}
+                  className="button-ghost"
+                  style={{ flex: 1, height: '40px' }}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="button-primary"
+                  disabled={isCreatingWorkspace || !newWorkspaceName.trim()}
+                  style={{ flex: 1, height: '40px' }}
+                >
+                  {isCreatingWorkspace ? 'Creating...' : 'Create Workspace'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
       )}
           </div>
         </div>

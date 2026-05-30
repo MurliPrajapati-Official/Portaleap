@@ -62,7 +62,7 @@ export default function Contact() {
                 <div>
                   <h4 className="body-md font-medium mb-xs">Email Support</h4>
                   <p className="caption mute mb-xs">For general inquiries and technical support:</p>
-                  <a href="mailto:support@agencyflow.com" style={{ color: 'var(--accent-blue)', textDecoration: 'none', fontWeight: 500 }}>support@agencyflow.com</a>
+                  <a href="mailto:support@omniflow.com" style={{ color: 'var(--accent-blue)', textDecoration: 'none', fontWeight: 500 }}>support@omniflow.com</a>
                 </div>
               </div>
               
@@ -73,7 +73,7 @@ export default function Contact() {
                 <div>
                   <h4 className="body-md font-medium mb-xs">Office Address</h4>
                   <p className="caption mute">
-                    AgencyFlow Inc.<br />
+                    OmniFlow Inc.<br />
                     123 Innovation Drive, Suite 400<br />
                     San Francisco, CA 94105<br />
                     United States

@@ -310,7 +310,7 @@ export default function Signing() {
           </div>
         </div>
       ) : (
-        /* Free & Starter plans show standard AgencyFlow logo & text */
+        /* Free & Starter plans show standard OmniFlow logo & text */
         <div style={{
           background: 'rgba(10, 10, 12, 0.6)',
           backdropFilter: 'blur(16px)',
@@ -329,13 +329,13 @@ export default function Signing() {
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             <img 
               src="/lib/logo.png" 
-              alt="AgencyFlow Logo" 
+              alt="OmniFlow Logo" 
               style={{ maxWidth: '130px', height: 'auto', objectFit: 'contain', filter: 'invert(1)' }} 
             />
-            <span style={{ fontSize: '14px', fontWeight: 'bold', color: '#fff', letterSpacing: '-0.3px' }}>AgencyFlow</span>
+            <span style={{ fontSize: '14px', fontWeight: 'bold', color: '#fff', letterSpacing: '-0.3px' }}>OmniFlow</span>
           </div>
           <span className="caption mute" style={{ fontSize: '11px', color: 'var(--mute)' }}>
-            Powered by AgencyFlow (Free Tier)
+            Powered by OmniFlow (Free Tier)
           </span>
         </div>
       )}
@@ -464,7 +464,7 @@ export default function Signing() {
                       {branding.email}
                     </button>
                   ) : (
-                    <span>support@agencyflow.com</span>
+                    <span>support@omniflow.com</span>
                   )}
                 </div>
               );
@@ -724,7 +724,7 @@ export default function Signing() {
       <EmailContactModal
         isOpen={showContactModal}
         onClose={() => setShowContactModal(false)}
-        email={branding.email || 'support@agencyflow.com'}
+        email={branding.email || 'support@omniflow.com'}
         title="Contact Agency"
         description="Need to reach the agency regarding this contract? You can copy their contact address or compose an email using the options below."
       />

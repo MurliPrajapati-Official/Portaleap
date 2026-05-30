@@ -20,7 +20,7 @@ export default function About() {
             Built for agencies,<br />by an agency builder.
           </h1>
           <p className="subtitle" style={{ maxWidth: '600px', margin: '0 auto', lineHeight: '1.6' }}>
-            AgencyFlow was born from a simple frustration — sending contracts and onboarding documents 
+            OmniFlow was born from a simple frustration — sending contracts and onboarding documents 
             should not take longer than the work itself.
           </p>
         </div>
@@ -65,7 +65,7 @@ export default function About() {
                 Founder & Developer
               </p>
               <p className="body-md mute" style={{ maxWidth: '560px', margin: '0 auto', lineHeight: '1.7' }}>
-                I built AgencyFlow because I watched agencies lose clients — not because of bad work, 
+                I built OmniFlow because I watched agencies lose clients — not because of bad work, 
                 but because their onboarding experience was confusing, slow, and unprofessional. Clients 
                 were asked to download PDFs, print them, sign with a pen, scan them, and email them back.
               </p>
@@ -118,7 +118,7 @@ export default function About() {
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '24px' }}>
             <div className="feature-card" style={{ borderColor: 'rgba(255, 32, 71, 0.2)' }}>
               <p className="caption font-medium" style={{ color: 'var(--accent-red)', textTransform: 'uppercase', letterSpacing: '1px', marginBottom: '16px' }}>
-                ❌ Before AgencyFlow
+                ❌ Before OmniFlow
               </p>
               <ul style={{ listStyle: 'none', padding: 0, display: 'flex', flexDirection: 'column', gap: '12px' }}>
                 {[
@@ -137,7 +137,7 @@ export default function About() {
 
             <div className="feature-card" style={{ borderColor: 'rgba(17, 255, 153, 0.2)' }}>
               <p className="caption font-medium" style={{ color: 'var(--accent-green)', textTransform: 'uppercase', letterSpacing: '1px', marginBottom: '16px' }}>
-                ✓ With AgencyFlow
+                ✓ With OmniFlow
               </p>
               <ul style={{ listStyle: 'none', padding: 0, display: 'flex', flexDirection: 'column', gap: '12px' }}>
                 {[
@@ -246,7 +246,7 @@ export default function About() {
         onClose={() => setShowContactModal(false)}
         email={OWNER_EMAIL}
         title="Contact Founder"
-        description="Want to reach the founder of AgencyFlow? Copy their email address or compose a message below."
+        description="Want to reach the founder of OmniFlow? Copy their email address or compose a message below."
       />
     </section>
   );

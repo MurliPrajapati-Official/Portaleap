@@ -63,7 +63,7 @@ app.use('/*', cors({
 }));
 
 // Route: Root Ping
-app.get('/', (c) => c.text('AgencyFlow Serverless Cloudflare Worker API is active!'));
+app.get('/', (c) => c.text('OmniFlow Serverless Cloudflare Worker API is active!'));
 
 // Route 1: Secure File Upload to Supabase Storage (Rate limited to 5 uploads / min, MIME and size checked, UUID rename)
 app.post('/api/upload-pdf', workerRateLimiter(5, 60 * 1000), async (c) => {
@@ -215,7 +215,7 @@ app.post('/api/send-email', workerRateLimiter(10, 60 * 1000), async (c) => {
           'Authorization': `Bearer ${resendApiKey}`
         },
         body: JSON.stringify({
-          from: c.env.SENDER_EMAIL || 'AgencyFlow Onboarding <onboarding@resend.dev>',
+          from: c.env.SENDER_EMAIL || 'OmniFlow Onboarding <onboarding@resend.dev>',
           to: [to],
           subject: subject,
           html: body
@@ -237,7 +237,7 @@ app.post('/api/send-email', workerRateLimiter(10, 60 * 1000), async (c) => {
     try {
       const payload: any = {
         _subject: subject,
-        message: "This is a signature/notification email from AgencyFlow running on Cloudflare Workers.",
+        message: "This is a signature/notification email from OmniFlow running on Cloudflare Workers.",
         email_body: body.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim(), // Strip HTML
         _honey: ""
       };

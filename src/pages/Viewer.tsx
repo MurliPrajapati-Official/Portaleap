@@ -323,7 +323,7 @@ export default function Viewer() {
                     {branding.email}
                   </button>
                 ) : (
-                  <span>support@agencyflow.com</span>
+                  <span>support@omniflow.com</span>
                 )}
               </div>
             );
@@ -465,7 +465,7 @@ export default function Viewer() {
     <EmailContactModal
       isOpen={showContactModal}
       onClose={() => setShowContactModal(false)}
-      email={branding.email || 'support@agencyflow.com'}
+      email={branding.email || 'support@omniflow.com'}
       title="Contact Agency"
       description="Need to reach the agency regarding this contract? You can copy their contact address or compose an email using the options below."
     />

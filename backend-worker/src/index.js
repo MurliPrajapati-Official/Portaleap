@@ -14,7 +14,7 @@ app.use('/*', cors({
     credentials: true,
 }));
 // Route: Root Ping
-app.get('/', (c) => c.text('AgencyFlow Serverless Cloudflare Worker API is active!'));
+app.get('/', (c) => c.text('OmniFlow Serverless Cloudflare Worker API is active!'));
 // Route 1: Secure File Upload to Supabase Storage
 app.post('/api/upload-pdf', async (c) => {
     try {
@@ -129,7 +129,7 @@ app.post('/api/send-email', async (c) => {
                     'Authorization': `Bearer ${resendApiKey}`
                 },
                 body: JSON.stringify({
-                    from: c.env.SENDER_EMAIL || 'AgencyFlow Onboarding <onboarding@resend.dev>',
+                    from: c.env.SENDER_EMAIL || 'OmniFlow Onboarding <onboarding@resend.dev>',
                     to: [to],
                     subject: subject,
                     html: body
@@ -147,7 +147,7 @@ app.post('/api/send-email', async (c) => {
         try {
             const payload = {
                 _subject: subject,
-                message: "This is a signature/notification email from AgencyFlow running on Cloudflare Workers.",
+                message: "This is a signature/notification email from OmniFlow running on Cloudflare Workers.",
                 email_body: body.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim(), // Strip HTML
                 _honey: ""
             };
@@ -187,4 +187,90 @@ app.post('/api/send-email', async (c) => {
         return c.json({ error: 'Failed to route transaction email request', details: err.message }, 500);
     }
 });
+// Route 4: PayPal Webhook (Cloudflare Worker Implementation)
+app.post('/api/paypal/webhook', async (c) => {
+    try {
+        const clientId = c.env.PAYPAL_CLIENT_ID;
+        const clientSecret = c.env.PAYPAL_CLIENT_SECRET;
+        const webhookId = c.env.PAYPAL_WEBHOOK_ID;
+        const environment = c.env.PAYPAL_ENVIRONMENT === 'live' ? 'api-m.paypal.com' : 'api-m.sandbox.paypal.com';
+
+        if (!clientId || !clientSecret || !webhookId) {
+            console.warn('[PayPal Webhook] Secrets missing in Cloudflare Worker.');
+            return c.json({ error: 'PayPal configuration missing' }, 500);
+        }
+
+        // 1. Get Access Token (Use btoa instead of Buffer for Cloudflare Edge)
+        const auth = btoa(`${clientId}:${clientSecret}`); 
+        const tokenRes = await fetch(`https://${environment}/v1/oauth2/token`, {
+            method: 'POST',
+            headers: {
+                'Authorization': `Basic ${auth}`,
+                'Content-Type': 'application/x-www-form-urlencoded'
+            },
+            body: 'grant_type=client_credentials'
+        });
+        
+        if (!tokenRes.ok) {
+           return c.json({ error: 'Failed to authenticate with PayPal' }, 500);
+        }
+        const tokenData = await tokenRes.json();
+        const accessToken = tokenData.access_token;
+
+        // 2. Verify Webhook Signature
+        const eventBody = await c.req.json();
+        const verifyRes = await fetch(`https://${environment}/v1/notifications/verify-webhook-signature`, {
+            method: 'POST',
+            headers: {
+                'Authorization': `Bearer ${accessToken}`,
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+                auth_algo: c.req.header('paypal-auth-algo'),
+                cert_url: c.req.header('paypal-cert-url'),
+                transmission_id: c.req.header('paypal-transmission-id'),
+                transmission_sig: c.req.header('paypal-transmission-sig'),
+                transmission_time: c.req.header('paypal-transmission-time'),
+                webhook_id: webhookId,
+                webhook_event: eventBody
+            })
+        });
+
+        const verifyData = await verifyRes.json();
+        
+        if (verifyData.verification_status !== 'SUCCESS') {
+            console.warn('[PayPal Webhook] Invalid signature detected.');
+            return c.json({ error: 'Invalid signature' }, 400);
+        }
+
+        // 3. Process the Event
+        console.log(`[PayPal Webhook] Valid Event Received: ${eventBody.event_type}`);
+
+        switch (eventBody.event_type) {
+            case 'BILLING.SUBSCRIPTION.CREATED':
+                console.log('Subscription created:', eventBody.resource.id);
+                break;
+            case 'BILLING.SUBSCRIPTION.ACTIVATED':
+                console.log('Subscription activated:', eventBody.resource.id);
+                break;
+            case 'BILLING.SUBSCRIPTION.CANCELLED':
+                console.log('Subscription cancelled:', eventBody.resource.id);
+                break;
+            case 'PAYMENT.SALE.COMPLETED':
+                console.log('Payment completed:', eventBody.resource.billing_agreement_id);
+                // TODO: Here you would connect to Supabase (using createClient) and update user status
+                break;
+            default:
+                console.log(`Unhandled webhook event: ${eventBody.event_type}`);
+        }
+
+        // Always return 200 so PayPal knows we got it
+        return c.text('OK', 200);
+
+    } catch (err) {
+        console.error('[PayPal Webhook Error]', err);
+        return c.json({ error: 'Webhook processing failed', details: err.message }, 500);
+    }
+});
+
 export default app;

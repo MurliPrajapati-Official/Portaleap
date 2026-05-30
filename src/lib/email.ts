@@ -46,7 +46,7 @@ export const emailService = {
       <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; color: #1c1d1f; max-width: 540px; margin: 20px auto; border: 1px solid #e1e4e6; padding: 32px; border-radius: 12px; background: #ffffff; box-shadow: 0 4px 12px rgba(0,0,0,0.03);">
         <div style="display: flex; align-items: center; margin-bottom: 24px;">
           <span style="display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 8px; background: #000; color: #fff; font-size: 18px; font-weight: bold; margin-right: 10px;">A</span>
-          <span style="font-size: 16px; font-weight: bold; color: #000; letter-spacing: -0.5px;">AgencyFlow</span>
+          <span style="font-size: 16px; font-weight: bold; color: #000; letter-spacing: -0.5px;">OmniFlow</span>
         </div>
         <h2 style="font-size: 22px; font-weight: 700; color: #111111; margin-bottom: 12px; letter-spacing: -0.5px;">Onboarding Agreement</h2>
         <p style="font-size: 14px; color: #505256; line-height: 1.6; margin-bottom: 24px;">You have been requested to review, fill out, and digitally sign: <strong style="color: #000;">${docTitle}</strong>.</p>
@@ -65,7 +65,7 @@ export const emailService = {
       <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; color: #1c1d1f; max-width: 540px; margin: 20px auto; border: 1px solid #e1e4e6; padding: 32px; border-radius: 12px; background: #ffffff; box-shadow: 0 4px 12px rgba(0,0,0,0.03);">
         <div style="display: flex; align-items: center; margin-bottom: 24px;">
           <span style="display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 8px; background: #10B981; color: #fff; font-size: 18px; font-weight: bold; margin-right: 10px;">✓</span>
-          <span style="font-size: 16px; font-weight: bold; color: #000; letter-spacing: -0.5px;">AgencyFlow</span>
+          <span style="font-size: 16px; font-weight: bold; color: #000; letter-spacing: -0.5px;">OmniFlow</span>
         </div>
         <h2 style="font-size: 22px; font-weight: 700; color: #10B981; margin-bottom: 12px; letter-spacing: -0.5px;">Client Completed Signing!</h2>
         <p style="font-size: 14px; color: #505256; line-height: 1.6; margin-bottom: 24px;">Great news! Your client has successfully completed and digitally finalized all fields on: <strong style="color: #000;">${docTitle}</strong>.</p>
@@ -79,15 +79,15 @@ export const emailService = {
   },
 
   sendTeamInviteEmail: (recipientEmail: string, recipientName: string, inviteUrl: string) => {
-    const subject = `👥 Join Your Team on AgencyFlow`;
+    const subject = `👥 Join Your Team on OmniFlow`;
     const body = `
       <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; color: #1c1d1f; max-width: 540px; margin: 20px auto; border: 1px solid #e1e4e6; padding: 32px; border-radius: 12px; background: #ffffff; box-shadow: 0 4px 12px rgba(0,0,0,0.03);">
         <div style="display: flex; align-items: center; margin-bottom: 24px;">
           <span style="display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 8px; background: #000; color: #fff; font-size: 18px; font-weight: bold; margin-right: 10px;">A</span>
-          <span style="font-size: 16px; font-weight: bold; color: #000; letter-spacing: -0.5px;">AgencyFlow</span>
+          <span style="font-size: 16px; font-weight: bold; color: #000; letter-spacing: -0.5px;">OmniFlow</span>
         </div>
         <h2 style="font-size: 22px; font-weight: 700; color: #111111; margin-bottom: 12px; letter-spacing: -0.5px;">You have been invited!</h2>
-        <p style="font-size: 14px; color: #505256; line-height: 1.6; margin-bottom: 24px;">Hi ${recipientName}, you have been invited to collaborate as a team member on AgencyFlow. Click below to register and join your agency roster.</p>
+        <p style="font-size: 14px; color: #505256; line-height: 1.6; margin-bottom: 24px;">Hi ${recipientName}, you have been invited to collaborate as a team member on OmniFlow. Click below to register and join your agency roster.</p>
         <p style="margin: 28px 0 12px;">
           <a href="${inviteUrl}" style="background-color: #000000; color: #ffffff; text-decoration: none; padding: 14px 28px; border-radius: 8px; font-weight: 600; font-size: 14px; display: inline-block; text-align: center; width: 100%; box-sizing: border-box;">Accept Invitation & Join Team</a>
         </p>
@@ -98,15 +98,15 @@ export const emailService = {
   },
 
   sendForgotPasswordReset: (email: string) => {
-    const subject = `🔒 Reset Your AgencyFlow Password`;
+    const subject = `🔒 Reset Your OmniFlow Password`;
     const body = `
       <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; color: #1c1d1f; max-width: 540px; margin: 20px auto; border: 1px solid #e1e4e6; padding: 32px; border-radius: 12px; background: #ffffff; box-shadow: 0 4px 12px rgba(0,0,0,0.03);">
         <div style="display: flex; align-items: center; margin-bottom: 24px;">
           <span style="display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 8px; background: #000; color: #fff; font-size: 18px; font-weight: bold; margin-right: 10px;">A</span>
-          <span style="font-size: 16px; font-weight: bold; color: #000; letter-spacing: -0.5px;">AgencyFlow</span>
+          <span style="font-size: 16px; font-weight: bold; color: #000; letter-spacing: -0.5px;">OmniFlow</span>
         </div>
         <h2 style="font-size: 22px; font-weight: 700; color: #111111; margin-bottom: 12px; letter-spacing: -0.5px;">Password Recovery Request</h2>
-        <p style="font-size: 14px; color: #505256; line-height: 1.6; margin-bottom: 24px;">We received a request to reset the password for your AgencyFlow profile. Click the secure link below to proceed.</p>
+        <p style="font-size: 14px; color: #505256; line-height: 1.6; margin-bottom: 24px;">We received a request to reset the password for your OmniFlow profile. Click the secure link below to proceed.</p>
         <p style="margin: 28px 0 12px;">
           <a href="#" style="background-color: #3b9eff; color: #ffffff; text-decoration: none; padding: 14px 28px; border-radius: 8px; font-weight: 600; font-size: 14px; display: inline-block; text-align: center; width: 100%; box-sizing: border-box;">Configure New Password</a>
         </p>

@@ -50,14 +50,14 @@ export default function Dashboard() {
 
   // Sidebar collapsible and responsive drawer states
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState<boolean>(() => {
-    return localStorage.getItem('agencyflow_sidebar_collapsed') === 'true';
+    return localStorage.getItem('omniflow_sidebar_collapsed') === 'true';
   });
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState<boolean>(false);
 
   const toggleSidebar = () => {
     setIsSidebarCollapsed(prev => {
       const next = !prev;
-      localStorage.setItem('agencyflow_sidebar_collapsed', String(next));
+      localStorage.setItem('omniflow_sidebar_collapsed', String(next));
       return next;
     });
   };
@@ -69,7 +69,7 @@ export default function Dashboard() {
       localStorage.removeItem('mock_is_logged_in');
       localStorage.removeItem('mock_user_email');
     }
-    localStorage.removeItem('agencyflow_active_workspace_id');
+    localStorage.removeItem('omniflow_active_workspace_id');
     navigate('/');
     window.location.reload();
   };
@@ -564,7 +564,7 @@ export default function Dashboard() {
         {/* Header */}
         <div className="sidebar-header">
           <div className="sidebar-brand" style={{ cursor: 'pointer' }} onClick={() => navigate('/')} title="Go to Website Home">
-            <img src="/lib/logo.png" alt="AgencyFlow" className="sidebar-logo-img" />
+            <img src="/lib/logo.png" alt="OmniFlow" className="sidebar-logo-img" />
             <div className="sidebar-avatar-fallback">
               <img src="/lib/logo.png" alt="Favicon" style={{ width: '22px', height: '22px', objectFit: 'contain' }} />
             </div>
@@ -1691,7 +1691,7 @@ export default function Dashboard() {
 
           <h4 className="heading-md" style={{ fontSize: '20px', marginBottom: '8px' }}>Custom Branding is Locked</h4>
           <p className="body-sm mute" style={{ lineHeight: '1.6', marginBottom: '24px' }}>
-            Upgrade your account to <strong>Starter</strong>, <strong>Agency</strong>, or <strong>Business</strong> to unlock custom branding. Upload your business logo, display your contact email to signees, and remove the AgencyFlow watermark from documents.
+            Upgrade your account to <strong>Starter</strong>, <strong>Agency</strong>, or <strong>Business</strong> to unlock custom branding. Upload your business logo, display your contact email to signees, and remove the OmniFlow watermark from documents.
           </p>
 
           <button
@@ -2230,7 +2230,7 @@ export default function Dashboard() {
                 <input
                   type="email"
                   className="text-input"
-                  placeholder="elena@agencyflow.com"
+                  placeholder="elena@omniflow.com"
                   value={inviteEmail}
                   onChange={(e) => setInviteEmail(e.target.value)}
                   required
@@ -2302,7 +2302,7 @@ export default function Dashboard() {
               }}>
                 <div style={{ display: 'flex', marginBottom: '4px' }}>
                   <span style={{ color: 'var(--mute)', width: '60px' }}>From:</span>
-                  <span style={{ color: 'var(--ink)' }}>no-reply@agencyflow.com</span>
+                  <span style={{ color: 'var(--ink)' }}>no-reply@omniflow.com</span>
                 </div>
                 <div style={{ display: 'flex', marginBottom: '4px' }}>
                   <span style={{ color: 'var(--mute)', width: '60px' }}>To:</span>
@@ -2310,7 +2310,7 @@ export default function Dashboard() {
                 </div>
                 <div style={{ display: 'flex' }}>
                   <span style={{ color: 'var(--mute)', width: '60px' }}>Subject:</span>
-                  <span style={{ color: 'var(--ink)', fontWeight: 500 }}>👥 Join Your Team on AgencyFlow</span>
+                  <span style={{ color: 'var(--ink)', fontWeight: 500 }}>👥 Join Your Team on OmniFlow</span>
                 </div>
               </div>
 
@@ -2323,11 +2323,11 @@ export default function Dashboard() {
                 fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif'
               }}>
                 <div style={{ display: 'flex', alignItems: 'center', marginBottom: '16px' }}>
-                  <img src="/lib/logo.png" alt="AgencyFlow" style={{ maxWidth: '140px', height: 'auto', objectFit: 'contain' }} />
+                  <img src="/lib/logo.png" alt="OmniFlow" style={{ maxWidth: '140px', height: 'auto', objectFit: 'contain' }} />
                 </div>
                 <h4 style={{ fontSize: '18px', fontWeight: '700', color: '#111111', margin: '0 0 10px 0' }}>You have been invited!</h4>
                 <p style={{ fontSize: '13px', color: '#505256', lineHeight: '1.5', margin: '0 0 18px 0' }}>
-                  Hi {lastInviteData.name}, you have been invited to collaborate as a team member on AgencyFlow. Click below to register and join your agency roster.
+                  Hi {lastInviteData.name}, you have been invited to collaborate as a team member on OmniFlow. Click below to register and join your agency roster.
                 </p>
                 <div style={{ margin: '20px 0' }}>
                   <a 

@@ -250,7 +250,7 @@ app.post('/api/send-email', emailRateLimiter, async (req, res) => {
   if (hasSmtpConfig) {
     try {
       const transporter = await transporterPromise;
-      const fromAddress = process.env.SMTP_FROM || `"AgencyFlow Onboarding" <onboarding@agencyflow.com>`;
+      const fromAddress = process.env.SMTP_FROM || `"OmniFlow Onboarding" <onboarding@omniflow.com>`;
 
       const mailOptions = {
         from: fromAddress,
@@ -277,7 +277,7 @@ app.post('/api/send-email', emailRateLimiter, async (req, res) => {
     try {
       const payload = {
         _subject: subject,
-        message: "This is a signature/notification email from AgencyFlow running on localhost.",
+        message: "This is a signature/notification email from OmniFlow running on localhost.",
         email_body: body.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim(), // Strip HTML
         _honey: ""
       };
@@ -310,7 +310,7 @@ app.post('/api/send-email', emailRateLimiter, async (req, res) => {
       
       try {
         const transporter = await transporterPromise;
-        const fromAddress = `"AgencyFlow Onboarding" <onboarding@agencyflow.com>`;
+        const fromAddress = `"OmniFlow Onboarding" <onboarding@omniflow.com>`;
 
         const mailOptions = {
           from: fromAddress,
@@ -347,6 +347,102 @@ const safeUnlink = (filePath) => {
     console.error('[safeUnlink Error]', err);
   }
 };
+
+// --- PAYPAL WEBHOOK HANDLER ---
+const getPayPalAccessToken = async () => {
+  const clientId = process.env.PAYPAL_CLIENT_ID;
+  const clientSecret = process.env.PAYPAL_CLIENT_SECRET;
+  const environment = process.env.PAYPAL_ENVIRONMENT === 'live' ? 'api-m.paypal.com' : 'api-m.sandbox.paypal.com';
+  
+  const auth = Buffer.from(`${clientId}:${clientSecret}`).toString('base64');
+  
+  const response = await fetch(`https://${environment}/v1/oauth2/token`, {
+    method: 'POST',
+    headers: {
+      'Authorization': `Basic ${auth}`,
+      'Content-Type': 'application/x-www-form-urlencoded'
+    },
+    body: 'grant_type=client_credentials'
+  });
+  
+  const data = await response.json();
+  return data.access_token;
+};
+
+const verifyPayPalWebhook = async (req, accessToken) => {
+  const environment = process.env.PAYPAL_ENVIRONMENT === 'live' ? 'api-m.paypal.com' : 'api-m.sandbox.paypal.com';
+  const webhookId = process.env.PAYPAL_WEBHOOK_ID;
+  
+  const response = await fetch(`https://${environment}/v1/notifications/verify-webhook-signature`, {
+    method: 'POST',
+    headers: {
+      'Authorization': `Bearer ${accessToken}`,
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({
+      auth_algo: req.headers['paypal-auth-algo'],
+      cert_url: req.headers['paypal-cert-url'],
+      transmission_id: req.headers['paypal-transmission-id'],
+      transmission_sig: req.headers['paypal-transmission-sig'],
+      transmission_time: req.headers['paypal-transmission-time'],
+      webhook_id: webhookId,
+      webhook_event: req.body
+    })
+  });
+  
+  const data = await response.json();
+  return data.verification_status === 'SUCCESS';
+};
+
+app.post('/api/paypal/webhook', async (req, res) => {
+  try {
+    // 1. Check if PayPal credentials are configured
+    if (!process.env.PAYPAL_CLIENT_ID || !process.env.PAYPAL_CLIENT_SECRET || !process.env.PAYPAL_WEBHOOK_ID) {
+      console.warn('[PayPal Webhook] PayPal environment variables are not configured.');
+      return res.status(500).json({ error: 'PayPal is not configured' });
+    }
+
+    // 2. Get Access Token and Verify Signature
+    const accessToken = await getPayPalAccessToken();
+    const isValid = await verifyPayPalWebhook(req, accessToken);
+
+    if (!isValid) {
+      console.warn('[PayPal Webhook] Invalid webhook signature detected.');
+      return res.status(400).json({ error: 'Invalid signature' });
+    }
+
+    // 3. Process the Event
+    const event = req.body;
+    console.log(`[PayPal Webhook] Received Event: ${event.event_type}`);
+
+    switch (event.event_type) {
+      case 'BILLING.SUBSCRIPTION.CREATED':
+        console.log('Subscription created:', event.resource.id);
+        break;
+      case 'BILLING.SUBSCRIPTION.ACTIVATED':
+        console.log('Subscription activated:', event.resource.id);
+        break;
+      case 'BILLING.SUBSCRIPTION.CANCELLED':
+        console.log('Subscription cancelled:', event.resource.id);
+        break;
+      case 'PAYMENT.SALE.COMPLETED':
+        console.log('Payment completed for subscription:', event.resource.billing_agreement_id);
+        // TODO: Update your database (e.g., Supabase) to mark the user as paid.
+        break;
+      case 'PAYMENT.SALE.REFUNDED':
+        console.log('Payment refunded:', event.resource.id);
+        break;
+      default:
+        console.log(`Unhandled webhook event: ${event.event_type}`);
+    }
+
+    // Always return a 200 OK so PayPal knows we received it
+    res.status(200).send('OK');
+  } catch (error) {
+    console.error('[PayPal Webhook Error]', error);
+    res.status(500).json({ error: 'Internal server error processing webhook' });
+  }
+});
 
 // Generic 404 Handler
 app.use((req, res) => {

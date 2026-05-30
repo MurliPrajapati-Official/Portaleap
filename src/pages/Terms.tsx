@@ -40,7 +40,7 @@ export default function Terms() {
           }}>
             <AlertTriangle size={18} style={{ color: 'var(--accent-orange)', flexShrink: 0, marginTop: '2px' }} />
             <p className="body-sm mute" style={{ lineHeight: '1.6' }}>
-              <strong style={{ color: 'var(--accent-orange)' }}>Important:</strong> AgencyFlow is a 
+              <strong style={{ color: 'var(--accent-orange)' }}>Important:</strong> OmniFlow is a 
               <strong style={{ color: 'var(--ink)' }}> document workflow and client onboarding platform</strong>. 
               It facilitates digital approvals and document signing but does not constitute a legally certified 
               electronic signature service under regulations such as eIDAS or ESIGN Act. For legally binding 
@@ -56,7 +56,7 @@ export default function Terms() {
               color: 'var(--accent-blue)',
               content: (
                 <p className="body-sm mute" style={{ lineHeight: '1.7' }}>
-                  By accessing or using AgencyFlow ("the Service"), you agree to be bound by these Terms of Service. 
+                  By accessing or using OmniFlow ("the Service"), you agree to be bound by these Terms of Service. 
                   If you do not agree to these terms, you may not use the Service. We may update these terms from 
                   time to time, and continued use of the Service after changes constitutes acceptance of the updated terms.
                 </p>
@@ -91,7 +91,7 @@ export default function Terms() {
               content: (
                 <>
                   <p className="body-sm mute" style={{ lineHeight: '1.7', marginBottom: '16px' }}>
-                    You agree NOT to use AgencyFlow to:
+                    You agree NOT to use OmniFlow to:
                   </p>
                   <ul style={{ listStyle: 'none', padding: 0, display: 'flex', flexDirection: 'column', gap: '10px' }}>
                     {[
@@ -119,12 +119,12 @@ export default function Terms() {
                 <>
                   <p className="body-sm mute" style={{ lineHeight: '1.7', marginBottom: '12px' }}>
                     <strong style={{ color: 'var(--ink)' }}>Your content is yours.</strong> You retain all ownership 
-                    rights to the documents, templates, and data you upload to AgencyFlow. We do not claim any 
+                    rights to the documents, templates, and data you upload to OmniFlow. We do not claim any 
                     intellectual property rights over your content.
                   </p>
                   <p className="body-sm mute" style={{ lineHeight: '1.7' }}>
-                    The AgencyFlow name, logo, and all related branding, software, and design elements are the 
-                    property of AgencyFlow and are protected by applicable intellectual property laws. You may not 
+                    The OmniFlow name, logo, and all related branding, software, and design elements are the 
+                    property of OmniFlow and are protected by applicable intellectual property laws. You may not 
                     use our branding without prior written consent.
                   </p>
                 </>
@@ -160,7 +160,7 @@ export default function Terms() {
                   We strive to maintain 99.9% uptime, but we do not guarantee uninterrupted access to the Service. 
                   Scheduled maintenance, infrastructure upgrades, and unforeseen issues may cause temporary 
                   unavailability. We will make reasonable efforts to notify users in advance of planned downtime. 
-                  AgencyFlow shall not be liable for any losses resulting from temporary service unavailability.
+                  OmniFlow shall not be liable for any losses resulting from temporary service unavailability.
                 </p>
               )
             },
@@ -171,7 +171,7 @@ export default function Terms() {
               content: (
                 <>
                   <p className="body-sm mute" style={{ lineHeight: '1.7', marginBottom: '12px' }}>
-                    To the maximum extent permitted by applicable law, AgencyFlow and its founder, employees, 
+                    To the maximum extent permitted by applicable law, OmniFlow and its founder, employees, 
                     and affiliates shall not be liable for any indirect, incidental, special, consequential, or 
                     punitive damages, including but not limited to loss of profits, data, or business opportunities.
                   </p>

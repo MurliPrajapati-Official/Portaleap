@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { CreditCard, Shield, Sparkles, CheckCircle2, X, Upload, Tag, Send, Lock, Zap, Palette, BarChart3, ChevronDown, Users, Building2, Briefcase, UserCheck, AlertCircle } from 'lucide-react';
+import { PayPalButtons } from '@paypal/react-paypal-js';
 import { db } from '../lib/db';
 import { OWNER_EMAIL, UPI_ID } from '../lib/supabase';
 
@@ -9,7 +10,6 @@ export default function Home() {
   const location = useLocation();
   const [showCheckout, setShowCheckout] = useState(false);
   const [checkoutPlan, setCheckoutPlan] = useState('');
-  const [checkoutPrice, setCheckoutPrice] = useState('');
 
   // Credit Card fields state
   const [cardName, setCardName] = useState('');
@@ -198,14 +198,14 @@ export default function Home() {
     }
   }, [location]);
 
-  const handleSelectPlan = async (plan: string, price: string) => {
+  const handleSelectPlan = async (plan: string, _price: string) => {
     const user = await db.getUser();
     const isOwner = user?.email === OWNER_EMAIL;
 
     if (plan === 'Free' || isOwner) {
-      localStorage.setItem('agencyflow_plan', plan);
+      localStorage.setItem('omniflow_plan', plan);
       if (user) {
-        localStorage.setItem('agencyflow_plan_' + user.id, plan);
+        localStorage.setItem('omniflow_plan_' + user.id, plan);
         // Also upgrade default/active workspace subscription
         try {
           const ws = await db.getActiveWorkspace();
@@ -222,7 +222,6 @@ export default function Home() {
       }
     } else {
       setCheckoutPlan(plan);
-      setCheckoutPrice(price);
       setShowCheckout(true);
       setCheckoutSuccess(false);
       setCheckoutError(null);
@@ -238,25 +237,6 @@ export default function Home() {
     }
   };
 
-  const handleCardNumberChange = (value: string) => {
-    const cleaned = value.replace(/\D/g, '');
-    const formatted = cleaned.match(/.{1,4}/g)?.join(' ') || cleaned;
-    setCardNumber(formatted.substring(0, 19)); // limit to 16 digits + 3 spaces
-  };
-
-  const handleExpiryChange = (value: string) => {
-    const cleaned = value.replace(/\D/g, '');
-    if (cleaned.length >= 2) {
-      setCardExpiry(`${cleaned.substring(0, 2)}/${cleaned.substring(2, 4)}`);
-    } else {
-      setCardExpiry(cleaned);
-    }
-  };
-
-  const handleCvvChange = (value: string) => {
-    const cleaned = value.replace(/\D/g, '');
-    setCardCvv(cleaned.substring(0, 3));
-  };
 
   const handleCheckoutSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -312,9 +292,9 @@ export default function Home() {
               await db.approveSubscriptionRequest(targetReq.id);
             }
 
-            localStorage.setItem('agencyflow_plan', checkoutPlan);
+            localStorage.setItem('omniflow_plan', checkoutPlan);
             if (user) {
-              localStorage.setItem('agencyflow_plan_' + user.id, checkoutPlan);
+              localStorage.setItem('omniflow_plan_' + user.id, checkoutPlan);
             }
             window.dispatchEvent(new Event('plan-updated'));
 
@@ -469,7 +449,7 @@ export default function Home() {
                 fontFamily: 'var(--font-mono)',
                 letterSpacing: '0.2px'
               }}>
-                agencyflow.co/demo/interactive_sandbox
+                omniflow.co/demo/interactive_sandbox
               </div>
               <div style={{ width: '52px' }} /> {/* Spacing spacer */}
             </div>
@@ -1107,7 +1087,7 @@ export default function Home() {
               avatarColor: "var(--accent-blue)"
             },
             {
-              quote: "Moving from expensive DocuSign plans to AgencyFlow saved us thousands annually. The white-labeling is extremely polished and completely integrates with our email.",
+              quote: "Moving from expensive DocuSign plans to OmniFlow saved us thousands annually. The white-labeling is extremely polished and completely integrates with our email.",
               author: "Sarah Jenkins",
               title: "Founder of Jenkins Growth Lab",
               avatarBg: "rgba(255, 128, 31, 0.1)",
@@ -1200,7 +1180,7 @@ export default function Home() {
       {/* ============ WHY CHOOSE US ============ */}
       <div className="section-padding" style={{ position: 'relative' }}>
         <div style={{ textAlign: 'center', marginBottom: '64px', position: 'relative', zIndex: 2 }}>
-          <span className="badge-pill" style={{ background: 'rgba(255, 128, 31, 0.1)', color: 'var(--accent-orange)', border: '1px solid rgba(255, 128, 31, 0.2)' }}>Why AgencyFlow</span>
+          <span className="badge-pill" style={{ background: 'rgba(255, 128, 31, 0.1)', color: 'var(--accent-orange)', border: '1px solid rgba(255, 128, 31, 0.2)' }}>Why OmniFlow</span>
           <h2 className="display-xl" style={{ marginBottom: '16px' }}>Built different. On purpose.</h2>
           <p className="subtitle mute" style={{ fontSize: '18px', maxWidth: '560px', margin: '0 auto' }}>
             Every feature exists for one reason — to make your client experience effortless.
@@ -1211,7 +1191,7 @@ export default function Home() {
           {[
             { icon: <Lock size={22} />, title: 'Bank-Grade Security', desc: 'End-to-end TLS encryption. Documents stored securely. No third-party data access.', color: 'var(--accent-blue)' },
             { icon: <Zap size={22} />, title: 'Lightning Fast', desc: 'Documents sent and signed in under 60 seconds. No downloads, no printing, no scanning.', color: 'var(--accent-orange)' },
-            { icon: <Palette size={22} />, title: 'Full White-Labeling', desc: 'Your brand, your portal. Paid plans remove all AgencyFlow branding from client-facing documents.', color: 'var(--accent-green)' },
+            { icon: <Palette size={22} />, title: 'Full White-Labeling', desc: 'Your brand, your portal. Paid plans remove all OmniFlow branding from client-facing documents.', color: 'var(--accent-green)' },
             { icon: <BarChart3 size={22} />, title: 'Real-Time Tracking', desc: 'Know instantly when clients view, open, and sign. Activity logs and analytics dashboard included.', color: 'var(--accent-red)' }
           ].map((item, i) => (
             <div key={i} style={{
@@ -1319,7 +1299,7 @@ export default function Home() {
           {[
             { q: 'Is my data secure?', a: 'Absolutely. All data is encrypted in transit with TLS 1.3 and at rest in our secure cloud storage. We never read or analyze your document content. Your uploaded files and client signatures are private and only accessible to you.' },
             { q: 'Are my documents protected by Row-Level Security?', a: 'Yes. We use advanced PostgreSQL Row-Level Security (RLS) policies. Every client sign, document upload, and team invitation query is strictly validated against auth scopes so your private contracts can never be leaked to third parties.' },
-            { q: 'Can I use my own branding?', a: 'Yes! On paid plans (Starter, Agency, Business), you can upload your own logo, set a custom support email, and completely remove all AgencyFlow branding from client-facing documents and signing pages.' },
+            { q: 'Can I use my own branding?', a: 'Yes! On paid plans (Starter, Agency, Business), you can upload your own logo, set a custom support email, and completely remove all OmniFlow branding from client-facing documents and signing pages.' },
             { q: 'How many documents can I send?', a: 'The Free plan allows 5 documents per month. Starter gives you 100 documents/month. Agency and above are unlimited. All plans include unlimited templates.' },
             { q: 'Do my clients need to create an account?', a: 'No — that\'s the whole point. Clients receive a secure link, open it in their browser, fill in their details, and sign. No downloads, no registration, no friction.' },
             { q: 'How does the 14-day refund guarantee work?', a: 'If you aren\'t completely satisfied with your paid plan, email our support within 14 days of upgrade. We will refund 100% of your payment immediately, no questions asked.' },
@@ -1436,7 +1416,7 @@ export default function Home() {
                   </h3>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginTop: '12px', background: 'rgba(255,255,255,0.02)', padding: '12px', borderRadius: '8px', border: '1px solid var(--hairline)' }}>
                     <div>
-                      <p className="body-sm font-medium" style={{ color: 'var(--ink)' }}>AgencyFlow {checkoutPlan}</p>
+                      <p className="body-sm font-medium" style={{ color: 'var(--ink)' }}>OmniFlow {checkoutPlan}</p>
                       <p className="caption mute">{isAnnual ? 'Billed Annually (20% Savings)' : 'Monthly Subscription'}</p>
                     </div>
                     <p className="heading-md" style={{ color: 'var(--ink)' }}>
@@ -1507,7 +1487,7 @@ export default function Home() {
                             <p className="caption mute text-center" style={{ fontSize: '11px', margin: 0 }}>Scan QR code using GooglePay, PhonePe, Paytm, or BHIM</p>
                             
                             <img 
-                              src={`https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${encodeURIComponent(`upi://pay?pa=${UPI_ID}&pn=Murli%20Prajapati&am=${calculatedAmount}&cu=INR&tn=AgencyFlow%2520${checkoutPlan}%2520${isAnnual ? 'Annual' : 'Monthly'}`)}`}
+                              src={`https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${encodeURIComponent(`upi://pay?pa=${UPI_ID}&pn=Murli%20Prajapati&am=${calculatedAmount}&cu=INR&tn=OmniFlow%2520${checkoutPlan}%2520${isAnnual ? 'Annual' : 'Monthly'}`)}`}
                               alt="UPI Payment QR Code" 
                               style={{ width: '130px', height: '130px', border: '4px solid white', borderRadius: '4px' }} 
                             />
@@ -1547,88 +1527,91 @@ export default function Home() {
                       </div>
                     </div>
                   ) : (
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                        <label className="caption mute font-medium">Cardholder Name</label>
-                        <input
-                          type="text"
-                          className="text-input"
-                          placeholder="Jane Doe"
-                          value={cardName}
-                          onChange={(e) => setCardName(e.target.value)}
-                          disabled={checkoutLoading}
-                          required
-                          style={{ background: 'rgba(255,255,255,0.02)', borderColor: 'rgba(255,255,255,0.08)' }}
-                        />
-                      </div>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', minHeight: '200px' }}>
+                      <PayPalButtons
+                        style={{ shape: 'rect', color: 'gold', layout: 'horizontal', label: 'paypal' }}
+                        createSubscription={(_data, actions) => {
+                          const planId = checkoutPlan === 'Starter' 
+                            ? 'P-73K03045N4415110DNINTQ2A' 
+                            : 'P-25P12927NG994003ENINTVOI'; // Agency Plan
+                          
+                          return actions.subscription.create({
+                            plan_id: planId
+                          });
+                        }}
+                        onApprove={async (data, _actions) => {
+                          try {
+                            setCheckoutLoading(true);
+                            setCheckoutError(null);
+                            
+                            const user = await db.getUser();
+                            const ws = await db.getActiveWorkspace();
+                            const wsId = ws?.id || 'default';
+                            
+                            const paypalSubId = data.subscriptionID || data.orderID;
+                            
+                            // Submit request and auto approve (simulating instant payment callback)
+                            await db.submitSubscriptionRequest(wsId, checkoutPlan as any, 'PayPal', paypalSubId, user?.email || 'Unknown');
+                            const requests = await db.getPendingSubscriptionRequests();
+                            const targetReq = requests.find(r => r.transaction_id === paypalSubId);
+                            if (targetReq) {
+                              await db.approveSubscriptionRequest(targetReq.id);
+                            }
 
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                        <label className="caption mute font-medium" style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                          <CreditCard size={12} /> Card Number
-                        </label>
-                        <input
-                          type="text"
-                          className="text-input"
-                          placeholder="4111 2222 3333 4444"
-                          value={cardNumber}
-                          onChange={(e) => handleCardNumberChange(e.target.value)}
-                          disabled={checkoutLoading}
-                          required
-                          style={{ background: 'rgba(255,255,255,0.02)', borderColor: 'rgba(255,255,255,0.08)', letterSpacing: '1px' }}
-                        />
-                      </div>
+                            localStorage.setItem('omniflow_plan', checkoutPlan);
+                            if (user) {
+                              localStorage.setItem('omniflow_plan_' + user.id, checkoutPlan);
+                            }
+                            window.dispatchEvent(new Event('plan-updated'));
 
-                      <div style={{ display: 'flex', gap: '16px' }}>
-                        <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                          <label className="caption mute font-medium">Expiration Date</label>
-                          <input
-                            type="text"
-                            className="text-input"
-                            placeholder="MM/YY"
-                            value={cardExpiry}
-                            onChange={(e) => handleExpiryChange(e.target.value)}
-                            disabled={checkoutLoading}
-                            required
-                            style={{ background: 'rgba(255,255,255,0.02)', borderColor: 'rgba(255,255,255,0.08)', textAlign: 'center' }}
-                          />
-                        </div>
-                        <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                          <label className="caption mute font-medium">CVV</label>
-                          <input
-                            type="password"
-                            className="text-input"
-                            placeholder="•••"
-                            value={cardCvv}
-                            onChange={(e) => handleCvvChange(e.target.value)}
-                            disabled={checkoutLoading}
-                            required
-                            style={{ background: 'rgba(255,255,255,0.02)', borderColor: 'rgba(255,255,255,0.08)', textAlign: 'center' }}
-                          />
-                        </div>
-                      </div>
+                            setCheckoutLoading(false);
+                            setCheckoutSuccess(true);
+                            setCheckoutMessage(`PayPal Authorized! Transaction Reference: ${paypalSubId}. Your plan has been upgraded to ${checkoutPlan}!`);
+
+                            setTimeout(() => {
+                              setShowCheckout(false);
+                              navigate('/dashboard');
+                            }, 2000);
+                          } catch (innerErr: any) {
+                            console.error(innerErr);
+                            let userMsg = innerErr.message || String(innerErr);
+                            if (userMsg.includes('user_email') || userMsg.includes('schema') || userMsg.includes('column')) {
+                              userMsg = "Billing sync warning: Unable to map active workspace email automatically. The admin will verify your payment and activate your plan manually within a few minutes.";
+                            }
+                            setCheckoutError(userMsg);
+                            setCheckoutLoading(false);
+                          }
+                        }}
+                        onError={(err) => {
+                          console.error('PayPal Error:', err);
+                          setCheckoutError('PayPal checkout encountered an error. Please try again.');
+                        }}
+                      />
                     </div>
                   )}
 
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px', margin: '4px 0', padding: '10px 14px', background: 'rgba(255,255,255,0.02)', borderRadius: '8px', border: '1px solid var(--hairline)' }}>
                     <Shield size={14} style={{ color: 'var(--accent-green)', flexShrink: 0 }} />
-                    <p className="caption mute" style={{ fontSize: '11px', margin: 0 }}>Payments are encrypted and safely routed on localhost.</p>
+                    <p className="caption mute" style={{ fontSize: '11px', margin: 0 }}>Payments are encrypted and securely processed.</p>
                   </div>
 
-                  <button
-                    type="submit"
-                    className="button-primary w-full"
-                    disabled={checkoutLoading}
-                    style={{
-                      height: '44px',
-                      marginTop: '8px',
-                      background: checkoutPlan === 'Agency' ? 'var(--accent-orange)' : 'var(--primary)',
-                      color: checkoutPlan === 'Agency' ? 'black' : 'var(--primary-on)',
-                      fontWeight: 600,
-                      boxShadow: checkoutPlan === 'Agency' ? '0 0 20px rgba(255,128,31,0.2)' : 'none'
-                    }}
-                  >
-                    {checkoutLoading ? 'Processing Securely...' : paymentMethod === 'upi' ? 'Submit UPI Transaction' : `Pay ${checkoutPrice}`}
-                  </button>
+                  {paymentMethod === 'upi' && (
+                    <button
+                      type="submit"
+                      className="button-primary w-full"
+                      disabled={checkoutLoading}
+                      style={{
+                        height: '44px',
+                        marginTop: '8px',
+                        background: checkoutPlan === 'Agency' ? 'var(--accent-orange)' : 'var(--primary)',
+                        color: checkoutPlan === 'Agency' ? 'black' : 'var(--primary-on)',
+                        fontWeight: 600,
+                        boxShadow: checkoutPlan === 'Agency' ? '0 0 20px rgba(255,128,31,0.2)' : 'none'
+                      }}
+                    >
+                      {checkoutLoading ? 'Processing Securely...' : 'Submit UPI Transaction'}
+                    </button>
+                  )}
                 </form>
               </div>
             )}

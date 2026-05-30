@@ -124,7 +124,7 @@ export default function Privacy() {
               content: (
                 <>
                   <p className="body-sm mute" style={{ lineHeight: '1.7', marginBottom: '16px' }}>
-                    We use the following trusted third-party services to operate AgencyFlow:
+                    We use the following trusted third-party services to operate OmniFlow:
                   </p>
                   <div style={{ display: 'grid', gap: '12px' }}>
                     {[
@@ -170,7 +170,7 @@ export default function Privacy() {
               color: 'var(--mute)',
               content: (
                 <p className="body-sm mute" style={{ lineHeight: '1.7' }}>
-                  AgencyFlow uses <strong style={{ color: 'var(--ink)' }}>essential cookies only</strong> — 
+                  OmniFlow uses <strong style={{ color: 'var(--ink)' }}>essential cookies only</strong> — 
                   specifically for maintaining your login session and remembering your preferences. We do not use 
                   advertising cookies, tracking pixels, or any third-party analytics cookies that follow you 
                   across the web. Your browsing stays private.

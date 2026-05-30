@@ -4,8 +4,8 @@ import { useNavigate } from 'react-router-dom';
 
 const faqs = [
   {
-    question: "Are signatures on AgencyFlow legally binding?",
-    answer: "Yes. AgencyFlow complies with major eSignature laws including the ESIGN Act (U.S.) and eIDAS (EU). We provide secure audit trails, digital certificates, and immutable records for every signed document."
+    question: "Are signatures on OmniFlow legally binding?",
+    answer: "Yes. OmniFlow complies with major eSignature laws including the ESIGN Act (U.S.) and eIDAS (EU). We provide secure audit trails, digital certificates, and immutable records for every signed document."
   },
   {
     question: "Do my clients need an account to sign?",
@@ -17,7 +17,7 @@ const faqs = [
   },
   {
     question: "What happens if a client disputes a contract?",
-    answer: "Every document signed on AgencyFlow comes with a comprehensive audit trail detailing IP addresses, timestamps, email verification, and cryptographic hashes to provide strong non-repudiation evidence."
+    answer: "Every document signed on OmniFlow comes with a comprehensive audit trail detailing IP addresses, timestamps, email verification, and cryptographic hashes to provide strong non-repudiation evidence."
   },
   {
     question: "Can I upload my existing PDF contracts?",
@@ -25,7 +25,7 @@ const faqs = [
   },
   {
     question: "What is your policy on illegal deals or fraudulent use?",
-    answer: "We maintain a strict Acceptable Use Policy. AgencyFlow provides software as a service and is not a party to any agreement. If we detect that the platform is being used for illegal, fraudulent, or abusive purposes, we reserve the right to immediately suspend or terminate the offending accounts."
+    answer: "We maintain a strict Acceptable Use Policy. OmniFlow provides software as a service and is not a party to any agreement. If we detect that the platform is being used for illegal, fraudulent, or abusive purposes, we reserve the right to immediately suspend or terminate the offending accounts."
   }
 ];
 
@@ -108,7 +108,7 @@ export default function Faq() {
 
         <div style={{ marginTop: '64px', textAlign: 'center', padding: '32px', background: 'var(--surface-elevated)', borderRadius: 'var(--rounded-lg)', border: '1px solid var(--hairline)' }}>
           <h3 className="heading-sm mb-sm">Still have questions?</h3>
-          <p className="body-sm mute mb-lg">Our support team is ready to help you get the most out of AgencyFlow.</p>
+          <p className="body-sm mute mb-lg">Our support team is ready to help you get the most out of OmniFlow.</p>
           <button className="button-primary" onClick={() => navigate('/contact')} style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
             Contact Support <ArrowRight size={16} />
           </button>

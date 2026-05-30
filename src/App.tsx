@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { PayPalScriptProvider } from '@paypal/react-paypal-js';
 import { BrowserRouter, Routes, Route, Link, useNavigate, useLocation } from 'react-router-dom';
 import Home from './pages/Home';
 import Dashboard from './pages/Dashboard';
@@ -44,11 +45,11 @@ function Layout({ children }: { children: React.ReactNode }) {
           const plan = await db.getUserPlan(user.id);
           setActivePlan(plan);
         } else {
-          setActivePlan(localStorage.getItem('agencyflow_plan') || 'Free');
+          setActivePlan(localStorage.getItem('omniflow_plan') || 'Free');
         }
       } catch (err) {
         console.error(err);
-        setActivePlan(localStorage.getItem('agencyflow_plan') || 'Free');
+        setActivePlan(localStorage.getItem('omniflow_plan') || 'Free');
       }
     };
 
@@ -97,11 +98,11 @@ function Layout({ children }: { children: React.ReactNode }) {
           const plan = await db.getUserPlan(user.id);
           setActivePlan(plan);
         } else {
-          setActivePlan(localStorage.getItem('agencyflow_plan') || 'Free');
+          setActivePlan(localStorage.getItem('omniflow_plan') || 'Free');
         }
       } catch (err) {
         console.error(err);
-        setActivePlan(localStorage.getItem('agencyflow_plan') || 'Free');
+        setActivePlan(localStorage.getItem('omniflow_plan') || 'Free');
       }
     };
     updateActivePlan();
@@ -114,43 +115,43 @@ function Layout({ children }: { children: React.ReactNode }) {
 
   // Dynamic SEO Page Title & Description Metadata updates
   useEffect(() => {
-    let title = "AgencyFlow | Frictionless Client Onboarding & eSignatures";
+    let title = "OmniFlow | Frictionless Client Onboarding & eSignatures";
     let description = "Seamlessly upload contracts, drag signature tags, and send secure links to clients. White-labeled eSignatures for modern digital agencies.";
 
     switch (location.pathname) {
       case '/':
-        title = "AgencyFlow | Frictionless Client Onboarding & eSignatures";
+        title = "OmniFlow | Frictionless Client Onboarding & eSignatures";
         description = "Seamlessly upload contracts, drag signature tags, and send secure links to clients. White-labeled eSignatures for modern digital agencies.";
         break;
       case '/dashboard':
-        title = "Dashboard | AgencyFlow Secure Workspace";
-        description = "Manage your client documents, team rosters, custom branding, and contract completion pipelines in your AgencyFlow workspace.";
+        title = "Dashboard | OmniFlow Secure Workspace";
+        description = "Manage your client documents, team rosters, custom branding, and contract completion pipelines in your OmniFlow workspace.";
         break;
       case '/about':
-        title = "About Us | The AgencyFlow Story";
+        title = "About Us | The OmniFlow Story";
         description = "Designed by agency founders for modern client managers. Discover how we build frictionless onboarding portals.";
         break;
       case '/privacy':
-        title = "Privacy & Security Policy | AgencyFlow Trust Center";
+        title = "Privacy & Security Policy | OmniFlow Trust Center";
         description = "Understand how we protect your document security, encryption keys, and client data sovereignty.";
         break;
       case '/terms':
-        title = "Terms of Service | AgencyFlow Agreements";
+        title = "Terms of Service | OmniFlow Agreements";
         description = "Review our legal terms, usage limits, and subscription contract rules.";
         break;
       case '/join':
-        title = "Accept Team Invitation | AgencyFlow";
-        description = "Complete your profile to accept the invitation and join your agency workspace on AgencyFlow.";
+        title = "Accept Team Invitation | OmniFlow";
+        description = "Complete your profile to accept the invitation and join your agency workspace on OmniFlow.";
         break;
       default:
         if (location.pathname.startsWith('/builder')) {
-          title = "Agreement Builder | AgencyFlow";
+          title = "Agreement Builder | OmniFlow";
           description = "Drag and drop signature, date, and text fields onto your PDF contract to prepare it for your clients.";
         } else if (location.pathname.startsWith('/view')) {
-          title = "View Document | AgencyFlow Vault";
+          title = "View Document | OmniFlow Vault";
           description = "Inspect completed and certified document records, signature audits, and activity histories.";
         } else if (location.pathname.startsWith('/sign')) {
-          title = "Sign Document | AgencyFlow Secure Portal";
+          title = "Sign Document | OmniFlow Secure Portal";
           description = "Review and legally e-sign your onboarding document. SSL encrypted and fully compliant.";
         }
         break;
@@ -303,7 +304,7 @@ function Layout({ children }: { children: React.ReactNode }) {
         <div className="nav-container">
           <div className="nav-left">
             <Link to="/" className="brand-logo" style={{ display: 'flex', alignItems: 'center' }}>
-              <img src="/lib/logo.png" alt="AgencyFlow" style={{ maxWidth: '160px', height: 'auto', objectFit: 'contain' }} />
+              <img src="/lib/logo.png" alt="OmniFlow" style={{ maxWidth: '160px', height: 'auto', objectFit: 'contain' }} />
             </Link>
           </div>
           <div className="nav-center" id="nav-links">
@@ -391,7 +392,7 @@ function Layout({ children }: { children: React.ReactNode }) {
       <div className={`mobile-drawer ${mobileMenuOpen ? 'open' : ''}`}>
         <div className="mobile-drawer-header">
           <Link to="/" onClick={closeMobileMenu} style={{ display: 'flex', alignItems: 'center' }}>
-            <img src="/lib/logo.png" alt="AgencyFlow" style={{ maxWidth: '140px', height: 'auto', objectFit: 'contain' }} />
+            <img src="/lib/logo.png" alt="OmniFlow" style={{ maxWidth: '140px', height: 'auto', objectFit: 'contain' }} />
           </Link>
           <button className="hamburger-btn" onClick={closeMobileMenu} style={{ display: 'flex' }}>
             <X size={20} />
@@ -502,7 +503,7 @@ function Layout({ children }: { children: React.ReactNode }) {
       <footer className="footer">
         <div className="footer-grid">
           <div>
-            <p className="body-sm font-medium mb-md" style={{ color: 'var(--ink)' }}>AgencyFlow</p>
+            <p className="body-sm font-medium mb-md" style={{ color: 'var(--ink)' }}>OmniFlow</p>
             <p className="caption mute" style={{ lineHeight: '1.6' }}>Frictionless client onboarding infrastructure for modern agencies and freelancers.</p>
           </div>
           <div>
@@ -521,7 +522,7 @@ function Layout({ children }: { children: React.ReactNode }) {
           </div>
         </div>
         <div className="footer-bottom mt-xl" style={{ borderTop: '1px solid var(--divider-soft)', paddingTop: '24px' }}>
-          <p className="caption mute">© 2026 AgencyFlow Inc. All rights reserved.</p>
+          <p className="caption mute">© 2026 OmniFlow Inc. All rights reserved.</p>
         </div>
       </footer>
 
@@ -551,7 +552,7 @@ function Layout({ children }: { children: React.ReactNode }) {
 
             {/* Modal Header */}
             <div style={{ marginBottom: '24px' }}>
-              <img src="/lib/logo.png" alt="AgencyFlow Logo" style={{ maxWidth: '170px', height: 'auto', objectFit: 'contain', marginBottom: '16px' }} />
+              <img src="/lib/logo.png" alt="OmniFlow Logo" style={{ maxWidth: '170px', height: 'auto', objectFit: 'contain', marginBottom: '16px' }} />
               <h3 className="heading-md" style={{ fontSize: '24px', letterSpacing: '-0.5px' }}>
                 {authMode === 'signin' ? 'Welcome Back' : 'Create an Account'}
               </h3>
@@ -660,7 +661,7 @@ function Layout({ children }: { children: React.ReactNode }) {
               <p className="caption mute">
                 {authMode === 'signin' ? (
                   <>
-                    New to AgencyFlow?{' '}
+                    New to OmniFlow?{' '}
                     <button
                       onClick={() => { setAuthMode('signup'); setAuthError(null); setAuthMessage(null); }}
                       style={{ color: 'var(--ink)', textDecoration: 'underline', background: 'none', border: 'none', padding: 0, font: 'inherit', fontWeight: 500 }}
@@ -689,29 +690,37 @@ function Layout({ children }: { children: React.ReactNode }) {
 }
 
 function App() {
+  const paypalOptions = {
+    clientId: import.meta.env.VITE_PAYPAL_CLIENT_ID || "test",
+    intent: "subscription",
+    vault: true,
+  };
+
   return (
-    <BrowserRouter>
-      <Layout>
-        <Routes>
-          <Route path="/" element={<Home />} />
-          <Route path="/dashboard" element={<Dashboard />} />
-          <Route path="/builder/:id" element={<Builder />} />
-          <Route path="/builder" element={<Builder />} />
-          <Route path="/sign" element={<Signing />} />
-          <Route path="/view/:id" element={<Viewer />} />
-          <Route path="/join" element={<Join />} />
-          <Route path="/about" element={<About />} />
-          <Route path="/privacy" element={<Privacy />} />
-          <Route path="/terms" element={<Terms />} />
-          <Route path="/faq" element={<Faq />} />
-          <Route path="/contact" element={<Contact />} />
-          <Route path="/cookies" element={<Cookies />} />
-          <Route path="/reset-password" element={<ResetPassword />} />
-          <Route path="/404" element={<NotFound />} />
-          <Route path="*" element={<NotFound />} />
-        </Routes>
-      </Layout>
-    </BrowserRouter>
+    <PayPalScriptProvider options={paypalOptions}>
+      <BrowserRouter>
+        <Layout>
+          <Routes>
+            <Route path="/" element={<Home />} />
+            <Route path="/dashboard" element={<Dashboard />} />
+            <Route path="/builder/:id" element={<Builder />} />
+            <Route path="/builder" element={<Builder />} />
+            <Route path="/sign" element={<Signing />} />
+            <Route path="/view/:id" element={<Viewer />} />
+            <Route path="/join" element={<Join />} />
+            <Route path="/about" element={<About />} />
+            <Route path="/privacy" element={<Privacy />} />
+            <Route path="/terms" element={<Terms />} />
+            <Route path="/faq" element={<Faq />} />
+            <Route path="/contact" element={<Contact />} />
+            <Route path="/cookies" element={<Cookies />} />
+            <Route path="/reset-password" element={<ResetPassword />} />
+            <Route path="/404" element={<NotFound />} />
+            <Route path="*" element={<NotFound />} />
+          </Routes>
+        </Layout>
+      </BrowserRouter>
+    </PayPalScriptProvider>
   );
 }
 

@@ -1466,5 +1466,31 @@ button {
     z-index: 1999;
     animation: fadeIn 0.2s ease-out;
   }
+  
+  .dashboard-grid {
+    grid-template-columns: 1fr;
+    padding: 0 16px 32px;
+  }
+
+  .scrollable-wrapper {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    width: 100%;
+  }
+
+  .dashboard-workspace-main {
+    overflow-x: hidden;
+  }
+
+  /* Adjust typography for mobile dashboard headers */
+  .dashboard-workspace-header h2 {
+    font-size: 16px !important;
+  }
+
+  /* Make lists scrollable horizontally if they have many flex items */
+  .team-list-container, .activity-list-container {
+    overflow-x: auto;
+    padding-bottom: 12px;
+  }
 }
 

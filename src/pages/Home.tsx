@@ -170,7 +170,12 @@ export default function Home() {
     db.getUser().then(user => {
       setCurrentUser(user);
       if (user) {
+        navigate('/dashboard');
         db.getUserPlan(user.id).then(setCurrentPlan);
+      } else {
+        if (localStorage.getItem('mock_is_logged_in') === 'true') {
+          navigate('/dashboard');
+        }
       }
     });
 
@@ -183,7 +188,7 @@ export default function Home() {
     };
     window.addEventListener('plan-updated', handlePlanUpdate);
     return () => window.removeEventListener('plan-updated', handlePlanUpdate);
-  }, []);
+  }, [navigate]);
 
   useEffect(() => {
     if (location.hash) {

@@ -11,6 +11,9 @@ import Privacy from './pages/Privacy';
 import Terms from './pages/Terms';
 import NotFound from './pages/NotFound';
 import ResetPassword from './pages/ResetPassword';
+import Faq from './pages/Faq';
+import Contact from './pages/Contact';
+import Cookies from './pages/Cookies';
 import { supabase, OWNER_EMAIL } from './lib/supabase';
 import { db } from './lib/db';
 import { X, Mail, Lock, Eye, EyeOff, AlertCircle, CheckCircle2, Menu, LayoutDashboard, Info, Shield, ScrollText, CreditCard } from 'lucide-react';
@@ -25,6 +28,7 @@ function Layout({ children }: { children: React.ReactNode }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [agreeTerms, setAgreeTerms] = useState(false);
   const [authLoading, setAuthLoading] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
   const [authMessage, setAuthMessage] = useState<string | null>(null);
@@ -216,6 +220,12 @@ function Layout({ children }: { children: React.ReactNode }) {
       return;
     }
 
+    if (!agreeTerms) {
+      setAuthError('You must agree to the Terms of Service and Privacy Policy to continue.');
+      setAuthLoading(false);
+      return;
+    }
+
     try {
       if (!supabase) {
         // Mock auth
@@ -397,8 +407,14 @@ function Layout({ children }: { children: React.ReactNode }) {
 
           <div className="mobile-drawer-divider" />
 
+          <Link to="/faq" onClick={closeMobileMenu}><Info size={16} /> FAQ</Link>
+          <Link to="/contact" onClick={closeMobileMenu}><Mail size={16} /> Contact Us</Link>
+
+          <div className="mobile-drawer-divider" />
+
           <Link to="/privacy" onClick={closeMobileMenu}><Shield size={16} /> Privacy Policy</Link>
           <Link to="/terms" onClick={closeMobileMenu}><ScrollText size={16} /> Terms of Service</Link>
+          <Link to="/cookies" onClick={closeMobileMenu}><Shield size={16} /> Cookie Policy</Link>
         </div>
 
         <div className="mobile-drawer-footer">
@@ -493,12 +509,15 @@ function Layout({ children }: { children: React.ReactNode }) {
             <p className="body-sm font-medium mb-md" style={{ color: 'var(--ink)' }}>Product</p>
             <Link to="/#features" className="caption mute" style={{ display: 'block', marginBottom: '8px', textDecoration: 'none', color: 'var(--mute)' }}>Features</Link>
             <Link to="/#pricing" className="caption mute" style={{ display: 'block', marginBottom: '8px', textDecoration: 'none', color: 'var(--mute)' }}>Pricing</Link>
-            <Link to="/about" className="caption mute" style={{ display: 'block', textDecoration: 'none', color: 'var(--mute)' }}>About Us</Link>
+            <Link to="/about" className="caption mute" style={{ display: 'block', marginBottom: '8px', textDecoration: 'none', color: 'var(--mute)' }}>About Us</Link>
+            <Link to="/faq" className="caption mute" style={{ display: 'block', marginBottom: '8px', textDecoration: 'none', color: 'var(--mute)' }}>FAQ</Link>
+            <Link to="/contact" className="caption mute" style={{ display: 'block', textDecoration: 'none', color: 'var(--mute)' }}>Contact Us</Link>
           </div>
           <div>
             <p className="body-sm font-medium mb-md" style={{ color: 'var(--ink)' }}>Legal</p>
             <Link to="/privacy" className="caption mute" style={{ display: 'block', marginBottom: '8px', textDecoration: 'none', color: 'var(--mute)' }}>Privacy Policy</Link>
-            <Link to="/terms" className="caption mute" style={{ display: 'block', textDecoration: 'none', color: 'var(--mute)' }}>Terms of Service</Link>
+            <Link to="/terms" className="caption mute" style={{ display: 'block', marginBottom: '8px', textDecoration: 'none', color: 'var(--mute)' }}>Terms of Service</Link>
+            <Link to="/cookies" className="caption mute" style={{ display: 'block', textDecoration: 'none', color: 'var(--mute)' }}>Cookie Policy</Link>
           </div>
         </div>
         <div className="footer-bottom mt-xl" style={{ borderTop: '1px solid var(--divider-soft)', paddingTop: '24px' }}>
@@ -612,6 +631,20 @@ function Layout({ children }: { children: React.ReactNode }) {
                 </div>
               </div>
 
+              <div style={{ display: 'flex', alignItems: 'flex-start', gap: '10px', marginTop: '4px' }}>
+                <input 
+                  type="checkbox" 
+                  id="agreeTerms" 
+                  checked={agreeTerms}
+                  onChange={(e) => setAgreeTerms(e.target.checked)}
+                  disabled={authLoading}
+                  style={{ cursor: 'pointer', marginTop: '3px' }}
+                />
+                <label htmlFor="agreeTerms" className="caption mute" style={{ cursor: 'pointer', lineHeight: '1.4' }}>
+                  I agree to the <Link to="/terms" onClick={() => setShowAuthModal(false)} style={{ color: 'var(--ink)' }}>Terms of Service</Link>, <Link to="/privacy" onClick={() => setShowAuthModal(false)} style={{ color: 'var(--ink)' }}>Privacy Policy</Link>, and acknowledge the Acceptable Use Policy prohibiting illegal activities.
+                </label>
+              </div>
+
               <button
                 type="submit"
                 className="button-primary w-full"
@@ -670,6 +703,9 @@ function App() {
           <Route path="/about" element={<About />} />
           <Route path="/privacy" element={<Privacy />} />
           <Route path="/terms" element={<Terms />} />
+          <Route path="/faq" element={<Faq />} />
+          <Route path="/contact" element={<Contact />} />
+          <Route path="/cookies" element={<Cookies />} />
           <Route path="/reset-password" element={<ResetPassword />} />
           <Route path="/404" element={<NotFound />} />
           <Route path="*" element={<NotFound />} />

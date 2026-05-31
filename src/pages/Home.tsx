@@ -194,6 +194,13 @@ export default function Home() {
 
   const handleSelectPlan = async (plan: string, _price: string) => {
     const user = await db.getUser();
+    
+    if (!user) {
+      alert("Please create an account or sign in first to select a plan.");
+      navigate('/join');
+      return;
+    }
+
     const isOwner = user?.email === OWNER_EMAIL;
 
     if (plan === 'Free' || isOwner) {

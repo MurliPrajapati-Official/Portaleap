@@ -1396,13 +1396,21 @@ export default function Home() {
                           <p className="caption mute text-center" style={{ fontSize: '11px', margin: 0 }}>Scan QR code using GooglePay, PhonePe, Paytm, or BHIM</p>
                           
                           <img 
-                            src={`https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${encodeURIComponent(`upi://pay?pa=${UPI_ID}&pn=Murli%20Prajapati&am=${calculatedAmount}&cu=INR&tn=OmniFlow%2520${checkoutPlan}%2520${isAnnual ? 'Annual' : 'Monthly'}`)}`}
+                            src={`https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${encodeURIComponent(`upi://pay?pa=${UPI_ID}&pn=Murli%20Prajapati&am=${calculatedAmount}&cu=INR&tn=OmniFlow%20${checkoutPlan}%20${isAnnual ? 'Annual' : 'Monthly'}`)}`}
                             alt="UPI Payment QR Code" 
                             style={{ width: '130px', height: '130px', border: '4px solid white', borderRadius: '4px' }} 
                           />
                           
                           <p className="body-sm font-semibold" style={{ color: 'var(--ink)', margin: 0 }}>UPI: {UPI_ID}</p>
                           <p className="caption mute" style={{ fontSize: '11px', margin: 0 }}>Amount: {labelText}</p>
+
+                          <a 
+                            href={`upi://pay?pa=${UPI_ID}&pn=Murli%20Prajapati&am=${calculatedAmount}&cu=INR&tn=OmniFlow%20${checkoutPlan}%20${isAnnual ? 'Annual' : 'Monthly'}`}
+                            className="button-outline"
+                            style={{ fontSize: '12px', padding: '8px 16px', height: 'auto', textDecoration: 'none', width: '100%', textAlign: 'center', marginTop: '4px', background: 'rgba(255,255,255,0.03)' }}
+                          >
+                            Open UPI App (Mobile Only)
+                          </a>
                         </div>
                       );
                     })()}

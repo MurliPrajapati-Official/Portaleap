@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useDropzone } from 'react-dropzone';
 import { db, User, Document, Template, TeamMember, ActivityLog } from '../lib/db';
-import { supabase, OWNER_EMAIL } from '../lib/supabase';
+import { supabase, OWNER_EMAIL, SUPPORT_EMAIL } from '../lib/supabase';
 import { generateSignature } from '../lib/utils';
 import { EmailContactModal } from '../components/EmailContactModal';
 import {
@@ -2503,7 +2503,7 @@ export default function Dashboard() {
             setShowAppealModal(false);
             setSelectedAppealReq(null);
           }}
-          email={OWNER_EMAIL || 'ominiflowofficial@gmail.com'}
+          email={SUPPORT_EMAIL}
           title="Appeal Subscription Rejection"
           description={`Appeal the rejection of your upgrade request for the ${selectedAppealReq.plan} tier.`}
           subject="Appeal Subscription Rejection"
@@ -2518,7 +2518,7 @@ export default function Dashboard() {
             setShowPendingContactModal(false);
             setSelectedPendingReq(null);
           }}
-          email={OWNER_EMAIL || 'ominiflowofficial@gmail.com'}
+          email={SUPPORT_EMAIL}
           title="Contact Support"
           description={`Follow up on your pending upgrade request to the ${selectedPendingReq.plan} tier.`}
           subject="Pending Subscription Status"

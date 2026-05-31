@@ -1421,6 +1421,7 @@ export default function Home() {
                         </div>
                         {(() => {
                           const calculatedAmount = checkoutPlan === 'Starter' ? (isAnnual ? 4990 : 499) : (isAnnual ? 12000 : 1200);
+                          const formattedAmount = `${calculatedAmount}.00`;
                           const labelText = isAnnual ? `₹${calculatedAmount} INR (Annual)` : `₹${calculatedAmount} INR (Monthly)`;
                           
                           if (upiMethod === 'qr') {
@@ -1429,7 +1430,7 @@ export default function Home() {
                                 <p className="caption mute text-center" style={{ fontSize: '11px', margin: 0 }}>Scan QR code using GooglePay, PhonePe, Paytm, or BHIM</p>
                                 
                                 <img 
-                                  src={`https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${encodeURIComponent(`upi://pay?pa=${UPI_ID}&pn=Murli%20Prajapati&am=${calculatedAmount}&cu=INR&tn=OmniFlow%20${checkoutPlan}%20${isAnnual ? 'Annual' : 'Monthly'}`)}`}
+                                  src={`https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${encodeURIComponent(`upi://pay?pa=${UPI_ID}&pn=Murli%20Prajapati&am=${formattedAmount}&cu=INR&tn=OmniFlow%20${checkoutPlan}%20${isAnnual ? 'Annual' : 'Monthly'}`)}`}
                                   alt="UPI Payment QR Code" 
                                   style={{ width: '130px', height: '130px', border: '4px solid white', borderRadius: '4px' }} 
                                 />
@@ -1439,7 +1440,7 @@ export default function Home() {
                               </div>
                             );
                           } else {
-                            const upiParams = `pa=${UPI_ID}&pn=Murli%20Prajapati&am=${calculatedAmount}&cu=INR&tn=OmniFlow%20${checkoutPlan}%20${isAnnual ? 'Annual' : 'Monthly'}`;
+                            const upiParams = `pa=${UPI_ID}&pn=Murli%20Prajapati&am=${formattedAmount}&cu=INR&tn=OmniFlow%20${checkoutPlan}%20${isAnnual ? 'Annual' : 'Monthly'}`;
                             return (
                               <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '10px', background: 'rgba(255,255,255,0.02)', border: '1px solid var(--hairline)', padding: '16px', borderRadius: '8px' }}>
                                 <p className="caption mute text-center" style={{ fontSize: '11px', margin: 0 }}>Tap an app below to bypass default Android settings</p>

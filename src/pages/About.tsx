@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { OWNER_EMAIL } from '../lib/supabase';
+import { SUPPORT_EMAIL } from '../lib/supabase';
 import { Lightbulb, Shield, Zap, ArrowRight, Mail } from 'lucide-react';
 import { EmailContactModal } from '../components/EmailContactModal';
 
@@ -244,7 +244,7 @@ export default function About() {
       <EmailContactModal
         isOpen={showContactModal}
         onClose={() => setShowContactModal(false)}
-        email={OWNER_EMAIL}
+        email={SUPPORT_EMAIL}
         title="Contact Founder"
         description="Want to reach the founder of OmniFlow? Copy their email address or compose a message below."
       />

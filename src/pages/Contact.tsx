@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Mail, MessageSquare, Send, CheckCircle2, MapPin } from 'lucide-react';
+import { SUPPORT_EMAIL } from '../lib/supabase';
 
 export default function Contact() {
   const [name, setName] = useState('');
@@ -62,7 +63,7 @@ export default function Contact() {
                 <div>
                   <h4 className="body-md font-medium mb-xs">Email Support</h4>
                   <p className="caption mute mb-xs">For general inquiries and technical support:</p>
-                  <a href="mailto:ominiflowofficial@gmail.com" style={{ color: 'var(--accent-blue)', textDecoration: 'none', fontWeight: 500 }}>ominiflowofficial@gmail.com</a>
+                  <a href={`mailto:${SUPPORT_EMAIL}`} style={{ color: 'var(--accent-blue)', textDecoration: 'none', fontWeight: 500 }}>{SUPPORT_EMAIL}</a>
                 </div>
               </div>
               

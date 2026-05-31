@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { OWNER_EMAIL } from '../lib/supabase';
+import { SUPPORT_EMAIL } from '../lib/supabase';
 import { Shield, Lock, Eye, Database, Trash2, Cookie, Mail, ArrowRight } from 'lucide-react';
 
 export default function Privacy() {
@@ -202,7 +202,7 @@ export default function Privacy() {
             <Mail size={24} style={{ color: 'var(--accent-blue)', marginBottom: '16px' }} />
             <h3 className="heading-sm" style={{ marginBottom: '8px' }}>Questions about your data?</h3>
             <p className="body-sm mute" style={{ marginBottom: '20px', lineHeight: '1.6' }}>
-              Reach out at <strong style={{ color: 'var(--ink)' }}>{OWNER_EMAIL}</strong> and we'll respond within 48 hours.
+              Reach out at <strong style={{ color: 'var(--ink)' }}>{SUPPORT_EMAIL}</strong> and we'll respond within 48 hours.
             </p>
             <Link to="/about">
               <button className="button-ghost" style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>

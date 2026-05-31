@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { CreditCard, Shield, Sparkles, CheckCircle2, X, Upload, Tag, Send, Lock, Zap, Palette, BarChart3, ChevronDown, Users, Building2, Briefcase, UserCheck, AlertCircle } from 'lucide-react';
-import { PayPalButtons } from '@paypal/react-paypal-js';
+
 import { db } from '../lib/db';
 import { OWNER_EMAIL, UPI_ID } from '../lib/supabase';
 
@@ -11,11 +11,6 @@ export default function Home() {
   const [showCheckout, setShowCheckout] = useState(false);
   const [checkoutPlan, setCheckoutPlan] = useState('');
 
-  // Credit Card fields state
-  const [cardName, setCardName] = useState('');
-  const [cardNumber, setCardNumber] = useState('');
-  const [cardExpiry, setCardExpiry] = useState('');
-  const [cardCvv, setCardCvv] = useState('');
 
   const [checkoutLoading, setCheckoutLoading] = useState(false);
   const [checkoutSuccess, setCheckoutSuccess] = useState(false);
@@ -23,8 +18,7 @@ export default function Home() {
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
   const [openFaq, setOpenFaq] = useState<number | null>(null);
 
-  // UPI payment fields state
-  const [paymentMethod, setPaymentMethod] = useState<'upi' | 'card'>('upi');
+
   const [upiTxId, setUpiTxId] = useState('');
   const [upiPayerName, setUpiPayerName] = useState('');
 
@@ -210,7 +204,7 @@ export default function Home() {
         try {
           const ws = await db.getActiveWorkspace();
           if (ws) {
-            const req = await db.submitSubscriptionRequest(ws.id, plan as any, 'PayPal', 'OWNER-BYPASS-' + Date.now());
+            const req = await db.submitSubscriptionRequest(ws.id, plan as any, isAnnual ? 'Yearly' : 'Monthly', 'PayPal', 'OWNER-BYPASS-' + Date.now());
             await db.approveSubscriptionRequest(req.id);
           }
         } catch (e) {}
@@ -226,12 +220,6 @@ export default function Home() {
       setCheckoutSuccess(false);
       setCheckoutError(null);
       setCheckoutLoading(false);
-      setPaymentMethod('upi');
-      // Reset inputs
-      setCardName('');
-      setCardNumber('');
-      setCardExpiry('');
-      setCardCvv('');
       setUpiTxId('');
       setUpiPayerName('');
     }
@@ -248,7 +236,6 @@ export default function Home() {
       const ws = await db.getActiveWorkspace();
       const wsId = ws?.id || 'default';
 
-      if (paymentMethod === 'upi') {
         if (!upiTxId || !upiPayerName) {
           setCheckoutError("Missing Fields: Please enter both Transaction ID (UTR) and Payer Name.");
           setCheckoutLoading(false);
@@ -262,7 +249,7 @@ export default function Home() {
         }
 
         // Submit manual UPI request
-        await db.submitSubscriptionRequest(wsId, checkoutPlan as any, 'UPI', upiTxId, upiPayerName);
+        await db.submitSubscriptionRequest(wsId, checkoutPlan as any, isAnnual ? 'Yearly' : 'Monthly', 'UPI', upiTxId, upiPayerName);
 
         setCheckoutLoading(false);
         setCheckoutSuccess(true);
@@ -272,51 +259,6 @@ export default function Home() {
           setShowCheckout(false);
           navigate('/dashboard');
         }, 3000);
-      } else {
-        // PayPal/Card payment simulation
-        if (!cardName || cardNumber.length < 19 || cardExpiry.length < 5 || cardCvv.length < 3) {
-          setCheckoutError("Payment Validation Error: Please enter valid credit card details.");
-          setCheckoutLoading(false);
-          return;
-        }
-
-        setTimeout(async () => {
-          try {
-            const mockPaypalId = 'PAY-' + Math.random().toString(36).substring(2, 11).toUpperCase();
-            
-            // Submit request and auto approve (simulating instant payment callback)
-            await db.submitSubscriptionRequest(wsId, checkoutPlan as any, 'PayPal', mockPaypalId, cardName);
-            const requests = await db.getPendingSubscriptionRequests();
-            const targetReq = requests.find(r => r.transaction_id === mockPaypalId);
-            if (targetReq) {
-              await db.approveSubscriptionRequest(targetReq.id);
-            }
-
-            localStorage.setItem('omniflow_plan', checkoutPlan);
-            if (user) {
-              localStorage.setItem('omniflow_plan_' + user.id, checkoutPlan);
-            }
-            window.dispatchEvent(new Event('plan-updated'));
-
-            setCheckoutLoading(false);
-            setCheckoutSuccess(true);
-            setCheckoutMessage(`PayPal Authorized! Transaction Reference: ${mockPaypalId}. Your plan has been upgraded to ${checkoutPlan}!`);
-
-            setTimeout(() => {
-              setShowCheckout(false);
-              navigate('/dashboard');
-            }, 2000);
-          } catch (innerErr: any) {
-            console.error(innerErr);
-            let userMsg = innerErr.message || String(innerErr);
-            if (userMsg.includes('user_email') || userMsg.includes('schema') || userMsg.includes('column')) {
-              userMsg = "Billing sync warning: Unable to map active workspace email automatically. The admin will verify your payment and activate your plan manually within a few minutes.";
-            }
-            setCheckoutError(userMsg);
-            setCheckoutLoading(false);
-          }
-        }, 1500);
-      }
     } catch (err: any) {
       console.error(err);
       let userMsg = err.message || String(err);
@@ -968,10 +910,10 @@ export default function Home() {
             <div>
               <span className="caption mute font-medium" style={{ textTransform: 'uppercase', letterSpacing: '1px' }}>Starter</span>
               <h3 className="display-xl" style={{ fontSize: '40px', margin: '16px 0 8px' }}>
-                {isAnnual ? '₹399' : '₹499'}
+                {isAnnual ? '₹415' : '₹499'}
                 <span className="caption mute" style={{ fontSize: '14px', fontWeight: 'normal' }}> / month</span>
               </h3>
-              <p className="caption mute mb-lg">{isAnnual ? 'Billed annually as ₹4,788/yr' : 'Billed monthly'}</p>
+              <p className="caption mute mb-lg">{isAnnual ? 'Billed annually as ₹4,990/yr' : 'Billed monthly'}</p>
 
               <ul style={{ listStyle: 'none', padding: 0, margin: '24px 0', display: 'flex', flexDirection: 'column', gap: '12px' }} className="body-sm">
                 <li style={{ display: 'flex', alignItems: 'center', gap: '8px' }}><span style={{ color: 'var(--accent-green)' }}>✓</span> 100 documents / month</li>
@@ -979,7 +921,7 @@ export default function Home() {
                 <li style={{ display: 'flex', alignItems: 'center', gap: '8px' }}><span style={{ color: 'var(--accent-green)' }}>✓</span> 1 Team member slot</li>
                 <li style={{ display: 'flex', alignItems: 'center', gap: '8px' }}><span style={{ color: 'var(--accent-green)' }}>✓</span> Custom branding</li>
                 <li style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--mute)' }}><span style={{ color: 'var(--stone)' }}>✗</span> Advanced tracking & logs</li>
-                <li style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--mute)' }}><span style={{ color: 'var(--stone)' }}>✗</span> API access & Webhooks</li>
+                <li style={{ display: 'flex', alignItems: 'center', gap: '8px' }}><span style={{ color: 'var(--accent-green)' }}>✓</span> API access & Webhooks</li>
               </ul>
             </div>
             {renderPlanButton('Starter', '₹499', 'Choose Starter')}
@@ -1002,10 +944,10 @@ export default function Home() {
             <div>
               <span className="caption font-medium" style={{ color: 'var(--accent-orange)', textTransform: 'uppercase', letterSpacing: '1px' }}>Agency</span>
               <h3 className="display-xl" style={{ fontSize: '40px', margin: '16px 0 8px' }}>
-                {isAnnual ? '₹1,199' : '₹1,499'}
+                {isAnnual ? '₹1,000' : '₹1,200'}
                 <span className="caption mute" style={{ fontSize: '14px', fontWeight: 'normal' }}> / month</span>
               </h3>
-              <p className="caption mute mb-lg">{isAnnual ? 'Billed annually as ₹14,388/yr' : 'Billed monthly'}</p>
+              <p className="caption mute mb-lg">{isAnnual ? 'Billed annually as ₹12,000/yr' : 'Billed monthly'}</p>
 
               <ul style={{ listStyle: 'none', padding: 0, margin: '24px 0', display: 'flex', flexDirection: 'column', gap: '12px' }} className="body-sm">
                 <li style={{ display: 'flex', alignItems: 'center', gap: '8px' }}><span style={{ color: 'var(--accent-orange)' }}>✓</span> Unlimited documents</li>
@@ -1013,10 +955,10 @@ export default function Home() {
                 <li style={{ display: 'flex', alignItems: 'center', gap: '8px' }}><span style={{ color: 'var(--accent-orange)' }}>✓</span> 5 Team member slots</li>
                 <li style={{ display: 'flex', alignItems: 'center', gap: '8px' }}><span style={{ color: 'var(--accent-orange)' }}>✓</span> Custom branding controls</li>
                 <li style={{ display: 'flex', alignItems: 'center', gap: '8px' }}><span style={{ color: 'var(--accent-orange)' }}>✓</span> Advanced tracking & logs</li>
-                <li style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--mute)' }}><span style={{ color: 'var(--stone)' }}>✗</span> API access & Webhooks</li>
+                <li style={{ display: 'flex', alignItems: 'center', gap: '8px' }}><span style={{ color: 'var(--accent-orange)' }}>✓</span> API access & Webhooks</li>
               </ul>
             </div>
-            {renderPlanButton('Agency', '₹1,499', 'Choose Agency', true)}
+            {renderPlanButton('Agency', '₹1,200', 'Choose Agency', true)}
           </div>
 
           {/* Business Plan */}
@@ -1419,10 +1361,12 @@ export default function Home() {
                       <p className="body-sm font-medium" style={{ color: 'var(--ink)' }}>OmniFlow {checkoutPlan}</p>
                       <p className="caption mute">{isAnnual ? 'Billed Annually (20% Savings)' : 'Monthly Subscription'}</p>
                     </div>
-                    <p className="heading-md" style={{ color: 'var(--ink)' }}>
-                      {checkoutPlan === 'Starter' ? (isAnnual ? '₹399' : '₹499') : (isAnnual ? '₹1,199' : '₹1,499')}
-                      <span className="caption mute" style={{ fontWeight: 'normal' }}>/mo</span>
-                    </p>
+                    <div style={{ textAlign: 'right' }}>
+                      <p className="heading-md" style={{ color: 'var(--ink)' }}>
+                        {checkoutPlan === 'Starter' ? (isAnnual ? '₹415' : '₹499') : (isAnnual ? '₹1,000' : '₹1,200')}
+                        <span className="caption mute" style={{ fontWeight: 'normal' }}>/mo</span>
+                      </p>
+                    </div>
                   </div>
                 </div>
 
@@ -1433,185 +1377,79 @@ export default function Home() {
                   </div>
                 )}
 
-                {/* Payment Method Tabs */}
-                <div style={{ display: 'flex', gap: '8px', background: 'rgba(255,255,255,0.02)', border: '1px solid var(--hairline)', padding: '4px', borderRadius: '8px', marginBottom: '20px' }}>
-                  <button
-                    type="button"
-                    onClick={() => setPaymentMethod('upi')}
-                    style={{
-                      flex: 1,
-                      height: '32px',
-                      borderRadius: '6px',
-                      fontSize: '12px',
-                      fontWeight: 600,
-                      cursor: 'pointer',
-                      background: paymentMethod === 'upi' ? 'var(--primary)' : 'transparent',
-                      color: paymentMethod === 'upi' ? 'var(--primary-on)' : 'var(--mute)',
-                      border: 'none',
-                      transition: 'all 0.15s'
-                    }}
-                  >
-                    UPI (Scan QR)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setPaymentMethod('card')}
-                    style={{
-                      flex: 1,
-                      height: '32px',
-                      borderRadius: '6px',
-                      fontSize: '12px',
-                      fontWeight: 600,
-                      cursor: 'pointer',
-                      background: paymentMethod === 'card' ? 'var(--primary)' : 'transparent',
-                      color: paymentMethod === 'card' ? 'var(--primary-on)' : 'var(--mute)',
-                      border: 'none',
-                      transition: 'all 0.15s'
-                    }}
-                  >
-                    PayPal / Card
-                  </button>
-                </div>
-
                 {/* Form */}
                 <form onSubmit={handleCheckoutSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
                   
-                  {paymentMethod === 'upi' ? (
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-                      {/* UPI QR Display */}
-                      {(() => {
-                        const calculatedAmount = checkoutPlan === 'Starter' ? (isAnnual ? 4788 : 499) : (isAnnual ? 14388 : 1499);
-                        const labelText = isAnnual ? `₹${calculatedAmount} INR (Annual)` : `₹${calculatedAmount} INR (Monthly)`;
-                        return (
-                          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '10px', background: 'rgba(255,255,255,0.02)', border: '1px solid var(--hairline)', padding: '16px', borderRadius: '8px' }}>
-                            <p className="caption mute text-center" style={{ fontSize: '11px', margin: 0 }}>Scan QR code using GooglePay, PhonePe, Paytm, or BHIM</p>
-                            
-                            <img 
-                              src={`https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${encodeURIComponent(`upi://pay?pa=${UPI_ID}&pn=Murli%20Prajapati&am=${calculatedAmount}&cu=INR&tn=OmniFlow%2520${checkoutPlan}%2520${isAnnual ? 'Annual' : 'Monthly'}`)}`}
-                              alt="UPI Payment QR Code" 
-                              style={{ width: '130px', height: '130px', border: '4px solid white', borderRadius: '4px' }} 
-                            />
-                            
-                            <p className="body-sm font-semibold" style={{ color: 'var(--ink)', margin: 0 }}>UPI: {UPI_ID}</p>
-                            <p className="caption mute" style={{ fontSize: '11px', margin: 0 }}>Amount: {labelText}</p>
-                          </div>
-                        );
-                      })()}
-
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                        <label className="caption mute font-medium">Payer Name</label>
-                        <input
-                          type="text"
-                          className="text-input"
-                          placeholder="Your Full Name"
-                          value={upiPayerName}
-                          onChange={(e) => setUpiPayerName(e.target.value)}
-                          disabled={checkoutLoading}
-                          required
-                          style={{ background: 'rgba(255,255,255,0.02)', borderColor: 'rgba(255,255,255,0.08)' }}
-                        />
-                      </div>
-
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                        <label className="caption mute font-medium">Transaction ID (UTR / Reference Number)</label>
-                        <input
-                          type="text"
-                          className="text-input"
-                          placeholder="12-digit numeric reference"
-                          value={upiTxId}
-                          onChange={(e) => setUpiTxId(e.target.value.replace(/\D/g, ''))}
-                          disabled={checkoutLoading}
-                          required
-                          style={{ background: 'rgba(255,255,255,0.02)', borderColor: 'rgba(255,255,255,0.08)', fontFamily: 'monospace', letterSpacing: '1px' }}
-                        />
-                      </div>
-                    </div>
-                  ) : (
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', minHeight: '200px' }}>
-                      <PayPalButtons
-                        style={{ shape: 'rect', color: 'gold', layout: 'horizontal', label: 'paypal' }}
-                        createSubscription={(_data, actions) => {
-                          const planId = checkoutPlan === 'Starter' 
-                            ? 'P-73K03045N4415110DNINTQ2A' 
-                            : 'P-25P12927NG994003ENINTVOI'; // Agency Plan
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                    {/* UPI QR Display */}
+                    {(() => {
+                      const calculatedAmount = checkoutPlan === 'Starter' ? (isAnnual ? 4990 : 499) : (isAnnual ? 12000 : 1200);
+                      const labelText = isAnnual ? `₹${calculatedAmount} INR (Annual)` : `₹${calculatedAmount} INR (Monthly)`;
+                      return (
+                        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '10px', background: 'rgba(255,255,255,0.02)', border: '1px solid var(--hairline)', padding: '16px', borderRadius: '8px' }}>
+                          <p className="caption mute text-center" style={{ fontSize: '11px', margin: 0 }}>Scan QR code using GooglePay, PhonePe, Paytm, or BHIM</p>
                           
-                          return actions.subscription.create({
-                            plan_id: planId
-                          });
-                        }}
-                        onApprove={async (data, _actions) => {
-                          try {
-                            setCheckoutLoading(true);
-                            setCheckoutError(null);
-                            
-                            const user = await db.getUser();
-                            const ws = await db.getActiveWorkspace();
-                            const wsId = ws?.id || 'default';
-                            
-                            const paypalSubId = data.subscriptionID || data.orderID;
-                            
-                            // Submit request and auto approve (simulating instant payment callback)
-                            await db.submitSubscriptionRequest(wsId, checkoutPlan as any, 'PayPal', paypalSubId, user?.email || 'Unknown');
-                            const requests = await db.getPendingSubscriptionRequests();
-                            const targetReq = requests.find(r => r.transaction_id === paypalSubId);
-                            if (targetReq) {
-                              await db.approveSubscriptionRequest(targetReq.id);
-                            }
+                          <img 
+                            src={`https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${encodeURIComponent(`upi://pay?pa=${UPI_ID}&pn=Murli%20Prajapati&am=${calculatedAmount}&cu=INR&tn=OmniFlow%2520${checkoutPlan}%2520${isAnnual ? 'Annual' : 'Monthly'}`)}`}
+                            alt="UPI Payment QR Code" 
+                            style={{ width: '130px', height: '130px', border: '4px solid white', borderRadius: '4px' }} 
+                          />
+                          
+                          <p className="body-sm font-semibold" style={{ color: 'var(--ink)', margin: 0 }}>UPI: {UPI_ID}</p>
+                          <p className="caption mute" style={{ fontSize: '11px', margin: 0 }}>Amount: {labelText}</p>
+                        </div>
+                      );
+                    })()}
 
-                            localStorage.setItem('omniflow_plan', checkoutPlan);
-                            if (user) {
-                              localStorage.setItem('omniflow_plan_' + user.id, checkoutPlan);
-                            }
-                            window.dispatchEvent(new Event('plan-updated'));
-
-                            setCheckoutLoading(false);
-                            setCheckoutSuccess(true);
-                            setCheckoutMessage(`PayPal Authorized! Transaction Reference: ${paypalSubId}. Your plan has been upgraded to ${checkoutPlan}!`);
-
-                            setTimeout(() => {
-                              setShowCheckout(false);
-                              navigate('/dashboard');
-                            }, 2000);
-                          } catch (innerErr: any) {
-                            console.error(innerErr);
-                            let userMsg = innerErr.message || String(innerErr);
-                            if (userMsg.includes('user_email') || userMsg.includes('schema') || userMsg.includes('column')) {
-                              userMsg = "Billing sync warning: Unable to map active workspace email automatically. The admin will verify your payment and activate your plan manually within a few minutes.";
-                            }
-                            setCheckoutError(userMsg);
-                            setCheckoutLoading(false);
-                          }
-                        }}
-                        onError={(err) => {
-                          console.error('PayPal Error:', err);
-                          setCheckoutError('PayPal checkout encountered an error. Please try again.');
-                        }}
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                      <label className="caption mute font-medium">Payer Name</label>
+                      <input
+                        type="text"
+                        className="text-input"
+                        placeholder="Your Full Name"
+                        value={upiPayerName}
+                        onChange={(e) => setUpiPayerName(e.target.value)}
+                        disabled={checkoutLoading}
+                        required
+                        style={{ background: 'rgba(255,255,255,0.02)', borderColor: 'rgba(255,255,255,0.08)' }}
                       />
                     </div>
-                  )}
+
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                      <label className="caption mute font-medium">Transaction ID (UTR / Reference Number)</label>
+                      <input
+                        type="text"
+                        className="text-input"
+                        placeholder="12-digit numeric reference"
+                        value={upiTxId}
+                        onChange={(e) => setUpiTxId(e.target.value.replace(/\D/g, ''))}
+                        disabled={checkoutLoading}
+                        required
+                        style={{ background: 'rgba(255,255,255,0.02)', borderColor: 'rgba(255,255,255,0.08)', fontFamily: 'monospace', letterSpacing: '1px' }}
+                      />
+                    </div>
+                  </div>
 
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px', margin: '4px 0', padding: '10px 14px', background: 'rgba(255,255,255,0.02)', borderRadius: '8px', border: '1px solid var(--hairline)' }}>
                     <Shield size={14} style={{ color: 'var(--accent-green)', flexShrink: 0 }} />
                     <p className="caption mute" style={{ fontSize: '11px', margin: 0 }}>Payments are encrypted and securely processed.</p>
                   </div>
 
-                  {paymentMethod === 'upi' && (
-                    <button
-                      type="submit"
-                      className="button-primary w-full"
-                      disabled={checkoutLoading}
-                      style={{
-                        height: '44px',
-                        marginTop: '8px',
-                        background: checkoutPlan === 'Agency' ? 'var(--accent-orange)' : 'var(--primary)',
-                        color: checkoutPlan === 'Agency' ? 'black' : 'var(--primary-on)',
-                        fontWeight: 600,
-                        boxShadow: checkoutPlan === 'Agency' ? '0 0 20px rgba(255,128,31,0.2)' : 'none'
-                      }}
-                    >
-                      {checkoutLoading ? 'Processing Securely...' : 'Submit UPI Transaction'}
-                    </button>
-                  )}
+                  <button
+                    type="submit"
+                    className="button-primary w-full"
+                    disabled={checkoutLoading}
+                    style={{
+                      height: '44px',
+                      marginTop: '8px',
+                      background: checkoutPlan === 'Agency' ? 'var(--accent-orange)' : 'var(--primary)',
+                      color: checkoutPlan === 'Agency' ? 'black' : 'var(--primary-on)',
+                      fontWeight: 600,
+                      boxShadow: checkoutPlan === 'Agency' ? '0 0 20px rgba(255,128,31,0.2)' : 'none'
+                    }}
+                  >
+                    {checkoutLoading ? 'Processing Securely...' : 'Submit UPI Transaction'}
+                  </button>
                 </form>
               </div>
             )}

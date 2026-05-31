@@ -1925,7 +1925,9 @@ export default function Dashboard() {
                   pendingRequests.map(req => (
                     <tr key={req.id} style={{ borderBottom: '1px solid var(--divider-soft)' }} className="table-row-hover">
                       <td style={{ padding: '16px 20px', fontSize: '14px', color: 'var(--ink)' }}>{req.user_email}</td>
-                      <td style={{ padding: '16px 20px', fontSize: '14px', color: 'var(--ink)', fontWeight: 600 }}>{req.plan}</td>
+                      <td style={{ padding: '16px 20px', fontSize: '14px', color: 'var(--ink)', fontWeight: 600 }}>
+                        {req.plan} <span className="caption mute" style={{ fontWeight: 'normal', fontSize: '11px', opacity: 0.8, marginLeft: '4px' }}>({req.billing_cycle || 'Monthly'})</span>
+                      </td>
                       <td style={{ padding: '16px 20px', fontSize: '14px', color: 'var(--mute)' }}>{req.payment_method}</td>
                       <td style={{ padding: '16px 20px', fontSize: '14px', color: 'var(--accent-blue)', fontFamily: 'monospace', letterSpacing: '0.5px' }}>{req.transaction_id}</td>
                       <td style={{ padding: '16px 20px', fontSize: '14px', color: 'var(--ink)' }}>{req.payer_name || 'N/A'}</td>
@@ -2009,7 +2011,7 @@ export default function Dashboard() {
                       fontSize: '10px',
                       textTransform: 'uppercase'
                     }}>
-                      {currentPlan}
+                      {currentPlan} {workspaceSub && workspaceSub.plan !== 'Free' ? `(${workspaceSub.billing_cycle || 'Monthly'})` : ''}
                     </span>
                   </div>
                   
@@ -2035,7 +2037,27 @@ export default function Dashboard() {
                       </div>
                     </>
                   )}
-
+                  {workspaceSub && workspaceSub.plan !== 'Free' && workspaceSub.expires_at && (() => {
+                    const diff = new Date(workspaceSub.expires_at).getTime() - Date.now();
+                    const days = Math.ceil(diff / (1000 * 60 * 60 * 24));
+                    if (days <= 14) {
+                      return (
+                        <div style={{ background: 'rgba(255, 128, 31, 0.05)', border: '1px solid rgba(255, 128, 31, 0.2)', padding: '16px', borderRadius: '8px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--accent-orange)' }}>
+                            <AlertCircle size={18} />
+                            <span className="body-sm font-semibold">Subscription Expiring Soon</span>
+                          </div>
+                          <p className="caption mute" style={{ lineHeight: '1.5' }}>
+                            Your {workspaceSub.plan} plan will expire in <strong>{days > 0 ? days : 0} days</strong>. Please renew your subscription via UPI or PayPal to avoid any interruption in your services and retain access to premium features.
+                          </p>
+                          <button onClick={() => navigate('/#pricing')} className="button-primary" style={{ alignSelf: 'flex-start', background: 'var(--accent-orange)', color: '#000', height: '32px', padding: '0 16px', fontSize: '12px', marginTop: '4px' }}>
+                            Renew via UPI / PayPal
+                          </button>
+                        </div>
+                      );
+                    }
+                    return null;
+                  })()}
                   <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid var(--divider-soft)', paddingBottom: '12px' }}>
                     <span className="caption mute">Active Workspace</span>
                     <span className="body-sm font-medium" style={{ color: 'var(--ink)' }}>{activeWorkspace?.name || 'Personal Workspace'}</span>

@@ -93,6 +93,7 @@ export interface WorkspaceSubscription {
   workspace_id: string;
   plan: 'Free' | 'Starter' | 'Agency';
   status: 'Active' | 'Past Due' | 'Canceled';
+  billing_cycle?: 'Monthly' | 'Yearly';
   expires_at?: string;
   updated_at: string;
 }
@@ -104,6 +105,7 @@ export interface SubscriptionRequest {
   user_email: string;
   payer_name?: string;
   plan: 'Starter' | 'Agency';
+  billing_cycle: 'Monthly' | 'Yearly';
   payment_method: 'UPI' | 'PayPal';
   transaction_id: string;
   status: 'Pending' | 'Approved' | 'Rejected';
@@ -604,6 +606,7 @@ class MockDatabase {
         workspace_id: workspaceId,
         plan: 'Free',
         status: 'Active',
+        billing_cycle: 'Monthly',
         updated_at: new Date().toISOString()
       };
       this.data.workspaceSubscriptions.push(sub);
@@ -659,7 +662,7 @@ class MockDatabase {
     return user ? user.email : 'ominiflowofficial@gmail.com';
   }
 
-  async submitSubscriptionRequest(workspaceId: string, plan: 'Starter' | 'Agency', paymentMethod: 'UPI' | 'PayPal', transactionId: string, payerName?: string): Promise<SubscriptionRequest> {
+  async submitSubscriptionRequest(workspaceId: string, plan: 'Starter' | 'Agency', billingCycle: 'Monthly' | 'Yearly', paymentMethod: 'UPI' | 'PayPal', transactionId: string, payerName?: string): Promise<SubscriptionRequest> {
     const user = await this.getUser();
     const req: SubscriptionRequest = {
       id: this.genId('req'),
@@ -668,6 +671,7 @@ class MockDatabase {
       user_email: user?.email || 'ominiflowofficial@gmail.com',
       payer_name: payerName,
       plan,
+      billing_cycle: billingCycle,
       payment_method: paymentMethod,
       transaction_id: transactionId,
       status: 'Pending',
@@ -697,14 +701,19 @@ class MockDatabase {
       // Upgrade workspace subscription
       let sub = this.data.workspaceSubscriptions.find((s: any) => s.workspace_id === req.workspace_id);
       const expiresAt = new Date();
-      expiresAt.setMonth(expiresAt.getMonth() + 1);
+      if (req.billing_cycle === 'Yearly') {
+        expiresAt.setFullYear(expiresAt.getFullYear() + 1);
+      } else {
+        expiresAt.setMonth(expiresAt.getMonth() + 1);
+      }
       
       if (!sub) {
         sub = { 
           id: this.genId('wss'), 
           workspace_id: req.workspace_id, 
           plan: req.plan, 
-          status: 'Active', 
+          status: 'Active',
+          billing_cycle: req.billing_cycle,
           expires_at: expiresAt.toISOString(),
           updated_at: new Date().toISOString() 
         };
@@ -712,6 +721,7 @@ class MockDatabase {
       } else {
         sub.plan = req.plan;
         sub.status = 'Active';
+        sub.billing_cycle = req.billing_cycle;
         sub.expires_at = expiresAt.toISOString();
         sub.updated_at = new Date().toISOString();
       }
@@ -964,8 +974,8 @@ class SupabaseDatabase {
   }
 
   // UPI Approval queue
-  async submitSubscriptionRequest(workspaceId: string, plan: 'Starter' | 'Agency', paymentMethod: 'UPI' | 'PayPal', transactionId: string, payerName?: string): Promise<SubscriptionRequest> {
-    if (!supabase) return mockDb.submitSubscriptionRequest(workspaceId, plan, paymentMethod, transactionId, payerName);
+  async submitSubscriptionRequest(workspaceId: string, plan: 'Starter' | 'Agency', billingCycle: 'Monthly' | 'Yearly', paymentMethod: 'UPI' | 'PayPal', transactionId: string, payerName?: string): Promise<SubscriptionRequest> {
+    if (!supabase) return mockDb.submitSubscriptionRequest(workspaceId, plan, billingCycle, paymentMethod, transactionId, payerName);
     const user = await this.getUser();
     if (!user) throw new Error("User required");
     const { data, error } = await supabase.from('subscription_requests').insert({
@@ -974,6 +984,7 @@ class SupabaseDatabase {
       user_email: user.email,
       payer_name: payerName,
       plan,
+      billing_cycle: billingCycle,
       payment_method: paymentMethod,
       transaction_id: transactionId,
       status: 'Pending'

@@ -263,7 +263,7 @@ export default function Signing() {
           display: 'flex',
           justifyContent: 'space-between',
           alignItems: 'center',
-          maxWidth: '1000px',
+          maxWidth: '100%',
           margin: '0 auto 20px',
           borderRadius: '0 0 var(--rounded-lg) var(--rounded-lg)'
         }}>
@@ -322,7 +322,7 @@ export default function Signing() {
           display: 'flex',
           justifyContent: 'space-between',
           alignItems: 'center',
-          maxWidth: '1000px',
+          maxWidth: '100%',
           margin: '0 auto 20px',
           borderRadius: '0 0 var(--rounded-lg) var(--rounded-lg)'
         }}>

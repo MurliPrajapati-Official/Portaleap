@@ -410,7 +410,7 @@ export default function Home() {
         </div>
 
         {/* Interactive App Dashboard Simulator */}
-        <div style={{ maxWidth: '960px', margin: '64px auto 0', position: 'relative', zIndex: 10 }}>
+        <div style={{ maxWidth: '100%', margin: '64px auto 0', position: 'relative', zIndex: 10 }}>
           {/* Glow behind the simulator */}
           <div style={{ position: 'absolute', inset: '-30px', background: 'radial-gradient(circle, rgba(255, 128, 31, 0.06) 0%, transparent 75%)', filter: 'blur(40px)', zIndex: -1, pointerEvents: 'none' }} />
           
@@ -1077,7 +1077,7 @@ export default function Home() {
           </p>
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '24px', maxWidth: '1000px', margin: '0 auto', position: 'relative', zIndex: 2 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '24px', maxWidth: '100%', margin: '0 auto', position: 'relative', zIndex: 2 }}>
           {[
             {
               quote: "We slashed our client onboarding cycle from 3 days to under 15 minutes. Our clients love how simple the e-signing process is—no registration, just click and tap.",
@@ -1154,7 +1154,7 @@ export default function Home() {
           </p>
         </div>
 
-        <div className="feature-grid" style={{ maxWidth: '960px', margin: '0 auto', zIndex: 2, position: 'relative' }}>
+        <div className="feature-grid" style={{ maxWidth: '100%', margin: '0 auto', zIndex: 2, position: 'relative' }}>
           {[
             { step: '01', icon: <Upload size={28} />, title: 'Upload Your Document', desc: 'Drag and drop any PDF — contracts, agreements, intake forms. Supports multi-page documents.', color: 'var(--accent-blue)' },
             { step: '02', icon: <Tag size={28} />, title: 'Add Smart Fields', desc: 'Drag signature, text, email, phone, checkbox, and date fields directly onto the document.', color: 'var(--accent-orange)' },
@@ -1187,7 +1187,7 @@ export default function Home() {
           </p>
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '20px', maxWidth: '960px', margin: '0 auto', position: 'relative', zIndex: 2 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '20px', maxWidth: '100%', margin: '0 auto', position: 'relative', zIndex: 2 }}>
           {[
             { icon: <Lock size={22} />, title: 'Bank-Grade Security', desc: 'End-to-end TLS encryption. Documents stored securely. No third-party data access.', color: 'var(--accent-blue)' },
             { icon: <Zap size={22} />, title: 'Lightning Fast', desc: 'Documents sent and signed in under 60 seconds. No downloads, no printing, no scanning.', color: 'var(--accent-orange)' },
@@ -1261,7 +1261,7 @@ export default function Home() {
 
       {/* ============ SECURITY TRUST STRIP ============ */}
       <div style={{
-        maxWidth: '960px', margin: '0 auto', padding: '0 var(--xl) 64px',
+        maxWidth: '100%', margin: '0 auto', padding: '0 var(--xl) 64px',
         position: 'relative', zIndex: 2
       }}>
         <div style={{

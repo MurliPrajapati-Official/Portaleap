@@ -126,7 +126,7 @@ export default function Viewer() {
       <div className="glow-blue"></div>
       
       {/* Header with back button & metadata */}
-      <div className="no-print" style={{ maxWidth: '1000px', margin: '0 auto 32px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', position: 'relative', zIndex: 10 }}>
+      <div className="no-print" style={{ maxWidth: '100%', margin: '0 auto 32px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', position: 'relative', zIndex: 10 }}>
         <div>
           {isOwnerLoggedIn && (
             <button 

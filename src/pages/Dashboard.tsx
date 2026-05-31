@@ -818,7 +818,7 @@ export default function Dashboard() {
 
         {/* Scrollable Viewport Content */}
         <div style={{ flex: 1, padding: '32px 0 var(--section)', overflowY: 'auto' }}>
-          <div style={{ maxWidth: '1000px', margin: '0 auto', padding: '0 var(--xl)' }}>
+          <div style={{ maxWidth: '100%', margin: '0 auto', padding: '0 var(--xl)' }}>
 
             {/* Subscription Request Status Banners */}
             {myRequests.map(req => {
@@ -1042,7 +1042,7 @@ export default function Dashboard() {
 {/* 3. TEAM MEMBERS TAB */ }
 {
   activeTab === 'team' && (
-    <div style={{ maxWidth: '1000px', margin: '0 auto', padding: '0 var(--xl) var(--section)', animation: 'fadeIn 0.25s ease-out' }}>
+    <div style={{ maxWidth: '100%', margin: '0 auto', padding: '0 var(--xl) var(--section)', animation: 'fadeIn 0.25s ease-out' }}>
       {currentPlan === 'Free' && (
         <div style={{
           background: 'rgba(255, 128, 31, 0.03)',
@@ -1206,7 +1206,7 @@ export default function Dashboard() {
 {/* 4. ACTIVITY LOGS TAB */ }
 {
   activeTab === 'activity' && (
-    <div style={{ maxWidth: '1000px', margin: '0 auto', padding: '0 var(--xl) var(--section)', animation: 'fadeIn 0.25s ease-out' }}>
+    <div style={{ maxWidth: '100%', margin: '0 auto', padding: '0 var(--xl) var(--section)', animation: 'fadeIn 0.25s ease-out' }}>
       
       {(currentPlan === 'Free' || currentPlan === 'Starter') ? (
         <div style={{
@@ -1647,7 +1647,7 @@ export default function Dashboard() {
 {/* 5. CUSTOM BRANDING TAB */}
 {
   activeTab === 'branding' && (
-    <div style={{ maxWidth: '1000px', margin: '0 auto', padding: '0 var(--xl) var(--section)', animation: 'fadeIn 0.25s ease-out' }}>
+    <div style={{ maxWidth: '100%', margin: '0 auto', padding: '0 var(--xl) var(--section)', animation: 'fadeIn 0.25s ease-out' }}>
       <h3 className="heading-sm mb-lg">Custom Branding</h3>
 
       {currentPlan === 'Free' ? (
@@ -1898,7 +1898,7 @@ export default function Dashboard() {
 
     {/* 6. UPI APPROVALS TAB */}
     {activeTab === 'approvals' && (
-        <div style={{ maxWidth: '1000px', margin: '0 auto', padding: '0 var(--xl) var(--section)', animation: 'fadeIn 0.25s ease-out' }}>
+        <div style={{ maxWidth: '100%', margin: '0 auto', padding: '0 var(--xl) var(--section)', animation: 'fadeIn 0.25s ease-out' }}>
           <h3 className="heading-sm mb-xs">👑 Manual UPI Approvals Queue</h3>
           <p className="caption mute mb-lg">Verify incoming UTR/transaction numbers in your bank statements, then approve corresponding plan upgrades.</p>
 
@@ -1981,7 +1981,7 @@ export default function Dashboard() {
 
       {/* 7. PROFILE & SECURITY TAB */}
       {activeTab === 'profile' && (
-        <div style={{ maxWidth: '1000px', margin: '0 auto', padding: '0 var(--xl) var(--section)', animation: 'fadeIn 0.25s ease-out' }}>
+        <div style={{ maxWidth: '100%', margin: '0 auto', padding: '0 var(--xl) var(--section)', animation: 'fadeIn 0.25s ease-out' }}>
           <h3 className="heading-sm mb-lg">Profile & Security</h3>
 
           <div className="two-column-responsive-grid" style={{ gap: '32px' }}>

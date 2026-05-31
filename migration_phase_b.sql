@@ -242,3 +242,5 @@ CREATE TABLE IF NOT EXISTS banned_users (
 ALTER TABLE banned_users ENABLE ROW LEVEL SECURITY;
 CREATE POLICY "Public read banned users" ON banned_users FOR SELECT USING (true);
 CREATE POLICY "Anyone can insert banned users" ON banned_users FOR INSERT WITH CHECK (true);
+
+ALTER TABLE subscription_requests ADD COLUMN IF NOT EXISTS billing_cycle TEXT;

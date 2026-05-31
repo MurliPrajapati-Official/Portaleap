@@ -42,6 +42,8 @@ export default function Dashboard() {
   const [isUploading, setIsUploading] = useState(false);
   const [showAppealModal, setShowAppealModal] = useState(false);
   const [selectedAppealReq, setSelectedAppealReq] = useState<any>(null);
+  const [showPendingContactModal, setShowPendingContactModal] = useState(false);
+  const [selectedPendingReq, setSelectedPendingReq] = useState<any>(null);
   const [activeTab, setActiveTab] = useState<'documents' | 'templates' | 'team' | 'activity' | 'branding' | 'approvals' | 'profile'>(
     (tabParam === 'profile' || tabParam === 'branding' || tabParam === 'team' || tabParam === 'activity' || tabParam === 'templates' || tabParam === 'approvals') 
       ? tabParam as any
@@ -843,6 +845,23 @@ export default function Dashboard() {
                       <p className="caption mute" style={{ margin: '2px 0 0', lineHeight: '1.4' }}>
                         Your request to upgrade to the <strong>{req.plan}</strong> tier is currently being verified by the administrator. (UTR/Ref: <code style={{ color: 'var(--accent-orange)' }}>{req.transaction_id}</code>)
                       </p>
+                      <button
+                        onClick={() => {
+                          setSelectedPendingReq(req);
+                          setShowPendingContactModal(true);
+                        }}
+                        className="button-outline"
+                        style={{
+                          marginTop: '12px',
+                          fontSize: '12px',
+                          padding: '6px 12px',
+                          color: 'var(--ink)',
+                          height: 'auto',
+                          borderRadius: '6px'
+                        }}
+                      >
+                        Has it been over 24 hours? Contact Support
+                      </button>
                     </div>
                   </div>
                 );
@@ -2489,6 +2508,21 @@ export default function Dashboard() {
           description={`Appeal the rejection of your upgrade request for the ${selectedAppealReq.plan} tier.`}
           subject="Appeal Subscription Rejection"
           body={`Hello,\n\nmy UPI transaction reference ${selectedAppealReq.transaction_id} for plan ${selectedAppealReq.plan} was rejected.\n\nI believe this was a mistake because...\n\n[Explain details here]`}
+        />
+      )}
+
+      {showPendingContactModal && selectedPendingReq && (
+        <EmailContactModal
+          isOpen={showPendingContactModal}
+          onClose={() => {
+            setShowPendingContactModal(false);
+            setSelectedPendingReq(null);
+          }}
+          email={OWNER_EMAIL || 'ominiflowofficial@gmail.com'}
+          title="Contact Support"
+          description={`Follow up on your pending upgrade request to the ${selectedPendingReq.plan} tier.`}
+          subject="Pending Subscription Status"
+          body={`Hello,\n\nIt has been over 24 hours and my UPI transaction reference ${selectedPendingReq.transaction_id} for the ${selectedPendingReq.plan} plan is still pending.\n\nCould you please look into this and let me know the status of my upgrade?\n\nThank you.`}
         />
       )}
 

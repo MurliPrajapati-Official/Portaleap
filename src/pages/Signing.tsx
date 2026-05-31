@@ -464,7 +464,7 @@ export default function Signing() {
                       {branding.email}
                     </button>
                   ) : (
-                    <span>support@omniflow.com</span>
+                    <span>ominiflowofficial@gmail.com</span>
                   )}
                 </div>
               );
@@ -724,7 +724,7 @@ export default function Signing() {
       <EmailContactModal
         isOpen={showContactModal}
         onClose={() => setShowContactModal(false)}
-        email={branding.email || 'support@omniflow.com'}
+        email={branding.email || 'ominiflowofficial@gmail.com'}
         title="Contact Agency"
         description="Need to reach the agency regarding this contract? You can copy their contact address or compose an email using the options below."
       />

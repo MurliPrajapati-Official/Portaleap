@@ -1876,7 +1876,7 @@ export default function Dashboard() {
                   </span>
                 ) : (
                   <span className="caption mute" style={{ fontSize: '11px' }}>
-                    Contact: {currentUser?.email || 'support@agencyclientportal.com'}
+                    Contact: {currentUser?.email || 'ominiflowofficial@gmail.com'}
                   </span>
                 )}
               </div>
@@ -2302,7 +2302,7 @@ export default function Dashboard() {
               }}>
                 <div style={{ display: 'flex', marginBottom: '4px' }}>
                   <span style={{ color: 'var(--mute)', width: '60px' }}>From:</span>
-                  <span style={{ color: 'var(--ink)' }}>no-reply@omniflow.com</span>
+                  <span style={{ color: 'var(--ink)' }}>ominiflowofficial@gmail.com</span>
                 </div>
                 <div style={{ display: 'flex', marginBottom: '4px' }}>
                   <span style={{ color: 'var(--mute)', width: '60px' }}>To:</span>
@@ -2462,7 +2462,7 @@ export default function Dashboard() {
             setShowAppealModal(false);
             setSelectedAppealReq(null);
           }}
-          email={OWNER_EMAIL || 'support@agencyclientportal.com'}
+          email={OWNER_EMAIL || 'ominiflowofficial@gmail.com'}
           title="Appeal Subscription Rejection"
           description={`Appeal the rejection of your upgrade request for the ${selectedAppealReq.plan} tier.`}
           subject="Appeal Subscription Rejection"

@@ -728,7 +728,7 @@ export default function Home() {
                           <div style={{ width: '28px', height: '28px', borderRadius: '6px', background: 'linear-gradient(135deg, var(--accent-orange) 0%, #ff5e3a 100%)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#000', fontWeight: 'bold', fontSize: '11px' }}>ND</div>
                           <div style={{ textAlign: 'left' }}>
                             <h4 style={{ fontSize: '12px', color: '#000', margin: 0, fontWeight: 'bold' }}>Nexus Design Portal</h4>
-                            <span style={{ fontSize: '9px', color: '#666' }}>Support: billing@nexus.co</span>
+                            <span style={{ fontSize: '9px', color: '#666' }}>Support: ominiflowofficial@gmail.com</span>
                           </div>
                         </div>
                         <span style={{ fontSize: '9px', color: '#11ff99', fontWeight: 'bold', background: 'rgba(17, 255, 153, 0.1)', border: '1px solid #11ff99', padding: '2px 8px', borderRadius: '4px' }}>SSL SECURED</span>

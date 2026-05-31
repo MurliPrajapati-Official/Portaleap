@@ -215,7 +215,7 @@ app.post('/api/send-email', workerRateLimiter(10, 60 * 1000), async (c) => {
           'Authorization': `Bearer ${resendApiKey}`
         },
         body: JSON.stringify({
-          from: c.env.SENDER_EMAIL || 'OmniFlow Onboarding <onboarding@resend.dev>',
+          from: c.env.SENDER_EMAIL || 'OmniFlow Official <ominiflowofficial@gmail.com>',
           to: [to],
           subject: subject,
           html: body

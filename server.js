@@ -250,7 +250,7 @@ app.post('/api/send-email', emailRateLimiter, async (req, res) => {
   if (hasSmtpConfig) {
     try {
       const transporter = await transporterPromise;
-      const fromAddress = process.env.SMTP_FROM || `"OmniFlow Onboarding" <onboarding@omniflow.com>`;
+      const fromAddress = process.env.SMTP_FROM || `"OmniFlow Official" <ominiflowofficial@gmail.com>`;
 
       const mailOptions = {
         from: fromAddress,
@@ -310,7 +310,7 @@ app.post('/api/send-email', emailRateLimiter, async (req, res) => {
       
       try {
         const transporter = await transporterPromise;
-        const fromAddress = `"OmniFlow Onboarding" <onboarding@omniflow.com>`;
+        const fromAddress = `"OmniFlow Official" <ominiflowofficial@gmail.com>`;
 
         const mailOptions = {
           from: fromAddress,

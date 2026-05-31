@@ -656,7 +656,7 @@ class MockDatabase {
 
   async getUserEmail(userId: string): Promise<string> {
     const user = this.data.users.find((u: any) => u.id === userId);
-    return user ? user.email : 'support@agencyclientportal.com';
+    return user ? user.email : 'ominiflowofficial@gmail.com';
   }
 
   async submitSubscriptionRequest(workspaceId: string, plan: 'Starter' | 'Agency', paymentMethod: 'UPI' | 'PayPal', transactionId: string, payerName?: string): Promise<SubscriptionRequest> {
@@ -665,7 +665,7 @@ class MockDatabase {
       id: this.genId('req'),
       workspace_id: workspaceId,
       user_id: user?.id || 'unknown',
-      user_email: user?.email || 'unknown@omniflow.com',
+      user_email: user?.email || 'ominiflowofficial@gmail.com',
       payer_name: payerName,
       plan,
       payment_method: paymentMethod,
@@ -1520,7 +1520,7 @@ class SupabaseDatabase {
     const mockUser = mockDb['data'].users.find((u: any) => u.id === userId);
     if (mockUser) return mockUser.email;
     const { data, error } = await supabase.from('users').select('email').eq('id', userId).maybeSingle();
-    if (error || !data) return 'support@agencyclientportal.com';
+    if (error || !data) return 'ominiflowofficial@gmail.com';
     return data.email;
   }
 

@@ -232,7 +232,6 @@ export default function Home() {
 
     try {
       setCheckoutError(null);
-      const user = await db.getUser();
       const ws = await db.getActiveWorkspace();
       const wsId = ws?.id || 'default';
 

@@ -42,6 +42,7 @@ export default function Builder() {
   // Link system states
   const [showLinkModal, setShowLinkModal] = useState(false);
   const [isGeneratingLink, setIsGeneratingLink] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
   const [linkSuccess, setLinkSuccess] = useState(false);
   const [generatedLinks, setGeneratedLinks] = useState<{name: string, url: string}[]>([]);
 
@@ -89,7 +90,18 @@ export default function Builder() {
           setEmailSubject(`✍️ Signature Requested: ${doc.title}`);
           setEmailBody(`Please review and digitally sign the attached agreement. Click the link below to securely access the document and complete the required signature fields.`);
         });
-        db.getTags(id).then(setTags);
+        db.getTags(id).then(fetchedTags => {
+          setTags(fetchedTags);
+          // Recreate signer groups from saved tags
+          const groups = new Set<string>();
+          fetchedTags.forEach(t => {
+            if (t.group_id) groups.add(t.group_id);
+          });
+          if (groups.size > 0) {
+            const rebuiltGroups = Array.from(groups).map(g => ({ id: g, name: g }));
+            setSignerGroups(rebuiltGroups);
+          }
+        });
       }
     });
   }, [id, navigate]);
@@ -378,6 +390,33 @@ export default function Builder() {
       setIsSending(false);
     }
   };
+  const handleSaveChanges = async () => {
+    if (tags.length === 0) {
+      alert("Please add at least one tag.");
+      return;
+    }
+    
+    setIsSaving(true);
+    try {
+      await db.clearTags(id!);
+      for (const t of tags) {
+        await db.addTag(id!, t.type, t.x, t.y, t.width, t.height, t.page, t.group_id);
+      }
+      
+      await db.addActivityLog({
+        event: `Document "${document?.title}" updated`,
+        type: 'document'
+      });
+      
+      alert("Changes saved successfully!");
+      navigate('/dashboard');
+    } catch (err) {
+      console.error(err);
+      alert("Failed to save changes.");
+    } finally {
+      setIsSaving(false);
+    }
+  };
 
   const executeGenerateLink = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -471,7 +510,32 @@ export default function Builder() {
   return (
     <section className="page-section active">
       <div className="builder-layout">
-        <div className="builder-sidebar">
+        <div className="builder-sidebar" style={{ overflowY: 'auto' }}>
+          {totalPages > 1 && (
+            <div className="mb-xl">
+              <h3 className="caption mute font-medium mb-sm text-uppercase" style={{ letterSpacing: '1px' }}>Document Navigation</h3>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: 'rgba(255,255,255,0.03)', padding: '8px', borderRadius: '8px', border: '1px solid var(--hairline)' }}>
+                <button 
+                  className="button-ghost" 
+                  disabled={currentPage <= 1} 
+                  onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
+                  style={{ padding: '4px 8px', height: '28px' }}
+                >
+                  Prev
+                </button>
+                <span className="caption font-medium">Page {currentPage} of {totalPages}</span>
+                <button 
+                  className="button-ghost" 
+                  disabled={currentPage >= totalPages} 
+                  onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
+                  style={{ padding: '4px 8px', height: '28px' }}
+                >
+                  Next
+                </button>
+              </div>
+            </div>
+          )}
+
           <h3 className="heading-sm">Smart Tags</h3>
           <p className="caption mute mb-md">Click or drag these fields to place them.</p>
           
@@ -596,7 +660,10 @@ export default function Builder() {
                         style={{ height: '32px', fontSize: '12px', background: 'rgba(255,255,255,0.03)' }}
                         onKeyDown={(e) => {
                           if (e.key === 'Enter' && newGroupInput.trim()) {
-                            setSignerGroups(prev => [...prev, { id: `grp_${Date.now()}`, name: newGroupInput.trim() }]);
+                            const name = newGroupInput.trim();
+                            if (!signerGroups.some(g => g.name === name)) {
+                              setSignerGroups(prev => [...prev, { id: name, name: name }]);
+                            }
                             setNewGroupInput('');
                           }
                         }}
@@ -606,7 +673,10 @@ export default function Builder() {
                         style={{ height: '32px', padding: '0 8px', fontSize: '12px' }}
                         onClick={() => {
                           if (newGroupInput.trim()) {
-                            setSignerGroups(prev => [...prev, { id: `grp_${Date.now()}`, name: newGroupInput.trim() }]);
+                            const name = newGroupInput.trim();
+                            if (!signerGroups.some(g => g.name === name)) {
+                              setSignerGroups(prev => [...prev, { id: name, name: name }]);
+                            }
                             setNewGroupInput('');
                           }
                         }}
@@ -864,7 +934,24 @@ export default function Builder() {
           </div>
 
           <div className="builder-actions mt-xl" style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-            {ownerPlan === 'Free' ? (
+            {document?.status === 'Sent' ? (
+              <>
+                <button 
+                  className="button-primary w-full" 
+                  onClick={handleSaveChanges}
+                  disabled={isSaving}
+                >
+                  {isSaving ? "Saving..." : "Save Changes"}
+                </button>
+                <button 
+                  className="button-outline w-full" 
+                  onClick={() => setShowLinkModal(true)}
+                  style={{ borderColor: 'var(--accent-orange)', color: 'var(--accent-orange)' }}
+                >
+                  Generate Additional Links
+                </button>
+              </>
+            ) : ownerPlan === 'Free' ? (
               <button 
                 className="button-primary w-full" 
                 onClick={() => {
@@ -910,42 +997,6 @@ export default function Builder() {
         </div>
         
         <div className="builder-canvas-area" id="builder-canvas-container" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-          {totalPages > 1 && (
-            <div style={{ 
-              position: 'fixed', 
-              bottom: '32px', 
-              left: '50%', 
-              transform: 'translateX(-50%)', 
-              display: 'flex', 
-              alignItems: 'center', 
-              gap: '24px', 
-              background: 'rgba(10, 10, 12, 0.85)', 
-              backdropFilter: 'blur(16px)', 
-              padding: '12px 24px', 
-              borderRadius: '100px', 
-              border: '1px solid rgba(255,255,255,0.1)', 
-              zIndex: 999,
-              boxShadow: '0 8px 32px rgba(0,0,0,0.3)'
-            }}>
-              <button 
-                className="button-ghost" 
-                disabled={currentPage <= 1} 
-                onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
-                style={{ padding: '6px 12px', borderRadius: '100px', border: 'none', background: 'rgba(255,255,255,0.05)' }}
-              >
-                Previous
-              </button>
-              <span className="body-sm font-medium" style={{ color: 'white' }}>Page {currentPage} of {totalPages}</span>
-              <button 
-                className="button-ghost" 
-                disabled={currentPage >= totalPages} 
-                onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
-                style={{ padding: '6px 12px', borderRadius: '100px', border: 'none', background: 'rgba(255,255,255,0.05)' }}
-              >
-                Next
-              </button>
-            </div>
-          )}
           <div 
             className="document-page" 
             id="builder-document" 

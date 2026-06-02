@@ -31,8 +31,10 @@ import {
   CreditCard,
   AlertCircle
 } from 'lucide-react';
+import * as pdfjsLib from 'pdfjs-dist';
 
-
+// Use exact matching unpkg worker for the installed pdfjs-dist version
+pdfjsLib.GlobalWorkerOptions.workerSrc = `https://unpkg.com/pdfjs-dist@${pdfjsLib.version}/build/pdf.worker.min.mjs`;
 
 export default function Dashboard() {
   const navigate = useNavigate();
@@ -398,6 +400,18 @@ export default function Dashboard() {
       const maxAllowedSize = plan === 'Free' ? 10 * 1024 * 1024 : 50 * 1024 * 1024;
       if (file.size > maxAllowedSize) {
         alert(`File size exceeds limit. Max allowed for the ${plan} plan is ${maxAllowedSize / (1024 * 1024)}MB.`);
+        setIsUploading(false);
+        return;
+      }
+
+      // PDF page limit verification based on subscription plan
+      const arrayBuffer = await file.arrayBuffer();
+      const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+      const numPages = pdf.numPages;
+      const maxPages = plan === 'Free' ? 10 : 20;
+
+      if (numPages > maxPages) {
+        alert(`Page limit exceeded. Max allowed pages for the ${plan} plan is ${maxPages}. This document has ${numPages} pages.`);
         setIsUploading(false);
         return;
       }

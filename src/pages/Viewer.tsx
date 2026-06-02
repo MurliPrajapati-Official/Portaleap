@@ -21,6 +21,9 @@ export default function Viewer() {
   const [branding, setBranding] = useState({ logoUrl: '', email: '' });
   const [isOwnerLoggedIn, setIsOwnerLoggedIn] = useState(false);
   const [showContactModal, setShowContactModal] = useState(false);
+  
+  const [currentPage, setCurrentPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
 
   useEffect(() => {
     async function fetchCompletedDoc() {
@@ -165,7 +168,28 @@ export default function Viewer() {
       </div>
 
       {/* PDF Canvas Overlaying the Client Responses */}
-      <div className="scrollable-wrapper">
+      <div className="scrollable-wrapper" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+        {totalPages > 1 && (
+          <div className="no-print" style={{ display: 'flex', alignItems: 'center', gap: '16px', marginBottom: '16px', background: 'rgba(255,255,255,0.05)', padding: '8px 16px', borderRadius: '8px', border: '1px solid var(--hairline)' }}>
+            <button 
+              className="button-ghost" 
+              disabled={currentPage <= 1} 
+              onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
+              style={{ padding: '4px 8px' }}
+            >
+              Previous
+            </button>
+            <span className="caption font-medium">Page {currentPage} of {totalPages}</span>
+            <button 
+              className="button-ghost" 
+              disabled={currentPage >= totalPages} 
+              onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
+              style={{ padding: '4px 8px' }}
+            >
+              Next
+            </button>
+          </div>
+        )}
         <div 
           className="email-mockup" 
           id="completed-document-viewer" 
@@ -183,7 +207,14 @@ export default function Viewer() {
           }}
         >
         {document.file_url ? (
-          <PdfViewer url={document.file_url} onLoad={setDocDimensions} />
+          <PdfViewer 
+            url={document.file_url} 
+            pageNumber={currentPage} 
+            onLoad={(dims) => { 
+              setDocDimensions(dims); 
+              setTotalPages(dims.numPages); 
+            }} 
+          />
         ) : (
           <div style={{ padding: 40, color: '#000' }}>
             <h2>Service Agreement</h2>
@@ -249,7 +280,7 @@ export default function Viewer() {
         )}
 
         {/* Overlay Responses as Read-only elements */}
-        {tags.map(tag => {
+        {tags.filter(tag => tag.page === currentPage || tag.page === undefined).map(tag => {
           const value = responses[tag.id] || '';
           
           // Calculate percentage-based positioning for perfect print & screen scaling

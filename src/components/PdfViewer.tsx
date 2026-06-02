@@ -6,10 +6,11 @@ pdfjsLib.GlobalWorkerOptions.workerSrc = `https://unpkg.com/pdfjs-dist@${pdfjsLi
 
 interface PdfViewerProps {
   url: string;
-  onLoad?: (dimensions: { width: number; height: number }) => void;
+  pageNumber?: number;
+  onLoad?: (dimensions: { width: number; height: number; numPages: number }) => void;
 }
 
-export function PdfViewer({ url, onLoad }: PdfViewerProps) {
+export function PdfViewer({ url, pageNumber = 1, onLoad }: PdfViewerProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -34,7 +35,7 @@ export function PdfViewer({ url, onLoad }: PdfViewerProps) {
         if (!active) return;
 
         const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
-        const page = await pdf.getPage(1);
+        const page = await pdf.getPage(pageNumber);
         
         const viewport = page.getViewport({ scale: 1.5 });
         const canvas = canvasRef.current;
@@ -46,7 +47,7 @@ export function PdfViewer({ url, onLoad }: PdfViewerProps) {
         canvas.width = viewport.width;
 
         if (onLoad) {
-          onLoad({ width: viewport.width, height: viewport.height });
+          onLoad({ width: viewport.width, height: viewport.height, numPages: pdf.numPages });
         }
 
         const renderContext: any = {
@@ -76,7 +77,7 @@ export function PdfViewer({ url, onLoad }: PdfViewerProps) {
         renderTask.cancel();
       }
     };
-  }, [url]);
+  }, [url, pageNumber]);
 
   return (
     <div style={{ position: 'absolute', inset: 0, background: '#f5f5f7', borderRadius: '8px', overflow: 'hidden' }}>

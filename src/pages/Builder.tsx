@@ -14,6 +14,9 @@ export default function Builder() {
   const [docDimensions, setDocDimensions] = useState({ width: 640, height: 900 });
   const [ownerPlan, setOwnerPlan] = useState<string>('Free');
   const [currentUser, setCurrentUser] = useState<any>(null);
+  
+  const [currentPage, setCurrentPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
 
   // Placed tags dragging / repositioning states
   const [draggedTagId, setDraggedTagId] = useState<string | null>(null);
@@ -158,7 +161,7 @@ export default function Builder() {
     const newTag: Tag = {
       id: `temp_${Date.now()}`,
       document_id: id,
-      type, x, y, width: 150, height: 40, page: 1
+      type, x, y, width: 150, height: 40, page: currentPage
     };
     
     setTags([...tags, newTag]);
@@ -194,7 +197,7 @@ export default function Builder() {
     const newTag: Tag = {
       id: `temp_${Date.now()}`,
       document_id: id,
-      type, x, y, width: 150, height: 40, page: 1
+      type, x, y, width: 150, height: 40, page: currentPage
     };
 
     setTags(prev => [...prev, newTag]);
@@ -793,7 +796,28 @@ export default function Builder() {
           </div>
         </div>
         
-        <div className="builder-canvas-area" id="builder-canvas-container">
+        <div className="builder-canvas-area" id="builder-canvas-container" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+          {totalPages > 1 && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: '16px', marginBottom: '16px', background: 'rgba(255,255,255,0.05)', padding: '8px 16px', borderRadius: '8px', border: '1px solid var(--hairline)' }}>
+              <button 
+                className="button-ghost" 
+                disabled={currentPage <= 1} 
+                onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
+                style={{ padding: '4px 8px' }}
+              >
+                Previous
+              </button>
+              <span className="caption font-medium">Page {currentPage} of {totalPages}</span>
+              <button 
+                className="button-ghost" 
+                disabled={currentPage >= totalPages} 
+                onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
+                style={{ padding: '4px 8px' }}
+              >
+                Next
+              </button>
+            </div>
+          )}
           <div 
             className="document-page" 
             id="builder-document" 
@@ -802,7 +826,14 @@ export default function Builder() {
             onDrop={handleDrop}
           >
             {document?.file_url ? (
-              <PdfViewer url={document.file_url} onLoad={setDocDimensions} />
+              <PdfViewer 
+                url={document.file_url} 
+                pageNumber={currentPage} 
+                onLoad={(dims) => { 
+                  setDocDimensions(dims); 
+                  setTotalPages(dims.numPages); 
+                }} 
+              />
             ) : (
               <div style={{ padding: 40, color: '#000' }}>
                 <h2>Service Agreement</h2>
@@ -843,7 +874,7 @@ export default function Builder() {
               </div>
             )}
 
-            {tags.map(tag => {
+            {tags.filter(tag => tag.page === currentPage || tag.page === undefined).map(tag => {
               const isBeingDragged = draggedTagId === tag.id;
               const isSelected = selectedTagId === tag.id;
               

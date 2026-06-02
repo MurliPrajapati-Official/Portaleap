@@ -116,10 +116,11 @@ export default function Builder() {
     const canvas = window.document.getElementById('builder-document');
     if (!canvas) return;
     const rect = canvas.getBoundingClientRect();
+    const scale = docDimensions.width / rect.width;
     
     setDragOffset({
-      x: e.clientX - rect.left - tagX,
-      y: e.clientY - rect.top - tagY
+      x: e.clientX - rect.left - (tagX / scale),
+      y: e.clientY - rect.top - (tagY / scale)
     });
   };
 
@@ -130,8 +131,9 @@ export default function Builder() {
       if (!canvas) return;
       
       const rect = canvas.getBoundingClientRect();
-      let newX = e.clientX - rect.left - dragOffset.x;
-      let newY = e.clientY - rect.top - dragOffset.y;
+      const scale = docDimensions.width / rect.width;
+      let newX = (e.clientX - rect.left - dragOffset.x) * scale;
+      let newY = (e.clientY - rect.top - dragOffset.y) * scale;
       
       // Bounding box constraints
       const tag = tags.find(t => t.id === draggedTagId);
@@ -171,8 +173,9 @@ export default function Builder() {
     const canvas = window.document.getElementById('builder-document');
     if (!canvas) return;
     const rect = canvas.getBoundingClientRect();
-    const x = e.clientX - rect.left;
-    const y = e.clientY - rect.top;
+    const scale = docDimensions.width / rect.width;
+    const x = (e.clientX - rect.left) * scale;
+    const y = (e.clientY - rect.top) * scale;
 
     const newTag: Tag = {
       id: `temp_${Date.now()}`,
@@ -1000,7 +1003,7 @@ export default function Builder() {
           <div 
             className="document-page" 
             id="builder-document" 
-            style={{ position: 'relative', width: docDimensions.width, height: docDimensions.height, background: 'white', margin: '0 auto', boxShadow: '0 0 0 1px var(--hairline-strong)', overflow: 'hidden' }}
+            style={{ position: 'relative', width: '100%', maxWidth: docDimensions.width, aspectRatio: `${docDimensions.width} / ${docDimensions.height}`, background: 'white', margin: '0 auto', boxShadow: '0 0 0 1px var(--hairline-strong)', overflow: 'hidden' }}
             onDragOver={(e) => e.preventDefault()}
             onDrop={handleDrop}
           >
@@ -1085,10 +1088,10 @@ export default function Builder() {
                   key={tag.id} 
                   className="field-tag" 
                   style={{ 
-                    left: tag.x, 
-                    top: tag.y, 
-                    width: tag.width, 
-                    height: tag.height,
+                    left: `${(tag.x / docDimensions.width) * 100}%`, 
+                    top: `${(tag.y / docDimensions.height) * 100}%`, 
+                    width: `${(tag.width / docDimensions.width) * 100}%`, 
+                    height: `${(tag.height / docDimensions.height) * 100}%`,
                     cursor: isBeingDragged ? 'grabbing' : 'grab',
                     border: borderStyle,
                     borderColor: borderColor,

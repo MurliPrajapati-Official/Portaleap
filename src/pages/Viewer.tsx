@@ -24,6 +24,7 @@ export default function Viewer() {
   
   const [currentPage, setCurrentPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
+  const [groupStatuses, setGroupStatuses] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
     async function fetchCompletedDoc() {
@@ -107,6 +108,21 @@ export default function Viewer() {
           respMap[r.tag_id] = r.value;
         });
         setResponses(respMap);
+
+        // Calculate group statuses
+        const groups = new Set<string>();
+        tagList.forEach((t: Tag) => {
+          if (t.group_id) groups.add(t.group_id);
+        });
+        
+        const gStatus: Record<string, boolean> = {};
+        groups.forEach(g => {
+          const reqTags = tagList.filter((t: Tag) => t.group_id === g && t.type !== 'whiteout' && !t.type.startsWith('text_overlay'));
+          if (reqTags.length > 0) {
+            gStatus[g] = reqTags.every((t: Tag) => respList.some((r: Response) => r.tag_id === t.id));
+          }
+        });
+        setGroupStatuses(gStatus);
       } catch (err) {
         console.error(err);
         alert("Failed to load completed document data.");
@@ -156,6 +172,41 @@ export default function Viewer() {
           <p className="caption mute mt-xs">
             {document.status === 'Signed' ? 'Completed Document Record' : 'Active Document (Unsigned)'} • ID: {document.id}
           </p>
+
+          {Object.keys(groupStatuses).length > 0 && document.status !== 'Signed' && (
+            <div className="no-print" style={{ 
+              marginTop: '16px', 
+              padding: '12px 16px', 
+              background: 'rgba(255,255,255,0.02)', 
+              border: '1px solid var(--hairline)', 
+              borderRadius: '8px',
+              display: 'flex',
+              gap: '12px',
+              flexWrap: 'wrap',
+              alignItems: 'center'
+            }}>
+              <span className="caption mute font-medium" style={{ marginRight: '8px' }}>Signer Status:</span>
+              {Object.entries(groupStatuses).map(([group, isSigned]) => (
+                <div key={group} style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13px' }}>
+                  <span style={{ 
+                    width: 16, 
+                    height: 16, 
+                    borderRadius: '50%', 
+                    background: isSigned ? 'rgba(17, 255, 153, 0.2)' : 'rgba(255, 128, 31, 0.2)',
+                    color: isSigned ? 'var(--accent-green)' : 'var(--accent-orange)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    fontSize: '10px',
+                    fontWeight: 'bold'
+                  }}>
+                    {isSigned ? '✓' : '—'}
+                  </span>
+                  <span style={{ color: isSigned ? 'var(--ink)' : 'var(--mute)' }}>{group}</span>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
 
         <button 

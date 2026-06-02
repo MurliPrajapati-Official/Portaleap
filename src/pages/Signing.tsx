@@ -61,6 +61,17 @@ export default function Signing() {
       db.getTags(doc.id).then(allTags => {
         const visibleTags = allTags.filter(t => !t.group_id || t.group_id === rec.group_id);
         setTags(visibleTags);
+        
+        db.getResponses(doc.id).then(resData => {
+          const resMap: Record<string, string> = {};
+          resData.forEach(r => { resMap[r.tag_id] = r.value; });
+          setResponses(resMap);
+
+          const requiredVisibleTags = visibleTags.filter(t => t.type !== 'whiteout' && !t.type.startsWith('text_overlay'));
+          if (requiredVisibleTags.length > 0 && requiredVisibleTags.every(t => resMap[t.id])) {
+            setIsSubmitted(true);
+          }
+        });
       });
       const urlPlan = searchParams.get('plan');
       const urlEmail = searchParams.get('email');
@@ -186,20 +197,36 @@ export default function Signing() {
       }
 
       await db.saveResponses(payload);
-      await db.updateDocumentStatus(document.id, 'Signed');
 
-      // Log signing event
-      await db.addActivityLog({
-        event: `Client successfully completed and signed document "${document.title}"`,
-        type: 'signing',
-        workspace_id: document.workspace_id
-      });
+      const allTags = await db.getTags(document.id);
+      const allResponses = await db.getResponses(document.id);
+      
+      const requiredTags = allTags.filter((t: Tag) => t.type !== 'whiteout' && !t.type.startsWith('text_overlay'));
+      const hasAllResponses = requiredTags.every((t: Tag) => allResponses.some((r: any) => r.tag_id === t.id));
 
-      // Trigger Resend transactional email notification to the owner
-      const ownerEmail = OWNER_EMAIL;
-      const baseUrl = window.location.origin;
-      const viewUrl = `${baseUrl}/view/${document.id}`;
-      emailService.sendDocumentSignedEmail(ownerEmail, document.title, viewUrl);
+      if (hasAllResponses) {
+        await db.updateDocumentStatus(document.id, 'Signed');
+
+        // Log signing event
+        await db.addActivityLog({
+          event: `Document "${document.title}" was completely signed by all parties`,
+          type: 'signing',
+          workspace_id: document.workspace_id
+        });
+
+        // Trigger Resend transactional email notification to the owner
+        const ownerEmail = OWNER_EMAIL;
+        const baseUrl = window.location.origin;
+        const viewUrl = `${baseUrl}/view/${document.id}`;
+        emailService.sendDocumentSignedEmail(ownerEmail, document.title, viewUrl);
+      } else {
+        // Log that ONE party signed
+        await db.addActivityLog({
+          event: `A signer completed their portion of "${document.title}"`,
+          type: 'signing',
+          workspace_id: document.workspace_id
+        });
+      }
 
       // Transition to gorgeous success lead-generation screen
       setIsSubmitted(true);

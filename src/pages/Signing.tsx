@@ -57,7 +57,11 @@ export default function Signing() {
       }
 
       setDocument(doc);
-      db.getTags(doc.id).then(setTags);
+      
+      db.getTags(doc.id).then(allTags => {
+        const visibleTags = allTags.filter(t => !t.group_id || t.group_id === rec.group_id);
+        setTags(visibleTags);
+      });
       const urlPlan = searchParams.get('plan');
       const urlEmail = searchParams.get('email');
       const urlLogo = searchParams.get('logo');

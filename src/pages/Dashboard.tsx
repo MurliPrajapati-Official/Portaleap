@@ -57,6 +57,9 @@ export default function Dashboard() {
     return localStorage.getItem('omniflow_sidebar_collapsed') === 'true';
   });
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState<boolean>(false);
+  
+  // Multi-link Modal
+  const [multiLinkModal, setMultiLinkModal] = useState<{ show: boolean, links: {name: string, url: string}[] }>({ show: false, links: [] });
 
   const toggleSidebar = () => {
     setIsSidebarCollapsed(prev => {
@@ -309,44 +312,54 @@ export default function Dashboard() {
     try {
       const recs = await db.getRecipients(docId);
       if (recs && recs.length > 0) {
-        const token = recs[0].token;
         const baseUrl = window.location.origin;
-        let url = `${baseUrl}/sign?token=${token}`;
+        const generatedUrls = [];
         
-        if (currentUser) {
-          const plan = await db.getUserPlan(currentUser.id);
-          const settings = await db.getBrandingSettings(currentUser.id);
-          if (plan !== 'Free') {
-            url += `&plan=${plan}`;
-            if (settings.email) {
-              url += `&email=${encodeURIComponent(settings.email)}`;
-            }
-            let logoParam = '';
-            if (settings.logoUrl) {
-              logoParam = settings.logoUrl;
-              const bucketUrl = 'storage/v1/object/public/documents/';
-              const idx = logoParam.indexOf(bucketUrl);
-              if (idx !== -1) {
-                logoParam = logoParam.substring(idx + bucketUrl.length);
+        for (const rec of recs) {
+          let url = `${baseUrl}/sign?token=${rec.token}`;
+          if (currentUser) {
+            const plan = await db.getUserPlan(currentUser.id);
+            const settings = await db.getBrandingSettings(currentUser.id);
+            if (plan !== 'Free') {
+              url += `&plan=${plan}`;
+              if (settings.email) {
+                url += `&email=${encodeURIComponent(settings.email)}`;
               }
-              url += `&logo=${encodeURIComponent(logoParam)}`;
+              let logoParam = '';
+              if (settings.logoUrl) {
+                logoParam = settings.logoUrl;
+                const bucketUrl = 'storage/v1/object/public/documents/';
+                const idx = logoParam.indexOf(bucketUrl);
+                if (idx !== -1) {
+                  logoParam = logoParam.substring(idx + bucketUrl.length);
+                }
+                url += `&logo=${encodeURIComponent(logoParam)}`;
+              }
+              const sig = await generateSignature(rec.token, plan, settings.email || '', logoParam);
+              url += `&sig=${sig}`;
             }
-            
-            const sig = await generateSignature(token, plan, settings.email || '', logoParam);
-            url += `&sig=${sig}`;
           }
+          
+          let name = 'Client Link';
+          if (rec.email) {
+            const match = rec.email.match(/^(.*?)\s*\(/);
+            name = match ? match[1].trim() : rec.email;
+          }
+          generatedUrls.push({ name, url });
         }
         
-        await navigator.clipboard.writeText(url);
-
-        // Log event
-        const newLog = await db.addActivityLog({
-          event: `Signing link generated and copied for Document ID: ${docId}`,
-          type: 'document'
-        });
-        setActivities(prev => [newLog, ...prev]);
-
-        alert("Client signing link copied to clipboard!");
+        if (generatedUrls.length === 1) {
+          await navigator.clipboard.writeText(generatedUrls[0].url);
+          // Log event
+          const newLog = await db.addActivityLog({
+            event: `Signing link generated and copied for Document ID: ${docId}`,
+            type: 'document'
+          });
+          setActivities(prev => [newLog, ...prev]);
+          alert("Client signing link copied to clipboard!");
+        } else {
+          setMultiLinkModal({ show: true, links: generatedUrls });
+        }
       } else {
         alert("No recipient found for this document.");
       }
@@ -2641,6 +2654,56 @@ export default function Dashboard() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Multi-link Modal */}
+      {multiLinkModal.show && (
+        <div className="modal-overlay" onClick={() => setMultiLinkModal({ show: false, links: [] })}>
+          <div className="modal-content" onClick={e => e.stopPropagation()} style={{ width: '480px', padding: '32px' }}>
+            <button className="modal-close" onClick={() => setMultiLinkModal({ show: false, links: [] })}>
+              <X size={20} />
+            </button>
+            <h3 className="heading-md" style={{ marginBottom: '8px', fontSize: '22px' }}>Copy Signing Links</h3>
+            <p className="caption mute mb-lg">
+              This document has multiple signer groups. Copy the respective links to share.
+            </p>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', maxHeight: '400px', overflowY: 'auto', paddingRight: '8px' }}>
+              {multiLinkModal.links.map((linkData, idx) => (
+                <div key={idx} style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                  <span className="caption font-medium" style={{ color: 'var(--ink)' }}>{linkData.name}</span>
+                  <div style={{ display: 'flex', gap: '8px' }}>
+                    <input
+                      type="text"
+                      readOnly
+                      className="text-input"
+                      value={linkData.url}
+                      style={{ flex: 1, background: 'rgba(255,255,255,0.02)', borderColor: 'rgba(255,255,255,0.08)', fontSize: '13px' }}
+                    />
+                    <button
+                      onClick={() => {
+                        navigator.clipboard.writeText(linkData.url);
+                        alert(`${linkData.name} copied to clipboard!`);
+                      }}
+                      className="button-primary"
+                      style={{ height: '40px', padding: '0 16px', fontSize: '13px' }}
+                    >
+                      Copy
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <button
+              onClick={() => setMultiLinkModal({ show: false, links: [] })}
+              className="button-outline w-full"
+              style={{ marginTop: '24px', height: '42px' }}
+            >
+              Close
+            </button>
           </div>
         </div>
       )}

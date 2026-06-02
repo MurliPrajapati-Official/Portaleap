@@ -29,6 +29,7 @@ export interface Tag {
   width: number;
   height: number;
   page: number;
+  group_id?: string;
 }
 
 export interface Template {
@@ -64,6 +65,7 @@ export interface Recipient {
   email: string;
   token: string;
   document_id: string;
+  group_id?: string;
 }
 
 export interface Response {
@@ -405,8 +407,8 @@ class MockDatabase {
     }
   }
   
-  async addTag(documentId: string, type: string, x: number, y: number, width: number, height: number, page: number): Promise<Tag> {
-    const tag: Tag = { id: this.genId('tag'), document_id: documentId, type, x, y, width, height, page };
+  async addTag(documentId: string, type: string, x: number, y: number, width: number, height: number, page: number, group_id?: string): Promise<Tag> {
+    const tag: Tag = { id: this.genId('tag'), document_id: documentId, type, x, y, width, height, page, group_id };
     this.data.tags.push(tag); 
     this.save(); 
     return tag;
@@ -432,8 +434,8 @@ class MockDatabase {
     this.save();
   }
   
-  async addRecipient(documentId: string, email: string): Promise<Recipient> {
-    const rec: Recipient = { id: this.genId('rec'), email, token: this.genId('token'), document_id: documentId };
+  async addRecipient(documentId: string, email: string, group_id?: string): Promise<Recipient> {
+    const rec: Recipient = { id: this.genId('rec'), email, token: this.genId('token'), document_id: documentId, group_id };
     this.data.recipients.push(rec); 
     this.save(); 
     return rec;
@@ -1194,10 +1196,10 @@ class SupabaseDatabase {
     }
   }
 
-  async addTag(documentId: string, type: string, x: number, y: number, width: number, height: number, page = 1): Promise<Tag> {
-    if (!supabase) return mockDb.addTag(documentId, type, x, y, width, height, page);
+  async addTag(documentId: string, type: string, x: number, y: number, width: number, height: number, page = 1, group_id?: string): Promise<Tag> {
+    if (!supabase) return mockDb.addTag(documentId, type, x, y, width, height, page, group_id);
     const { data, error } = await supabase.from('tags').insert({
-      document_id: documentId, type, x, y, width, height, page
+      document_id: documentId, type, x, y, width, height, page, group_id
     }).select().single();
     if (error) throw error;
     return data;
@@ -1215,10 +1217,10 @@ class SupabaseDatabase {
     await supabase.from('tags').delete().eq('document_id', documentId);
   }
 
-  async addRecipient(documentId: string, email: string): Promise<Recipient> {
-    if (!supabase) return mockDb.addRecipient(documentId, email);
+  async addRecipient(documentId: string, email: string, group_id?: string): Promise<Recipient> {
+    if (!supabase) return mockDb.addRecipient(documentId, email, group_id);
     const { data, error } = await supabase.from('recipients').insert({
-      document_id: documentId, email
+      document_id: documentId, email, group_id
     }).select().single();
     if (error) throw error;
     return data;

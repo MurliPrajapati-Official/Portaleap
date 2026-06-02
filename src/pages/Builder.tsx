@@ -43,11 +43,15 @@ export default function Builder() {
   const [showLinkModal, setShowLinkModal] = useState(false);
   const [isGeneratingLink, setIsGeneratingLink] = useState(false);
   const [linkSuccess, setLinkSuccess] = useState(false);
-  const [generatedLink, setGeneratedLink] = useState('');
+  const [generatedLinks, setGeneratedLinks] = useState<{name: string, url: string}[]>([]);
 
   // Branding states
   const [selectedTagId, setSelectedTagId] = useState<string | null>(null);
   const [branding, setBranding] = useState({ logoUrl: '', email: '' });
+
+  // Signer Groups (Agency Tier)
+  const [signerGroups, setSignerGroups] = useState<{ id: string, name: string }[]>([]);
+  const [newGroupInput, setNewGroupInput] = useState('');
 
   useEffect(() => {
     db.getUser().then(user => {
@@ -322,7 +326,7 @@ export default function Builder() {
       // Save tags
       await db.clearTags(id!);
       for (const t of tags) {
-        await db.addTag(id!, t.type, t.x, t.y, t.width, t.height, t.page);
+        await db.addTag(id!, t.type, t.x, t.y, t.width, t.height, t.page, t.group_id);
       }
       
       // Create recipient
@@ -403,32 +407,54 @@ export default function Builder() {
       // Save tags
       await db.clearTags(id!);
       for (const t of tags) {
-        await db.addTag(id!, t.type, t.x, t.y, t.width, t.height, t.page);
+        await db.addTag(id!, t.type, t.x, t.y, t.width, t.height, t.page, t.group_id);
       }
       
-      // Create recipient
-      const rec = await db.addRecipient(id!, clientEmail);
       const baseUrl = window.location.origin;
-      let signUrl = `${baseUrl}/sign?token=${rec.token}`;
-      if (ownerPlan !== 'Free') {
-        signUrl += `&plan=${ownerPlan}`;
-        if (branding.email) {
-          signUrl += `&email=${encodeURIComponent(branding.email)}`;
-        }
-        let logoParam = '';
-        if (branding.logoUrl) {
-          logoParam = branding.logoUrl;
-          const bucketUrl = 'storage/v1/object/public/documents/';
-          const idx = logoParam.indexOf(bucketUrl);
-          if (idx !== -1) {
-            logoParam = logoParam.substring(idx + bucketUrl.length);
+      const createdLinks: {name: string, url: string}[] = [];
+
+      // Generate a link function
+      const createLinkForRecipient = async (group_id?: string, name: string = 'General Link') => {
+        const rec = await db.addRecipient(id!, group_id ? `${name} (${clientEmail})` : clientEmail, group_id);
+        let signUrl = `${baseUrl}/sign?token=${rec.token}`;
+        if (ownerPlan !== 'Free') {
+          signUrl += `&plan=${ownerPlan}`;
+          if (branding.email) {
+            signUrl += `&email=${encodeURIComponent(branding.email)}`;
           }
-          signUrl += `&logo=${encodeURIComponent(logoParam)}`;
+          let logoParam = '';
+          if (branding.logoUrl) {
+            logoParam = branding.logoUrl;
+            const bucketUrl = 'storage/v1/object/public/documents/';
+            const idx = logoParam.indexOf(bucketUrl);
+            if (idx !== -1) {
+              logoParam = logoParam.substring(idx + bucketUrl.length);
+            }
+            signUrl += `&logo=${encodeURIComponent(logoParam)}`;
+          }
+          const sig = await generateSignature(rec.token, ownerPlan, branding.email || '', logoParam);
+          signUrl += `&sig=${sig}`;
         }
-        const sig = await generateSignature(rec.token, ownerPlan, branding.email || '', logoParam);
-        signUrl += `&sig=${sig}`;
+        createdLinks.push({ name, url: signUrl });
+      };
+
+      if (ownerPlan === 'Agency' && signerGroups.length > 0) {
+        // Agency with groups: Generate one link per group
+        for (const g of signerGroups) {
+          await createLinkForRecipient(g.id, g.name);
+        }
+        
+        // Check if there are any unassigned tags
+        const hasUnassigned = tags.some(t => !t.group_id);
+        if (hasUnassigned) {
+          await createLinkForRecipient(undefined, 'Unassigned Fields');
+        }
+      } else {
+        // Standard single recipient link
+        await createLinkForRecipient(undefined, 'Client Link');
       }
-      setGeneratedLink(signUrl);
+      
+      setGeneratedLinks(createdLinks);
       
       // Mark as sent
       await db.updateDocumentStatus(id!, 'Sent');
@@ -537,6 +563,59 @@ export default function Builder() {
                 >
                   ➕ Create Custom Tag
                 </button>
+              </>
+            )}
+
+            {ownerPlan === 'Agency' && (
+              <>
+                <div style={{ margin: '14px 0', borderTop: '1px dashed var(--hairline-strong)' }} />
+                <h4 className="caption font-semibold mute" style={{ fontSize: '10px', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '8px' }}>👥 Signer Groups</h4>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                  {signerGroups.map(g => (
+                    <div key={g.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'var(--surface-elevated)', padding: '6px 10px', borderRadius: '6px', border: '1px solid var(--hairline)', fontSize: '12px' }}>
+                      <span style={{ color: 'var(--ink)' }}>{g.name}</span>
+                      <button 
+                        onClick={() => {
+                          setSignerGroups(prev => prev.filter(pg => pg.id !== g.id));
+                          setTags(prev => prev.map(t => t.group_id === g.id ? { ...t, group_id: undefined } : t));
+                        }}
+                        style={{ color: 'var(--accent-red)', cursor: 'pointer', background: 'none', border: 'none' }}
+                      >
+                        <X size={14} />
+                      </button>
+                    </div>
+                  ))}
+                  {signerGroups.length < 5 && (
+                    <div style={{ display: 'flex', gap: '6px' }}>
+                      <input 
+                        type="text" 
+                        value={newGroupInput}
+                        onChange={(e) => setNewGroupInput(e.target.value)}
+                        placeholder="Group name (e.g. Buyer)"
+                        className="input-text w-full"
+                        style={{ height: '32px', fontSize: '12px', background: 'rgba(255,255,255,0.03)' }}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' && newGroupInput.trim()) {
+                            setSignerGroups(prev => [...prev, { id: `grp_${Date.now()}`, name: newGroupInput.trim() }]);
+                            setNewGroupInput('');
+                          }
+                        }}
+                      />
+                      <button 
+                        className="button-ghost"
+                        style={{ height: '32px', padding: '0 8px', fontSize: '12px' }}
+                        onClick={() => {
+                          if (newGroupInput.trim()) {
+                            setSignerGroups(prev => [...prev, { id: `grp_${Date.now()}`, name: newGroupInput.trim() }]);
+                            setNewGroupInput('');
+                          }
+                        }}
+                      >
+                        Add
+                      </button>
+                    </div>
+                  )}
+                </div>
               </>
             )}
 
@@ -746,6 +825,40 @@ export default function Builder() {
                     </div>
                   );
                 })()}
+
+                {ownerPlan === 'Agency' && signerGroups.length > 0 && (() => {
+                  const selectedTag = tags.find(t => t.id === selectedTagId);
+                  if (!selectedTag) return null;
+                  return (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', marginTop: '16px', paddingTop: '16px', borderTop: '1px solid var(--hairline)' }}>
+                      <span className="caption mute" style={{ fontSize: '11px' }}>Assigned Signer Group</span>
+                      <select 
+                        style={{ 
+                          height: '32px', 
+                          fontSize: '13px', 
+                          background: 'var(--surface-card)', 
+                          color: 'var(--ink)',
+                          border: '1px solid var(--hairline-strong)',
+                          borderRadius: '6px',
+                          padding: '0 8px',
+                          outline: 'none',
+                          cursor: 'pointer',
+                          width: '100%'
+                        }}
+                        value={selectedTag.group_id || ''}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          setTags(prev => prev.map(t => t.id === selectedTagId ? { ...t, group_id: val === '' ? undefined : val } : t));
+                        }}
+                      >
+                        <option value="">Unassigned (All Signers)</option>
+                        {signerGroups.map(g => (
+                          <option key={g.id} value={g.id}>{g.name}</option>
+                        ))}
+                      </select>
+                    </div>
+                  );
+                })()}
               </div>
             )}
           </div>
@@ -895,6 +1008,10 @@ export default function Builder() {
                 borderStyle = 'none';
                 borderColor = 'transparent';
                 background = 'transparent';
+              } else if (tag.group_id && !isBeingDragged && !isSelected) {
+                // Style for tags assigned to a group
+                borderColor = 'var(--accent-purple)';
+                background = 'rgba(157, 78, 221, 0.1)';
               }
 
               return (
@@ -922,14 +1039,14 @@ export default function Builder() {
                 >
                   {(() => {
                     if (tag.type === 'logo') {
-                      return branding.logoUrl ? (
-                        <img 
-                          src={branding.logoUrl} 
-                          alt="Agency Logo" 
-                          style={{ width: '100%', height: '100%', objectFit: 'contain', pointerEvents: 'none' }} 
-                        />
-                      ) : (
-                        <span style={{ fontSize: '11px', fontWeight: 600 }}>🖼️ Agency Logo</span>
+                      return (
+                        <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
+                          {branding.logoUrl ? (
+                            <img src={branding.logoUrl} alt="Logo" style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain', pointerEvents: 'none' }} />
+                          ) : (
+                            <span style={{ fontSize: '11px', fontWeight: 600, color: 'var(--mute)' }}>🖼️ Logo</span>
+                          )}
+                        </div>
                       );
                     } else if (tag.type === 'branding_email') {
                       return (
@@ -976,7 +1093,16 @@ export default function Builder() {
                         <span style={{ fontSize: '11px', fontWeight: 600, padding: '0 4px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>🏷️ {label}</span>
                       );
                     } else {
-                      return tag.type.charAt(0).toUpperCase() + tag.type.slice(1);
+                      return (
+                        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
+                          <span>{tag.type.charAt(0).toUpperCase() + tag.type.slice(1)}</span>
+                          {tag.group_id && (
+                            <span style={{ fontSize: '8px', color: 'var(--accent-purple)', marginTop: '2px', background: 'rgba(157, 78, 221, 0.1)', padding: '2px 4px', borderRadius: '4px' }}>
+                              {signerGroups.find(g => g.id === tag.group_id)?.name || 'Assigned'}
+                            </span>
+                          )}
+                        </div>
+                      );
                     }
                   })()}
                   <div 
@@ -1244,7 +1370,7 @@ export default function Builder() {
       )}
 
       {showLinkModal && (
-        <div className="modal-overlay" style={{ background: 'rgba(0,0,0,0.85)', backdropFilter: 'blur(12px)', zIndex: 9999 }} onClick={() => { setShowLinkModal(false); setLinkSuccess(false); setGeneratedLink(''); }}>
+        <div className="modal-overlay" style={{ background: 'rgba(0,0,0,0.85)', backdropFilter: 'blur(12px)', zIndex: 9999 }} onClick={() => { setShowLinkModal(false); setLinkSuccess(false); }}>
           <div
             className="modal-card"
             style={{
@@ -1257,7 +1383,7 @@ export default function Builder() {
             onClick={(e) => e.stopPropagation()}
           >
             <button
-              onClick={() => { setShowLinkModal(false); setLinkSuccess(false); setGeneratedLink(''); }}
+              onClick={() => { setShowLinkModal(false); setLinkSuccess(false); }}
               style={{ position: 'absolute', top: '20px', right: '20px', color: 'var(--mute)', display: 'flex', alignItems: 'center', justifyContent: 'center', width: '32px', height: '32px', borderRadius: '50%', background: 'rgba(255,255,255,0.03)', border: '1px solid var(--hairline)' }}
               className="button-ghost"
             >
@@ -1274,24 +1400,31 @@ export default function Builder() {
                   The secure client signing link is ready. Copy it below to share it with your client.
                 </p>
 
-                <div style={{ display: 'flex', gap: '8px', marginBottom: '24px' }}>
-                  <input
-                    type="text"
-                    readOnly
-                    className="text-input"
-                    value={generatedLink}
-                    style={{ flex: 1, background: 'rgba(255,255,255,0.02)', borderColor: 'rgba(255,255,255,0.08)', fontSize: '13px' }}
-                  />
-                  <button
-                    onClick={() => {
-                      navigator.clipboard.writeText(generatedLink);
-                      alert("Signing link copied to clipboard!");
-                    }}
-                    className="button-primary"
-                    style={{ height: '40px', padding: '0 16px', fontSize: '13px' }}
-                  >
-                    Copy
-                  </button>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', marginBottom: '24px', maxHeight: '300px', overflowY: 'auto', paddingRight: '8px' }}>
+                  {generatedLinks.map((linkData, idx) => (
+                    <div key={idx} style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                      <span className="caption font-medium" style={{ color: 'var(--ink)' }}>{linkData.name}</span>
+                      <div style={{ display: 'flex', gap: '8px' }}>
+                        <input
+                          type="text"
+                          readOnly
+                          className="text-input"
+                          value={linkData.url}
+                          style={{ flex: 1, background: 'rgba(255,255,255,0.02)', borderColor: 'rgba(255,255,255,0.08)', fontSize: '13px' }}
+                        />
+                        <button
+                          onClick={() => {
+                            navigator.clipboard.writeText(linkData.url);
+                            alert(`${linkData.name} copied to clipboard!`);
+                          }}
+                          className="button-primary"
+                          style={{ height: '40px', padding: '0 16px', fontSize: '13px' }}
+                        >
+                          Copy
+                        </button>
+                      </div>
+                    </div>
+                  ))}
                 </div>
 
                 <button
@@ -1299,7 +1432,7 @@ export default function Builder() {
                   onClick={() => {
                     setShowLinkModal(false);
                     setLinkSuccess(false);
-                    setGeneratedLink('');
+                    setGeneratedLinks([]);
                     navigate('/dashboard');
                   }}
                   className="button-outline w-full"
@@ -1350,7 +1483,7 @@ export default function Builder() {
                     </button>
                     <button
                       type="button"
-                      onClick={() => { setShowLinkModal(false); setLinkSuccess(false); setGeneratedLink(''); }}
+                      onClick={() => { setShowLinkModal(false); setLinkSuccess(false); }}
                       className="button-outline"
                       style={{ height: '42px', padding: '0 20px' }}
                     >

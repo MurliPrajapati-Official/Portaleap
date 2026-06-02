@@ -911,21 +911,36 @@ export default function Builder() {
         
         <div className="builder-canvas-area" id="builder-canvas-container" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
           {totalPages > 1 && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: '16px', marginBottom: '16px', background: 'rgba(255,255,255,0.05)', padding: '8px 16px', borderRadius: '8px', border: '1px solid var(--hairline)' }}>
+            <div style={{ 
+              position: 'fixed', 
+              bottom: '32px', 
+              left: '50%', 
+              transform: 'translateX(-50%)', 
+              display: 'flex', 
+              alignItems: 'center', 
+              gap: '24px', 
+              background: 'rgba(10, 10, 12, 0.85)', 
+              backdropFilter: 'blur(16px)', 
+              padding: '12px 24px', 
+              borderRadius: '100px', 
+              border: '1px solid rgba(255,255,255,0.1)', 
+              zIndex: 999,
+              boxShadow: '0 8px 32px rgba(0,0,0,0.3)'
+            }}>
               <button 
                 className="button-ghost" 
                 disabled={currentPage <= 1} 
                 onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
-                style={{ padding: '4px 8px' }}
+                style={{ padding: '6px 12px', borderRadius: '100px', border: 'none', background: 'rgba(255,255,255,0.05)' }}
               >
                 Previous
               </button>
-              <span className="caption font-medium">Page {currentPage} of {totalPages}</span>
+              <span className="body-sm font-medium" style={{ color: 'white' }}>Page {currentPage} of {totalPages}</span>
               <button 
                 className="button-ghost" 
                 disabled={currentPage >= totalPages} 
                 onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
-                style={{ padding: '4px 8px' }}
+                style={{ padding: '6px 12px', borderRadius: '100px', border: 'none', background: 'rgba(255,255,255,0.05)' }}
               >
                 Next
               </button>

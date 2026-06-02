@@ -1021,6 +1021,9 @@ export default function Dashboard() {
                         )}
                         {doc.status === 'Sent' && (
                           <div style={{ display: 'flex', gap: '6px' }} onClick={(e) => e.stopPropagation()}>
+                            <button className="button-outline" style={{ height: '28px', fontSize: '12px', padding: '4px 8px' }} onClick={(e) => { e.stopPropagation(); navigate(`/builder/${doc.id}`); }}>
+                              <Clock size={14} style={{ marginRight: '4px' }} /> Edit
+                            </button>
                             <button className="button-ghost" style={{ height: '28px', fontSize: '12px', padding: '4px 8px' }} onClick={() => navigate(`/view/${doc.id}`)}>
                               View Doc
                             </button>

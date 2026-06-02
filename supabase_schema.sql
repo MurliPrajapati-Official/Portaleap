@@ -19,7 +19,8 @@ CREATE TABLE tags (
   y NUMERIC NOT NULL,
   width NUMERIC NOT NULL,
   height NUMERIC NOT NULL,
-  page INTEGER NOT NULL DEFAULT 1
+  page INTEGER NOT NULL DEFAULT 1,
+  group_id TEXT
 );
 
 -- 3. Create Recipients Table
@@ -27,7 +28,8 @@ CREATE TABLE recipients (
   id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
   document_id UUID REFERENCES documents(id) ON DELETE CASCADE NOT NULL,
   email TEXT NOT NULL,
-  token TEXT NOT NULL UNIQUE DEFAULT gen_random_uuid()::text
+  token TEXT NOT NULL UNIQUE DEFAULT gen_random_uuid()::text,
+  group_id TEXT
 );
 
 -- 4. Create Responses Table

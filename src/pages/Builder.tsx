@@ -539,18 +539,18 @@ export default function Builder() {
             </div>
           )}
 
-          <h3 className="heading-sm">Smart Tags</h3>
-          <p className="caption mute mb-md">Click or drag these fields to place them.</p>
+          <div className="builder-section-label">📋 Smart Tags</div>
+          <p className="caption mute" style={{ marginBottom: '12px', lineHeight: '1.5' }}>Click or drag fields to place them on the document.</p>
           
           <div className="tag-tools" style={{ flex: 1, overflowY: 'auto', paddingRight: '4px' }}>
-            <div className="draggable-tag" draggable onDragStart={(e) => handleDragStart(e, 'signature')} onClick={() => addTagDirectly('signature')} title="Click or drag to add to document" style={{ cursor: 'pointer' }}>Signature Field</div>
-            <div className="draggable-tag" draggable onDragStart={(e) => handleDragStart(e, 'name')} onClick={() => addTagDirectly('name')} title="Click or drag to add to document" style={{ cursor: 'pointer' }}>Full Name</div>
-            <div className="draggable-tag" draggable onDragStart={(e) => handleDragStart(e, 'date')} onClick={() => addTagDirectly('date')} title="Click or drag to add to document" style={{ cursor: 'pointer' }}>Date</div>
-            <div className="draggable-tag" draggable onDragStart={(e) => handleDragStart(e, 'email')} onClick={() => addTagDirectly('email')} title="Click or drag to add to document" style={{ cursor: 'pointer' }}>Email Address</div>
-            <div className="draggable-tag" draggable onDragStart={(e) => handleDragStart(e, 'checkbox')} onClick={() => addTagDirectly('checkbox')} title="Click or drag to add to document" style={{ cursor: 'pointer' }}>Checkbox</div>
-            <div className="draggable-tag" draggable onDragStart={(e) => handleDragStart(e, 'initials')} onClick={() => addTagDirectly('initials')} title="Click or drag to add to document" style={{ cursor: 'pointer' }}>Initials</div>
-            <div className="draggable-tag" draggable onDragStart={(e) => handleDragStart(e, 'phone')} onClick={() => addTagDirectly('phone')} title="Click or drag to add to document" style={{ cursor: 'pointer' }}>Phone Number</div>
-            <div className="draggable-tag" draggable onDragStart={(e) => handleDragStart(e, 'company')} onClick={() => addTagDirectly('company')} title="Click or drag to add to document" style={{ cursor: 'pointer' }}>Company Name</div>
+            <div className="draggable-tag" draggable onDragStart={(e) => handleDragStart(e, 'signature')} onClick={() => addTagDirectly('signature')} title="Click or drag to add to document" style={{ cursor: 'pointer' }}>🖊️ Signature Field</div>
+            <div className="draggable-tag" draggable onDragStart={(e) => handleDragStart(e, 'name')} onClick={() => addTagDirectly('name')} title="Click or drag to add to document" style={{ cursor: 'pointer' }}>👤 Full Name</div>
+            <div className="draggable-tag" draggable onDragStart={(e) => handleDragStart(e, 'date')} onClick={() => addTagDirectly('date')} title="Click or drag to add to document" style={{ cursor: 'pointer' }}>📅 Date</div>
+            <div className="draggable-tag" draggable onDragStart={(e) => handleDragStart(e, 'email')} onClick={() => addTagDirectly('email')} title="Click or drag to add to document" style={{ cursor: 'pointer' }}>✉️ Email Address</div>
+            <div className="draggable-tag" draggable onDragStart={(e) => handleDragStart(e, 'checkbox')} onClick={() => addTagDirectly('checkbox')} title="Click or drag to add to document" style={{ cursor: 'pointer' }}>☑️ Checkbox</div>
+            <div className="draggable-tag" draggable onDragStart={(e) => handleDragStart(e, 'initials')} onClick={() => addTagDirectly('initials')} title="Click or drag to add to document" style={{ cursor: 'pointer' }}>✍️ Initials</div>
+            <div className="draggable-tag" draggable onDragStart={(e) => handleDragStart(e, 'phone')} onClick={() => addTagDirectly('phone')} title="Click or drag to add to document" style={{ cursor: 'pointer' }}>📱 Phone Number</div>
+            <div className="draggable-tag" draggable onDragStart={(e) => handleDragStart(e, 'company')} onClick={() => addTagDirectly('company')} title="Click or drag to add to document" style={{ cursor: 'pointer' }}>🏢 Company Name</div>
             
             {ownerPlan !== 'Free' && (
               <>
@@ -579,8 +579,8 @@ export default function Builder() {
 
             {ownerPlan === 'Agency' && (
               <>
-                <div style={{ margin: '14px 0', borderTop: '1px dashed var(--hairline-strong)' }} />
-                <h4 className="caption font-semibold mute" style={{ fontSize: '10px', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '8px' }}>🎨 PDF Editor Tools (Agency)</h4>
+                <div className="builder-sidebar-divider" />
+                <div className="builder-section-label">🎨 PDF Editor Tools</div>
                 <div 
                   className="draggable-tag" 
                   draggable 
@@ -602,8 +602,8 @@ export default function Builder() {
                   ✍️ Text Block
                 </div>
                 
-                <div style={{ margin: '14px 0', borderTop: '1px dashed var(--hairline-strong)' }} />
-                <h4 className="caption font-semibold mute" style={{ fontSize: '10px', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '8px' }}>🏷️ Custom Smart Tags (Agency)</h4>
+                <div className="builder-sidebar-divider" />
+                <div className="builder-section-label">🏷️ Custom Smart Tags</div>
                 
                 {customTools.map((t, idx) => (
                   <div 
@@ -635,8 +635,8 @@ export default function Builder() {
 
             {ownerPlan === 'Agency' && (
               <>
-                <div style={{ margin: '14px 0', borderTop: '1px dashed var(--hairline-strong)' }} />
-                <h4 className="caption font-semibold mute" style={{ fontSize: '10px', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '8px' }}>👥 Signer Groups</h4>
+                <div className="builder-sidebar-divider" />
+                <div className="builder-section-label">👥 Signer Groups</div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                   {signerGroups.map(g => (
                     <div key={g.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'var(--surface-elevated)', padding: '6px 10px', borderRadius: '6px', border: '1px solid var(--hairline)', fontSize: '12px' }}>
@@ -936,7 +936,7 @@ export default function Builder() {
             )}
           </div>
 
-          <div className="builder-actions mt-xl" style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+          <div className="builder-actions" style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
             {document?.status === 'Sent' ? (
               <>
                 <button 
@@ -999,11 +999,11 @@ export default function Builder() {
           </div>
         </div>
         
-        <div className="builder-canvas-area" id="builder-canvas-container" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+        <div className="builder-canvas-area" id="builder-canvas-container" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'flex-start' }}>
           <div 
             className="document-page" 
             id="builder-document" 
-            style={{ position: 'relative', width: '100%', maxWidth: docDimensions.width, aspectRatio: `${docDimensions.width} / ${docDimensions.height}`, background: 'white', margin: '0 auto', boxShadow: '0 0 0 1px var(--hairline-strong)', overflow: 'hidden' }}
+            style={{ position: 'relative', width: '100%', maxWidth: docDimensions.width, aspectRatio: `${docDimensions.width} / ${docDimensions.height}`, background: 'white', margin: '0 auto', boxShadow: '0 0 0 1px var(--hairline-strong)', overflow: 'hidden', flexShrink: 0 }}
             onDragOver={(e) => e.preventDefault()}
             onDrop={handleDrop}
           >

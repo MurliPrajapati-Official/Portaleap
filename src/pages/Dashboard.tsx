@@ -779,14 +779,14 @@ export default function Dashboard() {
             <button className="mobile-hamburger-btn" onClick={() => setIsMobileSidebarOpen(true)}>
               <Menu size={20} />
             </button>
-             <h2 className="heading-sm" style={{ margin: 0, display: 'flex', alignItems: 'center', gap: '10px', fontSize: '18px' }}>
-              {activeTab === 'documents' && <><FileText size={18} style={{ color: 'var(--accent-orange)' }} /> Documents Repository</>}
-              {activeTab === 'templates' && <><Layers size={18} style={{ color: 'var(--accent-blue)' }} /> Global Templates</>}
-              {activeTab === 'team' && <><Users size={18} style={{ color: 'var(--accent-green)' }} /> Team Roster</>}
-              {activeTab === 'activity' && <><Activity size={18} style={{ color: 'var(--accent-blue)' }} /> Analytics & Audit Trail</>}
-              {activeTab === 'branding' && <><Palette size={18} style={{ color: 'var(--accent-orange)' }} /> Custom White-Labeling</>}
-              {activeTab === 'profile' && <><UserIcon size={18} style={{ color: 'var(--mute)' }} /> Profile & Credentials</>}
-              {activeTab === 'approvals' && <><Shield size={18} style={{ color: 'var(--accent-red)' }} /> UPI Approvals Queue ({pendingRequests.length})</>}
+             <h2 className="heading-sm" style={{ margin: 0, display: 'flex', alignItems: 'center', gap: '10px', fontSize: '17px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }}>
+              {activeTab === 'documents' && <><FileText size={18} style={{ color: 'var(--accent-orange)', flexShrink: 0 }} /> Documents Repository</>}
+              {activeTab === 'templates' && <><Layers size={18} style={{ color: 'var(--accent-blue)', flexShrink: 0 }} /> Global Templates</>}
+              {activeTab === 'team' && <><Users size={18} style={{ color: 'var(--accent-green)', flexShrink: 0 }} /> Team Roster</>}
+              {activeTab === 'activity' && <><Activity size={18} style={{ color: 'var(--accent-blue)', flexShrink: 0 }} /> Analytics & Audit Trail</>}
+              {activeTab === 'branding' && <><Palette size={18} style={{ color: 'var(--accent-orange)', flexShrink: 0 }} /> Custom White-Labeling</>}
+              {activeTab === 'profile' && <><UserIcon size={18} style={{ color: 'var(--mute)', flexShrink: 0 }} /> Profile & Credentials</>}
+              {activeTab === 'approvals' && <><Shield size={18} style={{ color: 'var(--accent-red)', flexShrink: 0 }} /> UPI Approvals Queue ({pendingRequests.length})</>}
             </h2>
           </div>
 
@@ -1010,8 +1010,8 @@ export default function Dashboard() {
                   <p className="caption mute mt-xs">Created: {new Date(doc.created_at).toLocaleDateString()}</p>
                 </div>
 
-                <div className="mt-md" style={{ display: 'flex', gap: '8px', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <div style={{ display: 'flex', gap: '8px' }}>
+                <div className="mt-md" style={{ display: 'flex', gap: '8px', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap' }}>
+                  <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
                     {isOwner ? (
                       <>
                         {doc.status === 'Signed' && (

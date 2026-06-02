@@ -1,21 +1,6 @@
 var __defProp = Object.defineProperty;
 var __name = (target, value) => __defProp(target, "name", { value, configurable: true });
 
-// .wrangler/tmp/bundle-6jugEC/strip-cf-connecting-ip-header.js
-function stripCfConnectingIPHeader(input, init) {
-  const request = new Request(input, init);
-  request.headers.delete("CF-Connecting-IP");
-  return request;
-}
-__name(stripCfConnectingIPHeader, "stripCfConnectingIPHeader");
-globalThis.fetch = new Proxy(globalThis.fetch, {
-  apply(target, thisArg, argArray) {
-    return Reflect.apply(target, thisArg, [
-      stripCfConnectingIPHeader.apply(null, argArray)
-    ]);
-  }
-});
-
 // node_modules/hono/dist/compose.js
 var compose = /* @__PURE__ */ __name((middleware, onError, onNotFound) => {
   return (context, next) => {
@@ -344,7 +329,10 @@ var decodeURIComponent_ = decodeURIComponent;
 
 // node_modules/hono/dist/request.js
 var tryDecodeURIComponent = /* @__PURE__ */ __name((str) => tryDecode(str, decodeURIComponent_), "tryDecodeURIComponent");
-var HonoRequest = /* @__PURE__ */ __name(class {
+var HonoRequest = class {
+  static {
+    __name(this, "HonoRequest");
+  }
   /**
    * `.raw` can get the raw Request object.
    *
@@ -425,7 +413,7 @@ var HonoRequest = /* @__PURE__ */ __name(class {
   async parseBody(options) {
     return parseBody(this, options);
   }
-  #cachedBody = (key) => {
+  #cachedBody = /* @__PURE__ */ __name((key) => {
     const { bodyCache, raw: raw2 } = this;
     const cachedBody = bodyCache[key];
     if (cachedBody) {
@@ -441,7 +429,7 @@ var HonoRequest = /* @__PURE__ */ __name(class {
       });
     }
     return bodyCache[key] = raw2[key]();
-  };
+  }, "#cachedBody");
   /**
    * `.json()` can parse Request body of type `application/json`
    *
@@ -623,7 +611,7 @@ var HonoRequest = /* @__PURE__ */ __name(class {
   get routePath() {
     return this.#matchResult[0].map(([[, route]]) => route)[this.routeIndex].path;
   }
-}, "HonoRequest");
+};
 
 // node_modules/hono/dist/utils/html.js
 var HtmlEscapedCallbackPhase = {
@@ -676,7 +664,10 @@ var setDefaultContentType = /* @__PURE__ */ __name((contentType, headers) => {
   };
 }, "setDefaultContentType");
 var createResponseInstance = /* @__PURE__ */ __name((body, init) => new Response(body, init), "createResponseInstance");
-var Context = /* @__PURE__ */ __name(class {
+var Context = class {
+  static {
+    __name(this, "Context");
+  }
   #rawRequest;
   #req;
   /**
@@ -816,23 +807,23 @@ var Context = /* @__PURE__ */ __name(class {
    * })
    * ```
    */
-  render = (...args) => {
+  render = /* @__PURE__ */ __name((...args) => {
     this.#renderer ??= (content) => this.html(content);
     return this.#renderer(...args);
-  };
+  }, "render");
   /**
    * Sets the layout for the response.
    *
    * @param layout - The layout to set.
    * @returns The layout function.
    */
-  setLayout = (layout) => this.#layout = layout;
+  setLayout = /* @__PURE__ */ __name((layout) => this.#layout = layout, "setLayout");
   /**
    * Gets the current layout for the response.
    *
    * @returns The current layout function.
    */
-  getLayout = () => this.#layout;
+  getLayout = /* @__PURE__ */ __name(() => this.#layout, "getLayout");
   /**
    * `.setRenderer()` can set the layout in the custom middleware.
    *
@@ -854,9 +845,9 @@ var Context = /* @__PURE__ */ __name(class {
    * })
    * ```
    */
-  setRenderer = (renderer) => {
+  setRenderer = /* @__PURE__ */ __name((renderer) => {
     this.#renderer = renderer;
-  };
+  }, "setRenderer");
   /**
    * `.header()` can set headers.
    *
@@ -873,7 +864,7 @@ var Context = /* @__PURE__ */ __name(class {
    * })
    * ```
    */
-  header = (name, value, options) => {
+  header = /* @__PURE__ */ __name((name, value, options) => {
     if (this.finalized) {
       this.#res = createResponseInstance(this.#res.body, this.#res);
     }
@@ -885,10 +876,10 @@ var Context = /* @__PURE__ */ __name(class {
     } else {
       headers.set(name, value);
     }
-  };
-  status = (status) => {
+  }, "header");
+  status = /* @__PURE__ */ __name((status) => {
     this.#status = status;
-  };
+  }, "status");
   /**
    * `.set()` can set the value specified by the key.
    *
@@ -902,10 +893,10 @@ var Context = /* @__PURE__ */ __name(class {
    * })
    * ```
    */
-  set = (key, value) => {
+  set = /* @__PURE__ */ __name((key, value) => {
     this.#var ??= /* @__PURE__ */ new Map();
     this.#var.set(key, value);
-  };
+  }, "set");
   /**
    * `.get()` can use the value specified by the key.
    *
@@ -919,9 +910,9 @@ var Context = /* @__PURE__ */ __name(class {
    * })
    * ```
    */
-  get = (key) => {
+  get = /* @__PURE__ */ __name((key) => {
     return this.#var ? this.#var.get(key) : void 0;
-  };
+  }, "get");
   /**
    * `.var` can access the value of a variable.
    *
@@ -966,7 +957,7 @@ var Context = /* @__PURE__ */ __name(class {
     const status = typeof arg === "number" ? arg : arg?.status ?? this.#status;
     return createResponseInstance(data, { status, headers: responseHeaders });
   }
-  newResponse = (...args) => this.#newResponse(...args);
+  newResponse = /* @__PURE__ */ __name((...args) => this.#newResponse(...args), "newResponse");
   /**
    * `.body()` can return the HTTP response.
    * You can set headers with `.header()` and set HTTP status code with `.status`.
@@ -988,7 +979,7 @@ var Context = /* @__PURE__ */ __name(class {
    * })
    * ```
    */
-  body = (data, arg, headers) => this.#newResponse(data, arg, headers);
+  body = /* @__PURE__ */ __name((data, arg, headers) => this.#newResponse(data, arg, headers), "body");
   /**
    * `.text()` can render text as `Content-Type:text/plain`.
    *
@@ -1001,13 +992,13 @@ var Context = /* @__PURE__ */ __name(class {
    * })
    * ```
    */
-  text = (text, arg, headers) => {
+  text = /* @__PURE__ */ __name((text, arg, headers) => {
     return !this.#preparedHeaders && !this.#status && !arg && !headers && !this.finalized ? new Response(text) : this.#newResponse(
       text,
       arg,
       setDefaultContentType(TEXT_PLAIN, headers)
     );
-  };
+  }, "text");
   /**
    * `.json()` can render JSON as `Content-Type:application/json`.
    *
@@ -1020,17 +1011,17 @@ var Context = /* @__PURE__ */ __name(class {
    * })
    * ```
    */
-  json = (object, arg, headers) => {
+  json = /* @__PURE__ */ __name((object, arg, headers) => {
     return this.#newResponse(
       JSON.stringify(object),
       arg,
       setDefaultContentType("application/json", headers)
     );
-  };
-  html = (html, arg, headers) => {
+  }, "json");
+  html = /* @__PURE__ */ __name((html, arg, headers) => {
     const res = /* @__PURE__ */ __name((html2) => this.#newResponse(html2, arg, setDefaultContentType("text/html; charset=UTF-8", headers)), "res");
     return typeof html === "object" ? resolveCallback(html, HtmlEscapedCallbackPhase.Stringify, false, {}).then(res) : res(html);
-  };
+  }, "html");
   /**
    * `.redirect()` can Redirect, default status code is 302.
    *
@@ -1046,7 +1037,7 @@ var Context = /* @__PURE__ */ __name(class {
    * })
    * ```
    */
-  redirect = (location2, status) => {
+  redirect = /* @__PURE__ */ __name((location2, status) => {
     const locationString = String(location2);
     this.header(
       "Location",
@@ -1055,7 +1046,7 @@ var Context = /* @__PURE__ */ __name(class {
       !/[^\x00-\xFF]/.test(locationString) ? locationString : encodeURI(locationString)
     );
     return this.newResponse(null, status ?? 302);
-  };
+  }, "redirect");
   /**
    * `.notFound()` can return the Not Found Response.
    *
@@ -1068,19 +1059,22 @@ var Context = /* @__PURE__ */ __name(class {
    * })
    * ```
    */
-  notFound = () => {
+  notFound = /* @__PURE__ */ __name(() => {
     this.#notFoundHandler ??= () => createResponseInstance();
     return this.#notFoundHandler(this);
-  };
-}, "Context");
+  }, "notFound");
+};
 
 // node_modules/hono/dist/router.js
 var METHOD_NAME_ALL = "ALL";
 var METHOD_NAME_ALL_LOWERCASE = "all";
 var METHODS = ["get", "post", "put", "delete", "options", "patch"];
 var MESSAGE_MATCHER_IS_ALREADY_BUILT = "Can not add a route since the matcher is already built.";
-var UnsupportedPathError = /* @__PURE__ */ __name(class extends Error {
-}, "UnsupportedPathError");
+var UnsupportedPathError = class extends Error {
+  static {
+    __name(this, "UnsupportedPathError");
+  }
+};
 
 // node_modules/hono/dist/utils/constants.js
 var COMPOSED_HANDLER = "__COMPOSED_HANDLER";
@@ -1097,7 +1091,10 @@ var errorHandler = /* @__PURE__ */ __name((err, c) => {
   console.error(err);
   return c.text("Internal Server Error", 500);
 }, "errorHandler");
-var Hono = /* @__PURE__ */ __name(class _Hono {
+var Hono = class _Hono {
+  static {
+    __name(this, "_Hono");
+  }
   get;
   post;
   put;
@@ -1238,10 +1235,10 @@ var Hono = /* @__PURE__ */ __name(class _Hono {
    * })
    * ```
    */
-  onError = (handler) => {
+  onError = /* @__PURE__ */ __name((handler) => {
     this.errorHandler = handler;
     return this;
-  };
+  }, "onError");
   /**
    * `.notFound()` allows you to customize a Not Found Response.
    *
@@ -1257,10 +1254,10 @@ var Hono = /* @__PURE__ */ __name(class _Hono {
    * })
    * ```
    */
-  notFound = (handler) => {
+  notFound = /* @__PURE__ */ __name((handler) => {
     this.#notFoundHandler = handler;
     return this;
-  };
+  }, "notFound");
   /**
    * `.mount()` allows you to mount applications built with other frameworks into your Hono application.
    *
@@ -1408,9 +1405,9 @@ var Hono = /* @__PURE__ */ __name(class _Hono {
    * @returns {Response | Promise<Response>} response of request
    *
    */
-  fetch = (request, ...rest) => {
+  fetch = /* @__PURE__ */ __name((request, ...rest) => {
     return this.#dispatch(request, rest[1], rest[0], request.method);
-  };
+  }, "fetch");
   /**
    * `.request()` is a useful method for testing.
    * You can pass a URL or pathname to send a GET request.
@@ -1423,7 +1420,7 @@ var Hono = /* @__PURE__ */ __name(class _Hono {
    * ```
    * @see https://hono.dev/docs/api/hono#request
    */
-  request = (input, requestInit, Env, executionCtx) => {
+  request = /* @__PURE__ */ __name((input, requestInit, Env, executionCtx) => {
     if (input instanceof Request) {
       return this.fetch(requestInit ? new Request(input, requestInit) : input, Env, executionCtx);
     }
@@ -1436,7 +1433,7 @@ var Hono = /* @__PURE__ */ __name(class _Hono {
       Env,
       executionCtx
     );
-  };
+  }, "request");
   /**
    * `.fire()` automatically adds a global fetch event listener.
    * This can be useful for environments that adhere to the Service Worker API, such as non-ES module Cloudflare Workers.
@@ -1454,18 +1451,18 @@ var Hono = /* @__PURE__ */ __name(class _Hono {
    * @see https://developer.mozilla.org/en-US/docs/Web/API/Service_Worker_API
    * @see https://developers.cloudflare.com/workers/reference/migrate-to-module-workers/
    */
-  fire = () => {
+  fire = /* @__PURE__ */ __name(() => {
     addEventListener("fetch", (event) => {
       event.respondWith(this.#dispatch(event.request, event, void 0, event.request.method));
     });
-  };
-}, "_Hono");
+  }, "fire");
+};
 
 // node_modules/hono/dist/router/reg-exp-router/matcher.js
 var emptyParam = [];
 function match(method, path) {
   const matchers = this.buildAllMatchers();
-  const match2 = /* @__PURE__ */ __name((method2, path2) => {
+  const match2 = /* @__PURE__ */ __name(((method2, path2) => {
     const matcher = matchers[method2] || matchers[METHOD_NAME_ALL];
     const staticMatch = matcher[2][path2];
     if (staticMatch) {
@@ -1477,7 +1474,7 @@ function match(method, path) {
     }
     const index = match3.indexOf("", 1);
     return [matcher[1][index], match3];
-  }, "match2");
+  }), "match2");
   this.match = match2;
   return match2(method, path);
 }
@@ -1509,7 +1506,10 @@ function compareKey(a, b) {
   return a.length === b.length ? a < b ? -1 : 1 : b.length - a.length;
 }
 __name(compareKey, "compareKey");
-var Node = /* @__PURE__ */ __name(class _Node {
+var Node = class _Node {
+  static {
+    __name(this, "_Node");
+  }
   #index;
   #varIndex;
   #children = /* @__PURE__ */ Object.create(null);
@@ -1590,10 +1590,13 @@ var Node = /* @__PURE__ */ __name(class _Node {
     }
     return "(?:" + strList.join("|") + ")";
   }
-}, "_Node");
+};
 
 // node_modules/hono/dist/router/reg-exp-router/trie.js
-var Trie = /* @__PURE__ */ __name(class {
+var Trie = class {
+  static {
+    __name(this, "Trie");
+  }
   #context = { varIndex: 0 };
   #root = new Node();
   insert(path, index, pathErrorCheckOnly) {
@@ -1646,7 +1649,7 @@ var Trie = /* @__PURE__ */ __name(class {
     });
     return [new RegExp(`^${regexp}`), indexReplacementMap, paramReplacementMap];
   }
-}, "Trie");
+};
 
 // node_modules/hono/dist/router/reg-exp-router/router.js
 var nullMatcher = [/^$/, [], /* @__PURE__ */ Object.create(null)];
@@ -1734,7 +1737,10 @@ function findMiddleware(middleware, path) {
   return void 0;
 }
 __name(findMiddleware, "findMiddleware");
-var RegExpRouter = /* @__PURE__ */ __name(class {
+var RegExpRouter = class {
+  static {
+    __name(this, "RegExpRouter");
+  }
   name = "RegExpRouter";
   #middleware;
   #routes;
@@ -1829,10 +1835,13 @@ var RegExpRouter = /* @__PURE__ */ __name(class {
       return buildMatcherFromPreprocessedRoutes(routes);
     }
   }
-}, "RegExpRouter");
+};
 
 // node_modules/hono/dist/router/smart-router/router.js
-var SmartRouter = /* @__PURE__ */ __name(class {
+var SmartRouter = class {
+  static {
+    __name(this, "SmartRouter");
+  }
   name = "SmartRouter";
   #routers = [];
   #routes = [];
@@ -1884,7 +1893,7 @@ var SmartRouter = /* @__PURE__ */ __name(class {
     }
     return this.#routers[0];
   }
-}, "SmartRouter");
+};
 
 // node_modules/hono/dist/router/trie-router/node.js
 var emptyParams = /* @__PURE__ */ Object.create(null);
@@ -1894,7 +1903,10 @@ var hasChildren = /* @__PURE__ */ __name((children) => {
   }
   return false;
 }, "hasChildren");
-var Node2 = /* @__PURE__ */ __name(class _Node2 {
+var Node2 = class _Node2 {
+  static {
+    __name(this, "_Node");
+  }
   #methods;
   #children;
   #patterns;
@@ -2059,10 +2071,13 @@ var Node2 = /* @__PURE__ */ __name(class _Node2 {
     }
     return [handlerSets.map(({ handler, params }) => [handler, params])];
   }
-}, "_Node");
+};
 
 // node_modules/hono/dist/router/trie-router/router.js
-var TrieRouter = /* @__PURE__ */ __name(class {
+var TrieRouter = class {
+  static {
+    __name(this, "TrieRouter");
+  }
   name = "TrieRouter";
   #node;
   constructor() {
@@ -2081,10 +2096,13 @@ var TrieRouter = /* @__PURE__ */ __name(class {
   match(method, path) {
     return this.#node.search(method, path);
   }
-}, "TrieRouter");
+};
 
 // node_modules/hono/dist/hono.js
-var Hono2 = /* @__PURE__ */ __name(class extends Hono {
+var Hono2 = class extends Hono {
+  static {
+    __name(this, "Hono");
+  }
   /**
    * Creates an instance of the Hono class.
    *
@@ -2096,7 +2114,7 @@ var Hono2 = /* @__PURE__ */ __name(class extends Hono {
       routers: [new RegExpRouter(), new TrieRouter()]
     });
   }
-}, "Hono");
+};
 
 // node_modules/hono/dist/middleware/cors/index.js
 var cors = /* @__PURE__ */ __name((options) => {
@@ -2342,9 +2360,8 @@ __name(setHeaders, "setHeaders");
 // node_modules/tslib/tslib.es6.mjs
 function __rest(s, e) {
   var t = {};
-  for (var p in s)
-    if (Object.prototype.hasOwnProperty.call(s, p) && e.indexOf(p) < 0)
-      t[p] = s[p];
+  for (var p in s) if (Object.prototype.hasOwnProperty.call(s, p) && e.indexOf(p) < 0)
+    t[p] = s[p];
   if (s != null && typeof Object.getOwnPropertySymbols === "function")
     for (var i = 0, p = Object.getOwnPropertySymbols(s); i < p.length; i++) {
       if (e.indexOf(p[i]) < 0 && Object.prototype.propertyIsEnumerable.call(s, p[i]))
@@ -2396,6 +2413,9 @@ var resolveFetch = /* @__PURE__ */ __name((customFetch) => {
 
 // node_modules/@supabase/functions-js/dist/module/types.js
 var FunctionsError = class extends Error {
+  static {
+    __name(this, "FunctionsError");
+  }
   constructor(message, name = "FunctionsError", context) {
     super(message);
     this.name = name;
@@ -2409,25 +2429,30 @@ var FunctionsError = class extends Error {
     };
   }
 };
-__name(FunctionsError, "FunctionsError");
 var FunctionsFetchError = class extends FunctionsError {
+  static {
+    __name(this, "FunctionsFetchError");
+  }
   constructor(context) {
     super("Failed to send a request to the Edge Function", "FunctionsFetchError", context);
   }
 };
-__name(FunctionsFetchError, "FunctionsFetchError");
 var FunctionsRelayError = class extends FunctionsError {
+  static {
+    __name(this, "FunctionsRelayError");
+  }
   constructor(context) {
     super("Relay Error invoking the Edge Function", "FunctionsRelayError", context);
   }
 };
-__name(FunctionsRelayError, "FunctionsRelayError");
 var FunctionsHttpError = class extends FunctionsError {
+  static {
+    __name(this, "FunctionsHttpError");
+  }
   constructor(context) {
     super("Edge Function returned a non-2xx status code", "FunctionsHttpError", context);
   }
 };
-__name(FunctionsHttpError, "FunctionsHttpError");
 var FunctionRegion;
 (function(FunctionRegion2) {
   FunctionRegion2["Any"] = "any";
@@ -2449,6 +2474,9 @@ var FunctionRegion;
 
 // node_modules/@supabase/functions-js/dist/module/FunctionsClient.js
 var FunctionsClient = class {
+  static {
+    __name(this, "FunctionsClient");
+  }
   /**
    * Creates a new Functions client bound to an Edge Functions URL.
    *
@@ -2713,7 +2741,6 @@ var FunctionsClient = class {
     });
   }
 };
-__name(FunctionsClient, "FunctionsClient");
 
 // node_modules/@supabase/postgrest-js/dist/index.mjs
 var DEFAULT_MAX_RETRIES = 3;
@@ -2724,7 +2751,10 @@ var RETRYABLE_METHODS = [
   "HEAD",
   "OPTIONS"
 ];
-var PostgrestError = /* @__PURE__ */ __name(class extends Error {
+var PostgrestError = class extends Error {
+  static {
+    __name(this, "PostgrestError");
+  }
   /**
   * @example
   * ```ts
@@ -2754,7 +2784,7 @@ var PostgrestError = /* @__PURE__ */ __name(class extends Error {
       code: this.code
     };
   }
-}, "PostgrestError");
+};
 function sleep(ms, signal) {
   return new Promise((resolve) => {
     if (signal === null || signal === void 0 ? void 0 : signal.aborted) {
@@ -2775,16 +2805,16 @@ function sleep(ms, signal) {
 }
 __name(sleep, "sleep");
 function shouldRetry(method, status, attemptCount, retryEnabled) {
-  if (!retryEnabled || attemptCount >= DEFAULT_MAX_RETRIES)
-    return false;
-  if (!RETRYABLE_METHODS.includes(method))
-    return false;
-  if (!RETRYABLE_STATUS_CODES.includes(status))
-    return false;
+  if (!retryEnabled || attemptCount >= DEFAULT_MAX_RETRIES) return false;
+  if (!RETRYABLE_METHODS.includes(method)) return false;
+  if (!RETRYABLE_STATUS_CODES.includes(status)) return false;
   return true;
 }
 __name(shouldRetry, "shouldRetry");
-var PostgrestBuilder = /* @__PURE__ */ __name(class {
+var PostgrestBuilder = class {
+  static {
+    __name(this, "PostgrestBuilder");
+  }
   /**
   * Creates a builder configured for a specific PostgREST request.
   *
@@ -2823,10 +2853,8 @@ var PostgrestBuilder = /* @__PURE__ */ __name(class {
     this.shouldStripNulls = (_builder$shouldStripN = builder.shouldStripNulls) !== null && _builder$shouldStripN !== void 0 ? _builder$shouldStripN : false;
     this.urlLengthLimit = (_builder$urlLengthLim = builder.urlLengthLimit) !== null && _builder$urlLengthLim !== void 0 ? _builder$urlLengthLim : 8e3;
     this.retryEnabled = (_builder$retry = builder.retry) !== null && _builder$retry !== void 0 ? _builder$retry : true;
-    if (builder.fetch)
-      this.fetch = builder.fetch;
-    else
-      this.fetch = fetch;
+    if (builder.fetch) this.fetch = builder.fetch;
+    else this.fetch = fetch;
   }
   /**
   * If there's an error with the query, throwOnError will reject the promise by
@@ -2891,8 +2919,7 @@ var PostgrestBuilder = /* @__PURE__ */ __name(class {
   * ```
   */
   stripNulls() {
-    if (this.headers.get("Accept") === "text/csv")
-      throw new Error("stripNulls() cannot be used with csv()");
+    if (this.headers.get("Accept") === "text/csv") throw new Error("stripNulls() cannot be used with csv()");
     this.shouldStripNulls = true;
     return this;
   }
@@ -2933,26 +2960,20 @@ var PostgrestBuilder = /* @__PURE__ */ __name(class {
   then(onfulfilled, onrejected) {
     var _this = this;
     if (this.schema === void 0) {
-    } else if (["GET", "HEAD"].includes(this.method))
-      this.headers.set("Accept-Profile", this.schema);
-    else
-      this.headers.set("Content-Profile", this.schema);
-    if (this.method !== "GET" && this.method !== "HEAD")
-      this.headers.set("Content-Type", "application/json");
+    } else if (["GET", "HEAD"].includes(this.method)) this.headers.set("Accept-Profile", this.schema);
+    else this.headers.set("Content-Profile", this.schema);
+    if (this.method !== "GET" && this.method !== "HEAD") this.headers.set("Content-Type", "application/json");
     if (this.shouldStripNulls) {
       const currentAccept = this.headers.get("Accept");
-      if (currentAccept === "application/vnd.pgrst.object+json")
-        this.headers.set("Accept", "application/vnd.pgrst.object+json;nulls=stripped");
-      else if (!currentAccept || currentAccept === "application/json")
-        this.headers.set("Accept", "application/vnd.pgrst.array+json;nulls=stripped");
+      if (currentAccept === "application/vnd.pgrst.object+json") this.headers.set("Accept", "application/vnd.pgrst.object+json;nulls=stripped");
+      else if (!currentAccept || currentAccept === "application/json") this.headers.set("Accept", "application/vnd.pgrst.array+json;nulls=stripped");
     }
     const _fetch = this.fetch;
     const executeWithRetry = /* @__PURE__ */ __name(async () => {
       let attemptCount = 0;
       while (true) {
         const requestHeaders = new Headers(_this.headers);
-        if (attemptCount > 0)
-          requestHeaders.set("X-Retry-Count", String(attemptCount));
+        if (attemptCount > 0) requestHeaders.set("X-Retry-Count", String(attemptCount));
         let res$1;
         try {
           res$1 = await _fetch(_this.url.toString(), {
@@ -2962,10 +2983,8 @@ var PostgrestBuilder = /* @__PURE__ */ __name(class {
             signal: _this.signal
           });
         } catch (fetchError) {
-          if ((fetchError === null || fetchError === void 0 ? void 0 : fetchError.name) === "AbortError" || (fetchError === null || fetchError === void 0 ? void 0 : fetchError.code) === "ABORT_ERR")
-            throw fetchError;
-          if (!RETRYABLE_METHODS.includes(_this.method))
-            throw fetchError;
+          if ((fetchError === null || fetchError === void 0 ? void 0 : fetchError.name) === "AbortError" || (fetchError === null || fetchError === void 0 ? void 0 : fetchError.code) === "ABORT_ERR") throw fetchError;
+          if (!RETRYABLE_METHODS.includes(_this.method)) throw fetchError;
           if (_this.retryEnabled && attemptCount < DEFAULT_MAX_RETRIES) {
             const delay = getRetryDelay(attemptCount);
             attemptCount++;
@@ -2987,56 +3006,51 @@ var PostgrestBuilder = /* @__PURE__ */ __name(class {
       }
     }, "executeWithRetry");
     let res = executeWithRetry();
-    if (!this.shouldThrowOnError)
-      res = res.catch((fetchError) => {
-        var _fetchError$name2;
-        let errorDetails = "";
-        let hint = "";
-        let code = "";
-        const cause = fetchError === null || fetchError === void 0 ? void 0 : fetchError.cause;
-        if (cause) {
-          var _cause$message, _cause$code, _fetchError$name, _cause$name;
-          const causeMessage = (_cause$message = cause === null || cause === void 0 ? void 0 : cause.message) !== null && _cause$message !== void 0 ? _cause$message : "";
-          const causeCode = (_cause$code = cause === null || cause === void 0 ? void 0 : cause.code) !== null && _cause$code !== void 0 ? _cause$code : "";
-          errorDetails = `${(_fetchError$name = fetchError === null || fetchError === void 0 ? void 0 : fetchError.name) !== null && _fetchError$name !== void 0 ? _fetchError$name : "FetchError"}: ${fetchError === null || fetchError === void 0 ? void 0 : fetchError.message}`;
-          errorDetails += `
+    if (!this.shouldThrowOnError) res = res.catch((fetchError) => {
+      var _fetchError$name2;
+      let errorDetails = "";
+      let hint = "";
+      let code = "";
+      const cause = fetchError === null || fetchError === void 0 ? void 0 : fetchError.cause;
+      if (cause) {
+        var _cause$message, _cause$code, _fetchError$name, _cause$name;
+        const causeMessage = (_cause$message = cause === null || cause === void 0 ? void 0 : cause.message) !== null && _cause$message !== void 0 ? _cause$message : "";
+        const causeCode = (_cause$code = cause === null || cause === void 0 ? void 0 : cause.code) !== null && _cause$code !== void 0 ? _cause$code : "";
+        errorDetails = `${(_fetchError$name = fetchError === null || fetchError === void 0 ? void 0 : fetchError.name) !== null && _fetchError$name !== void 0 ? _fetchError$name : "FetchError"}: ${fetchError === null || fetchError === void 0 ? void 0 : fetchError.message}`;
+        errorDetails += `
 
 Caused by: ${(_cause$name = cause === null || cause === void 0 ? void 0 : cause.name) !== null && _cause$name !== void 0 ? _cause$name : "Error"}: ${causeMessage}`;
-          if (causeCode)
-            errorDetails += ` (${causeCode})`;
-          if (cause === null || cause === void 0 ? void 0 : cause.stack)
-            errorDetails += `
+        if (causeCode) errorDetails += ` (${causeCode})`;
+        if (cause === null || cause === void 0 ? void 0 : cause.stack) errorDetails += `
 ${cause.stack}`;
-        } else {
-          var _fetchError$stack;
-          errorDetails = (_fetchError$stack = fetchError === null || fetchError === void 0 ? void 0 : fetchError.stack) !== null && _fetchError$stack !== void 0 ? _fetchError$stack : "";
-        }
-        const urlLength = this.url.toString().length;
-        if ((fetchError === null || fetchError === void 0 ? void 0 : fetchError.name) === "AbortError" || (fetchError === null || fetchError === void 0 ? void 0 : fetchError.code) === "ABORT_ERR") {
-          code = "";
-          hint = "Request was aborted (timeout or manual cancellation)";
-          if (urlLength > this.urlLengthLimit)
-            hint += `. Note: Your request URL is ${urlLength} characters, which may exceed server limits. If selecting many fields, consider using views. If filtering with large arrays (e.g., .in('id', [many IDs])), consider using an RPC function to pass values server-side.`;
-        } else if ((cause === null || cause === void 0 ? void 0 : cause.name) === "HeadersOverflowError" || (cause === null || cause === void 0 ? void 0 : cause.code) === "UND_ERR_HEADERS_OVERFLOW") {
-          code = "";
-          hint = "HTTP headers exceeded server limits (typically 16KB)";
-          if (urlLength > this.urlLengthLimit)
-            hint += `. Your request URL is ${urlLength} characters. If selecting many fields, consider using views. If filtering with large arrays (e.g., .in('id', [200+ IDs])), consider using an RPC function instead.`;
-        }
-        return {
-          success: false,
-          error: {
-            message: `${(_fetchError$name2 = fetchError === null || fetchError === void 0 ? void 0 : fetchError.name) !== null && _fetchError$name2 !== void 0 ? _fetchError$name2 : "FetchError"}: ${fetchError === null || fetchError === void 0 ? void 0 : fetchError.message}`,
-            details: errorDetails,
-            hint,
-            code
-          },
-          data: null,
-          count: null,
-          status: 0,
-          statusText: ""
-        };
-      });
+      } else {
+        var _fetchError$stack;
+        errorDetails = (_fetchError$stack = fetchError === null || fetchError === void 0 ? void 0 : fetchError.stack) !== null && _fetchError$stack !== void 0 ? _fetchError$stack : "";
+      }
+      const urlLength = this.url.toString().length;
+      if ((fetchError === null || fetchError === void 0 ? void 0 : fetchError.name) === "AbortError" || (fetchError === null || fetchError === void 0 ? void 0 : fetchError.code) === "ABORT_ERR") {
+        code = "";
+        hint = "Request was aborted (timeout or manual cancellation)";
+        if (urlLength > this.urlLengthLimit) hint += `. Note: Your request URL is ${urlLength} characters, which may exceed server limits. If selecting many fields, consider using views. If filtering with large arrays (e.g., .in('id', [many IDs])), consider using an RPC function to pass values server-side.`;
+      } else if ((cause === null || cause === void 0 ? void 0 : cause.name) === "HeadersOverflowError" || (cause === null || cause === void 0 ? void 0 : cause.code) === "UND_ERR_HEADERS_OVERFLOW") {
+        code = "";
+        hint = "HTTP headers exceeded server limits (typically 16KB)";
+        if (urlLength > this.urlLengthLimit) hint += `. Your request URL is ${urlLength} characters. If selecting many fields, consider using views. If filtering with large arrays (e.g., .in('id', [200+ IDs])), consider using an RPC function instead.`;
+      }
+      return {
+        success: false,
+        error: {
+          message: `${(_fetchError$name2 = fetchError === null || fetchError === void 0 ? void 0 : fetchError.name) !== null && _fetchError$name2 !== void 0 ? _fetchError$name2 : "FetchError"}: ${fetchError === null || fetchError === void 0 ? void 0 : fetchError.message}`,
+          details: errorDetails,
+          hint,
+          code
+        },
+        data: null,
+        count: null,
+        status: 0,
+        statusText: ""
+      };
+    });
     return res.then(onfulfilled, onrejected);
   }
   /**
@@ -3055,33 +3069,26 @@ ${cause.stack}`;
         var _this$headers$get;
         const body = await res.text();
         if (body === "") {
-        } else if (_this2.headers.get("Accept") === "text/csv")
-          data = body;
-        else if (_this2.headers.get("Accept") && ((_this$headers$get = _this2.headers.get("Accept")) === null || _this$headers$get === void 0 ? void 0 : _this$headers$get.includes("application/vnd.pgrst.plan+text")))
-          data = body;
-        else
-          data = JSON.parse(body);
+        } else if (_this2.headers.get("Accept") === "text/csv") data = body;
+        else if (_this2.headers.get("Accept") && ((_this$headers$get = _this2.headers.get("Accept")) === null || _this$headers$get === void 0 ? void 0 : _this$headers$get.includes("application/vnd.pgrst.plan+text"))) data = body;
+        else data = JSON.parse(body);
       }
       const countHeader = (_this$headers$get2 = _this2.headers.get("Prefer")) === null || _this$headers$get2 === void 0 ? void 0 : _this$headers$get2.match(/count=(exact|planned|estimated)/);
       const contentRange = (_res$headers$get2 = res.headers.get("content-range")) === null || _res$headers$get2 === void 0 ? void 0 : _res$headers$get2.split("/");
-      if (countHeader && contentRange && contentRange.length > 1)
-        count = parseInt(contentRange[1]);
-      if (_this2.isMaybeSingle && Array.isArray(data))
-        if (data.length > 1) {
-          error = {
-            code: "PGRST116",
-            details: `Results contain ${data.length} rows, application/vnd.pgrst.object+json requires 1 row`,
-            hint: null,
-            message: "JSON object requested, multiple (or no) rows returned"
-          };
-          data = null;
-          count = null;
-          status = 406;
-          statusText = "Not Acceptable";
-        } else if (data.length === 1)
-          data = data[0];
-        else
-          data = null;
+      if (countHeader && contentRange && contentRange.length > 1) count = parseInt(contentRange[1]);
+      if (_this2.isMaybeSingle && Array.isArray(data)) if (data.length > 1) {
+        error = {
+          code: "PGRST116",
+          details: `Results contain ${data.length} rows, application/vnd.pgrst.object+json requires 1 row`,
+          hint: null,
+          message: "JSON object requested, multiple (or no) rows returned"
+        };
+        data = null;
+        count = null;
+        status = 406;
+        statusText = "Not Acceptable";
+      } else if (data.length === 1) data = data[0];
+      else data = null;
     } else {
       const body = await res.text();
       try {
@@ -3096,11 +3103,9 @@ ${cause.stack}`;
         if (res.status === 404 && body === "") {
           status = 204;
           statusText = "No Content";
-        } else
-          error = { message: body };
+        } else error = { message: body };
       }
-      if (error && _this2.shouldThrowOnError)
-        throw new PostgrestError(error);
+      if (error && _this2.shouldThrowOnError) throw new PostgrestError(error);
     }
     return {
       success: error === null,
@@ -3219,8 +3224,11 @@ ${cause.stack}`;
   overrideTypes() {
     return this;
   }
-}, "PostgrestBuilder");
-var PostgrestTransformBuilder = /* @__PURE__ */ __name(class extends PostgrestBuilder {
+};
+var PostgrestTransformBuilder = class extends PostgrestBuilder {
+  static {
+    __name(this, "PostgrestTransformBuilder");
+  }
   /**
   * Perform a SELECT on the query result.
   *
@@ -3269,10 +3277,8 @@ var PostgrestTransformBuilder = /* @__PURE__ */ __name(class extends PostgrestBu
   select(columns) {
     let quoted = false;
     const cleanedColumns = (columns !== null && columns !== void 0 ? columns : "*").split("").map((c) => {
-      if (/\s/.test(c) && !quoted)
-        return "";
-      if (c === '"')
-        quoted = !quoted;
+      if (/\s/.test(c) && !quoted) return "";
+      if (c === '"') quoted = !quoted;
       return c;
     }).join("");
     this.url.searchParams.set("select", cleanedColumns);
@@ -3959,10 +3965,8 @@ var PostgrestTransformBuilder = /* @__PURE__ */ __name(class extends PostgrestBu
     ].filter(Boolean).join("|");
     const forMediatype = (_this$headers$get = this.headers.get("Accept")) !== null && _this$headers$get !== void 0 ? _this$headers$get : "application/json";
     this.headers.set("Accept", `application/vnd.pgrst.plan+${format}; for="${forMediatype}"; options=${options};`);
-    if (format === "json")
-      return this;
-    else
-      return this;
+    if (format === "json") return this;
+    else return this;
   }
   /**
   * Rollback the query.
@@ -4030,9 +4034,12 @@ var PostgrestTransformBuilder = /* @__PURE__ */ __name(class extends PostgrestBu
     this.headers.append("Prefer", `max-affected=${value}`);
     return this;
   }
-}, "PostgrestTransformBuilder");
+};
 var PostgrestReservedCharsRegexp = /* @__PURE__ */ new RegExp("[,()]");
-var PostgrestFilterBuilder = /* @__PURE__ */ __name(class extends PostgrestTransformBuilder {
+var PostgrestFilterBuilder = class extends PostgrestTransformBuilder {
+  static {
+    __name(this, "PostgrestFilterBuilder");
+  }
   /**
   * Match only rows where `column` is equal to `value`.
   *
@@ -4634,10 +4641,8 @@ var PostgrestFilterBuilder = /* @__PURE__ */ __name(class extends PostgrestTrans
   */
   in(column, values) {
     const cleanedValues = Array.from(new Set(values)).map((s) => {
-      if (typeof s === "string" && PostgrestReservedCharsRegexp.test(s))
-        return `"${s}"`;
-      else
-        return `${s}`;
+      if (typeof s === "string" && PostgrestReservedCharsRegexp.test(s)) return `"${s}"`;
+      else return `${s}`;
     }).join(",");
     this.url.searchParams.append(column, `in.(${cleanedValues})`);
     return this;
@@ -4650,10 +4655,8 @@ var PostgrestFilterBuilder = /* @__PURE__ */ __name(class extends PostgrestTrans
   */
   notIn(column, values) {
     const cleanedValues = Array.from(new Set(values)).map((s) => {
-      if (typeof s === "string" && PostgrestReservedCharsRegexp.test(s))
-        return `"${s}"`;
-      else
-        return `${s}`;
+      if (typeof s === "string" && PostgrestReservedCharsRegexp.test(s)) return `"${s}"`;
+      else return `${s}`;
     }).join(",");
     this.url.searchParams.append(column, `not.in.(${cleanedValues})`);
     return this;
@@ -4788,12 +4791,9 @@ var PostgrestFilterBuilder = /* @__PURE__ */ __name(class extends PostgrestTrans
   * ```
   */
   contains(column, value) {
-    if (typeof value === "string")
-      this.url.searchParams.append(column, `cs.${value}`);
-    else if (Array.isArray(value))
-      this.url.searchParams.append(column, `cs.{${value.join(",")}}`);
-    else
-      this.url.searchParams.append(column, `cs.${JSON.stringify(value)}`);
+    if (typeof value === "string") this.url.searchParams.append(column, `cs.${value}`);
+    else if (Array.isArray(value)) this.url.searchParams.append(column, `cs.{${value.join(",")}}`);
+    else this.url.searchParams.append(column, `cs.${JSON.stringify(value)}`);
     return this;
   }
   /**
@@ -4927,12 +4927,9 @@ var PostgrestFilterBuilder = /* @__PURE__ */ __name(class extends PostgrestTrans
   * ```
   */
   containedBy(column, value) {
-    if (typeof value === "string")
-      this.url.searchParams.append(column, `cd.${value}`);
-    else if (Array.isArray(value))
-      this.url.searchParams.append(column, `cd.{${value.join(",")}}`);
-    else
-      this.url.searchParams.append(column, `cd.${JSON.stringify(value)}`);
+    if (typeof value === "string") this.url.searchParams.append(column, `cd.${value}`);
+    else if (Array.isArray(value)) this.url.searchParams.append(column, `cd.{${value.join(",")}}`);
+    else this.url.searchParams.append(column, `cd.${JSON.stringify(value)}`);
     return this;
   }
   /**
@@ -5329,10 +5326,8 @@ var PostgrestFilterBuilder = /* @__PURE__ */ __name(class extends PostgrestTrans
   * ```
   */
   overlaps(column, value) {
-    if (typeof value === "string")
-      this.url.searchParams.append(column, `ov.${value}`);
-    else
-      this.url.searchParams.append(column, `ov.{${value.join(",")}}`);
+    if (typeof value === "string") this.url.searchParams.append(column, `ov.${value}`);
+    else this.url.searchParams.append(column, `ov.{${value.join(",")}}`);
     return this;
   }
   /**
@@ -5441,12 +5436,9 @@ var PostgrestFilterBuilder = /* @__PURE__ */ __name(class extends PostgrestTrans
   */
   textSearch(column, query, { config, type } = {}) {
     let typePart = "";
-    if (type === "plain")
-      typePart = "pl";
-    else if (type === "phrase")
-      typePart = "ph";
-    else if (type === "websearch")
-      typePart = "w";
+    if (type === "plain") typePart = "pl";
+    else if (type === "phrase") typePart = "ph";
+    else if (type === "websearch") typePart = "w";
     const configPart = config === void 0 ? "" : `(${config})`;
     this.url.searchParams.append(column, `${typePart}fts${configPart}.${query}`);
     return this;
@@ -5837,8 +5829,11 @@ var PostgrestFilterBuilder = /* @__PURE__ */ __name(class extends PostgrestTrans
     this.url.searchParams.append(column, `${operator}.${value}`);
     return this;
   }
-}, "PostgrestFilterBuilder");
-var PostgrestQueryBuilder = /* @__PURE__ */ __name(class {
+};
+var PostgrestQueryBuilder = class {
+  static {
+    __name(this, "PostgrestQueryBuilder");
+  }
   /**
   * Creates a query builder scoped to a Postgres table or view.
   *
@@ -6671,16 +6666,13 @@ var PostgrestQueryBuilder = /* @__PURE__ */ __name(class {
     const method = head2 ? "HEAD" : "GET";
     let quoted = false;
     const cleanedColumns = (columns !== null && columns !== void 0 ? columns : "*").split("").map((c) => {
-      if (/\s/.test(c) && !quoted)
-        return "";
-      if (c === '"')
-        quoted = !quoted;
+      if (/\s/.test(c) && !quoted) return "";
+      if (c === '"') quoted = !quoted;
       return c;
     }).join("");
     const { url, headers } = this.cloneRequestState();
     url.searchParams.set("select", cleanedColumns);
-    if (count)
-      headers.append("Prefer", `count=${count}`);
+    if (count) headers.append("Prefer", `count=${count}`);
     return new PostgrestFilterBuilder({
       method,
       url,
@@ -6806,10 +6798,8 @@ var PostgrestQueryBuilder = /* @__PURE__ */ __name(class {
     var _this$fetch;
     const method = "POST";
     const { url, headers } = this.cloneRequestState();
-    if (count)
-      headers.append("Prefer", `count=${count}`);
-    if (!defaultToNull)
-      headers.append("Prefer", `missing=default`);
+    if (count) headers.append("Prefer", `count=${count}`);
+    if (!defaultToNull) headers.append("Prefer", `missing=default`);
     if (Array.isArray(values)) {
       const columns = values.reduce((acc, x) => acc.concat(Object.keys(x)), []);
       if (columns.length > 0) {
@@ -7041,12 +7031,9 @@ var PostgrestQueryBuilder = /* @__PURE__ */ __name(class {
     const method = "POST";
     const { url, headers } = this.cloneRequestState();
     headers.append("Prefer", `resolution=${ignoreDuplicates ? "ignore" : "merge"}-duplicates`);
-    if (onConflict !== void 0)
-      url.searchParams.set("on_conflict", onConflict);
-    if (count)
-      headers.append("Prefer", `count=${count}`);
-    if (!defaultToNull)
-      headers.append("Prefer", "missing=default");
+    if (onConflict !== void 0) url.searchParams.set("on_conflict", onConflict);
+    if (count) headers.append("Prefer", `count=${count}`);
+    if (!defaultToNull) headers.append("Prefer", "missing=default");
     if (Array.isArray(values)) {
       const columns = values.reduce((acc, x) => acc.concat(Object.keys(x)), []);
       if (columns.length > 0) {
@@ -7208,8 +7195,7 @@ var PostgrestQueryBuilder = /* @__PURE__ */ __name(class {
     var _this$fetch3;
     const method = "PATCH";
     const { url, headers } = this.cloneRequestState();
-    if (count)
-      headers.append("Prefer", `count=${count}`);
+    if (count) headers.append("Prefer", `count=${count}`);
     return new PostgrestFilterBuilder({
       method,
       url,
@@ -7343,8 +7329,7 @@ var PostgrestQueryBuilder = /* @__PURE__ */ __name(class {
     var _this$fetch4;
     const method = "DELETE";
     const { url, headers } = this.cloneRequestState();
-    if (count)
-      headers.append("Prefer", `count=${count}`);
+    if (count) headers.append("Prefer", `count=${count}`);
     return new PostgrestFilterBuilder({
       method,
       url,
@@ -7355,7 +7340,7 @@ var PostgrestQueryBuilder = /* @__PURE__ */ __name(class {
       retry: this.retry
     });
   }
-}, "PostgrestQueryBuilder");
+};
 function _typeof(o) {
   "@babel/helpers - typeof";
   return _typeof = "function" == typeof Symbol && "symbol" == typeof Symbol.iterator ? function(o$1) {
@@ -7366,13 +7351,11 @@ function _typeof(o) {
 }
 __name(_typeof, "_typeof");
 function toPrimitive(t, r) {
-  if ("object" != _typeof(t) || !t)
-    return t;
+  if ("object" != _typeof(t) || !t) return t;
   var e = t[Symbol.toPrimitive];
   if (void 0 !== e) {
     var i = e.call(t, r || "default");
-    if ("object" != _typeof(i))
-      return i;
+    if ("object" != _typeof(i)) return i;
     throw new TypeError("@@toPrimitive must return a primitive value.");
   }
   return ("string" === r ? String : Number)(t);
@@ -7415,7 +7398,10 @@ function _objectSpread2(e) {
   return e;
 }
 __name(_objectSpread2, "_objectSpread2");
-var PostgrestClient = /* @__PURE__ */ __name(class PostgrestClient2 {
+var PostgrestClient = class PostgrestClient2 {
+  static {
+    __name(this, "PostgrestClient");
+  }
   /**
   * Creates a PostgREST client.
   *
@@ -7461,30 +7447,28 @@ var PostgrestClient = /* @__PURE__ */ __name(class PostgrestClient2 {
     this.schemaName = schema;
     this.urlLengthLimit = urlLengthLimit;
     const originalFetch = fetch$1 !== null && fetch$1 !== void 0 ? fetch$1 : globalThis.fetch;
-    if (timeout !== void 0 && timeout > 0)
-      this.fetch = (input, init) => {
-        const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), timeout);
-        const existingSignal = init === null || init === void 0 ? void 0 : init.signal;
-        if (existingSignal) {
-          if (existingSignal.aborted) {
-            clearTimeout(timeoutId);
-            return originalFetch(input, init);
-          }
-          const abortHandler = /* @__PURE__ */ __name(() => {
-            clearTimeout(timeoutId);
-            controller.abort();
-          }, "abortHandler");
-          existingSignal.addEventListener("abort", abortHandler, { once: true });
-          return originalFetch(input, _objectSpread2(_objectSpread2({}, init), {}, { signal: controller.signal })).finally(() => {
-            clearTimeout(timeoutId);
-            existingSignal.removeEventListener("abort", abortHandler);
-          });
+    if (timeout !== void 0 && timeout > 0) this.fetch = (input, init) => {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), timeout);
+      const existingSignal = init === null || init === void 0 ? void 0 : init.signal;
+      if (existingSignal) {
+        if (existingSignal.aborted) {
+          clearTimeout(timeoutId);
+          return originalFetch(input, init);
         }
-        return originalFetch(input, _objectSpread2(_objectSpread2({}, init), {}, { signal: controller.signal })).finally(() => clearTimeout(timeoutId));
-      };
-    else
-      this.fetch = originalFetch;
+        const abortHandler = /* @__PURE__ */ __name(() => {
+          clearTimeout(timeoutId);
+          controller.abort();
+        }, "abortHandler");
+        existingSignal.addEventListener("abort", abortHandler, { once: true });
+        return originalFetch(input, _objectSpread2(_objectSpread2({}, init), {}, { signal: controller.signal })).finally(() => {
+          clearTimeout(timeoutId);
+          existingSignal.removeEventListener("abort", abortHandler);
+        });
+      }
+      return originalFetch(input, _objectSpread2(_objectSpread2({}, init), {}, { signal: controller.signal })).finally(() => clearTimeout(timeoutId));
+    };
+    else this.fetch = originalFetch;
     this.retry = retry;
   }
   /**
@@ -7495,8 +7479,7 @@ var PostgrestClient = /* @__PURE__ */ __name(class PostgrestClient2 {
   * @category Database
   */
   from(relation) {
-    if (!relation || typeof relation !== "string" || relation.trim() === "")
-      throw new Error("Invalid relation name: relation must be a non-empty string.");
+    if (!relation || typeof relation !== "string" || relation.trim() === "") throw new Error("Invalid relation name: relation must be a non-empty string.");
     return new PostgrestQueryBuilder(new URL(`${this.url}/${relation}`), {
       headers: new Headers(this.headers),
       schema: this.schemaName,
@@ -7708,10 +7691,8 @@ var PostgrestClient = /* @__PURE__ */ __name(class PostgrestClient2 {
       body = args;
     }
     const headers = new Headers(this.headers);
-    if (_hasObjectArg)
-      headers.set("Prefer", count ? `count=${count},return=minimal` : "return=minimal");
-    else if (count)
-      headers.set("Prefer", `count=${count}`);
+    if (_hasObjectArg) headers.set("Prefer", count ? `count=${count},return=minimal` : "return=minimal");
+    else if (count) headers.set("Prefer", `count=${count}`);
     return new PostgrestFilterBuilder({
       method,
       url,
@@ -7723,10 +7704,13 @@ var PostgrestClient = /* @__PURE__ */ __name(class PostgrestClient2 {
       retry: this.retry
     });
   }
-}, "PostgrestClient");
+};
 
 // node_modules/@supabase/realtime-js/dist/module/lib/websocket-factory.js
 var WebSocketFactory = class {
+  static {
+    __name(this, "WebSocketFactory");
+  }
   /**
    * Static-only utility – prevent instantiation.
    */
@@ -7838,7 +7822,6 @@ Suggested solution: ${env.workaround}`;
     }
   }
 };
-__name(WebSocketFactory, "WebSocketFactory");
 var websocket_factory_default = WebSocketFactory;
 
 // node_modules/@supabase/realtime-js/dist/module/lib/version.js
@@ -7875,6 +7858,9 @@ var CONNECTION_STATE = {
 
 // node_modules/@supabase/realtime-js/dist/module/lib/serializer.js
 var Serializer = class {
+  static {
+    __name(this, "Serializer");
+  }
   constructor(allowedMetadataKeys) {
     this.HEADER_LENGTH = 1;
     this.USER_BROADCAST_PUSH_META_LENGTH = 6;
@@ -8012,7 +7998,6 @@ var Serializer = class {
     return Object.fromEntries(Object.entries(obj).filter(([key]) => keys.includes(key)));
   }
 };
-__name(Serializer, "Serializer");
 
 // node_modules/@supabase/realtime-js/dist/module/lib/transformers.js
 var PostgresTypes;
@@ -8083,17 +8068,24 @@ var convertCell = /* @__PURE__ */ __name((type, value) => {
       return toJson(value);
     case PostgresTypes.timestamp:
       return toTimestampString(value);
+    // Format to be consistent with PostgREST
     case PostgresTypes.abstime:
+    // To allow users to cast it based on Timezone
     case PostgresTypes.date:
+    // To allow users to cast it based on Timezone
     case PostgresTypes.daterange:
     case PostgresTypes.int4range:
     case PostgresTypes.int8range:
     case PostgresTypes.money:
     case PostgresTypes.reltime:
+    // To allow users to cast it based on Timezone
     case PostgresTypes.text:
     case PostgresTypes.time:
+    // To allow users to cast it based on Timezone
     case PostgresTypes.timestamptz:
+    // To allow users to cast it based on Timezone
     case PostgresTypes.timetz:
+    // To allow users to cast it based on Timezone
     case PostgresTypes.tsrange:
     case PostgresTypes.tstzrange:
       return noop(value);
@@ -8228,7 +8220,10 @@ var XHR_STATES = (
   }
 );
 var AUTH_TOKEN_PREFIX = "base64url.bearer.phx.";
-var Push = /* @__PURE__ */ __name(class {
+var Push = class {
+  static {
+    __name(this, "Push");
+  }
   /**
    * Initializes the Push
    * @param {Channel} channel - The Channel
@@ -8342,8 +8337,11 @@ var Push = /* @__PURE__ */ __name(class {
   trigger(status, response) {
     this.channel.trigger(this.refEvent, { status, response });
   }
-}, "Push");
-var Timer = /* @__PURE__ */ __name(class {
+};
+var Timer = class {
+  static {
+    __name(this, "Timer");
+  }
   /**
   * @param {() => void} callback
   * @param {(tries: number) => number} timerCalc
@@ -8368,8 +8366,11 @@ var Timer = /* @__PURE__ */ __name(class {
       this.callback();
     }, this.timerCalc(this.tries + 1));
   }
-}, "Timer");
-var Channel = /* @__PURE__ */ __name(class {
+};
+var Channel = class {
+  static {
+    __name(this, "Channel");
+  }
   /**
    * @param {string} topic
    * @param {Params | (() => Params)} params
@@ -8409,22 +8410,19 @@ var Channel = /* @__PURE__ */ __name(class {
     });
     this.joinPush.receive("error", (reason) => {
       this.state = CHANNEL_STATES2.errored;
-      if (this.socket.hasLogger())
-        this.socket.log("channel", `error ${this.topic}`, reason);
+      if (this.socket.hasLogger()) this.socket.log("channel", `error ${this.topic}`, reason);
       if (this.socket.isConnected()) {
         this.rejoinTimer.scheduleTimeout();
       }
     });
     this.onClose(() => {
       this.rejoinTimer.reset();
-      if (this.socket.hasLogger())
-        this.socket.log("channel", `close ${this.topic}`);
+      if (this.socket.hasLogger()) this.socket.log("channel", `close ${this.topic}`);
       this.state = CHANNEL_STATES2.closed;
       this.socket.remove(this);
     });
     this.onError((reason) => {
-      if (this.socket.hasLogger())
-        this.socket.log("channel", `error ${this.topic}`, reason);
+      if (this.socket.hasLogger()) this.socket.log("channel", `error ${this.topic}`, reason);
       if (this.isJoining()) {
         this.joinPush.reset();
       }
@@ -8434,8 +8432,7 @@ var Channel = /* @__PURE__ */ __name(class {
       }
     });
     this.joinPush.receive("timeout", () => {
-      if (this.socket.hasLogger())
-        this.socket.log("channel", `timeout ${this.topic}`, this.joinPush.timeout);
+      if (this.socket.hasLogger()) this.socket.log("channel", `timeout ${this.topic}`, this.joinPush.timeout);
       let leavePush = new Push(this, CHANNEL_EVENTS2.leave, closure({}), this.timeout);
       leavePush.send();
       this.state = CHANNEL_STATES2.errored;
@@ -8595,8 +8592,7 @@ var Channel = /* @__PURE__ */ __name(class {
     this.joinPush.cancelTimeout();
     this.state = CHANNEL_STATES2.leaving;
     let onClose = /* @__PURE__ */ __name(() => {
-      if (this.socket.hasLogger())
-        this.socket.log("channel", `leave ${this.topic}`);
+      if (this.socket.hasLogger()) this.socket.log("channel", `leave ${this.topic}`);
       this.trigger(CHANNEL_EVENTS2.close, "leave");
     }, "onClose");
     let leavePush = new Push(this, CHANNEL_EVENTS2.leave, closure({}), timeout);
@@ -8634,8 +8630,7 @@ var Channel = /* @__PURE__ */ __name(class {
       return false;
     }
     if (joinRef && joinRef !== this.joinRef()) {
-      if (this.socket.hasLogger())
-        this.socket.log("channel", "dropping outdated message", { topic, event, payload, joinRef });
+      if (this.socket.hasLogger()) this.socket.log("channel", "dropping outdated message", { topic, event, payload, joinRef });
       return false;
     } else {
       return true;
@@ -8693,8 +8688,11 @@ var Channel = /* @__PURE__ */ __name(class {
   isLeaving() {
     return this.state === CHANNEL_STATES2.leaving;
   }
-}, "Channel");
-var Ajax = /* @__PURE__ */ __name(class {
+};
+var Ajax = class {
+  static {
+    __name(this, "Ajax");
+  }
   static request(method, endPoint, headers, body, timeout, ontimeout, callback) {
     if (global2.XDomainRequest) {
       let req = new global2.XDomainRequest();
@@ -8797,7 +8795,7 @@ var Ajax = /* @__PURE__ */ __name(class {
     let prefix = url.match(/\?/) ? "&" : "?";
     return `${url}${prefix}${this.serialize(params)}`;
   }
-}, "Ajax");
+};
 var arrayBufferToBase64 = /* @__PURE__ */ __name((buffer) => {
   let binary = "";
   let bytes = new Uint8Array(buffer);
@@ -8807,7 +8805,10 @@ var arrayBufferToBase64 = /* @__PURE__ */ __name((buffer) => {
   }
   return btoa(binary);
 }, "arrayBufferToBase64");
-var LongPoll = /* @__PURE__ */ __name(class {
+var LongPoll = class {
+  static {
+    __name(this, "LongPoll");
+  }
   constructor(endPoint, protocols) {
     if (protocols && protocols.length === 2 && protocols[1].startsWith(AUTH_TOKEN_PREFIX)) {
       this.authToken = atob(protocols[1].slice(AUTH_TOKEN_PREFIX.length));
@@ -8956,8 +8957,11 @@ var LongPoll = /* @__PURE__ */ __name(class {
     });
     this.reqs.add(req);
   }
-}, "LongPoll");
-var Presence = /* @__PURE__ */ __name(class _Presence {
+};
+var Presence = class _Presence {
+  static {
+    __name(this, "_Presence");
+  }
   /**
    * Initializes the Presence
    * @param {Channel} channel - The Channel
@@ -8971,12 +8975,12 @@ var Presence = /* @__PURE__ */ __name(class _Presence {
     this.channel = channel;
     this.joinRef = null;
     this.caller = {
-      onJoin: function() {
-      },
-      onLeave: function() {
-      },
-      onSync: function() {
-      }
+      onJoin: /* @__PURE__ */ __name(function() {
+      }, "onJoin"),
+      onLeave: /* @__PURE__ */ __name(function() {
+      }, "onLeave"),
+      onSync: /* @__PURE__ */ __name(function() {
+      }, "onSync")
     };
     this.channel.on(events.state, (newState) => {
       let { onJoin, onLeave, onSync } = this.caller;
@@ -9160,7 +9164,7 @@ var Presence = /* @__PURE__ */ __name(class _Presence {
   static clone(obj) {
     return JSON.parse(JSON.stringify(obj));
   }
-}, "_Presence");
+};
 var serializer_default = {
   HEADER_LENGTH: 1,
   META_LENGTH: 4,
@@ -9277,7 +9281,10 @@ var serializer_default = {
     return { join_ref: null, ref: null, topic, event, payload: data };
   }
 };
-var Socket = /* @__PURE__ */ __name(class {
+var Socket = class {
+  static {
+    __name(this, "Socket");
+  }
   /** Initializes the Socket *
    *
    * For IE8 support use an ES5-shim (https://github.com/es-shims/es5-shim)
@@ -9387,8 +9394,7 @@ var Socket = /* @__PURE__ */ __name(class {
         return;
       }
       this.teardown(async () => {
-        if (opts.beforeReconnect)
-          await opts.beforeReconnect();
+        if (opts.beforeReconnect) await opts.beforeReconnect();
         this.connect();
       });
     }, this.reconnectAfterMs);
@@ -9660,8 +9666,7 @@ var Socket = /* @__PURE__ */ __name(class {
     clearTimeout(this.heartbeatTimeoutTimer);
   }
   onConnOpen() {
-    if (this.hasLogger())
-      this.log("transport", `connected to ${this.endPointURL()}`);
+    if (this.hasLogger()) this.log("transport", `connected to ${this.endPointURL()}`);
     this.closeWasClean = false;
     this.disconnecting = false;
     this.establishedConnections++;
@@ -9749,11 +9754,9 @@ var Socket = /* @__PURE__ */ __name(class {
   * @param {CloseEvent} event
   */
   onConnClose(event) {
-    if (this.conn)
-      this.conn.onclose = () => {
-      };
-    if (this.hasLogger())
-      this.log("transport", "close", event);
+    if (this.conn) this.conn.onclose = () => {
+    };
+    if (this.hasLogger()) this.log("transport", "close", event);
     this.triggerChanError(event);
     this.clearHeartbeats();
     if (!this.closeWasClean) {
@@ -9766,8 +9769,7 @@ var Socket = /* @__PURE__ */ __name(class {
    * @param {Event} error
    */
   onConnError(error) {
-    if (this.hasLogger())
-      this.log("transport", "error", error);
+    if (this.hasLogger()) this.log("transport", "error", error);
     let transportBefore = this.transport;
     let establishedBefore = this.establishedConnections;
     this.triggerStateCallbacks("error", error, transportBefore, establishedBefore);
@@ -9916,8 +9918,7 @@ var Socket = /* @__PURE__ */ __name(class {
           this.heartbeatTimer = setTimeout(() => this.sendHeartbeat(), this.heartbeatIntervalMs);
         }
       }
-      if (this.hasLogger())
-        this.log("receive", `${payload.status || ""} ${topic} ${event} ${ref && "(" + ref + ")" || ""}`.trim(), payload);
+      if (this.hasLogger()) this.log("receive", `${payload.status || ""} ${topic} ${event} ${ref && "(" + ref + ")" || ""}`.trim(), payload);
       for (let i = 0; i < this.channels.length; i++) {
         const channel = this.channels[i];
         if (!channel.isMember(topic, event, payload, join_ref)) {
@@ -9951,24 +9952,26 @@ var Socket = /* @__PURE__ */ __name(class {
   leaveOpenTopic(topic) {
     let dupChannel = this.channels.find((c) => c.topic === topic && (c.isJoined() || c.isJoining()));
     if (dupChannel) {
-      if (this.hasLogger())
-        this.log("transport", `leaving duplicate topic "${topic}"`);
+      if (this.hasLogger()) this.log("transport", `leaving duplicate topic "${topic}"`);
       dupChannel.leave();
     }
   }
-}, "Socket");
+};
 
 // node_modules/@supabase/realtime-js/dist/module/phoenix/presenceAdapter.js
-var PresenceAdapter = class {
+var PresenceAdapter = class _PresenceAdapter {
+  static {
+    __name(this, "PresenceAdapter");
+  }
   constructor(channel, opts) {
     const phoenixOptions = phoenixPresenceOptions(opts);
     this.presence = new Presence(channel.getChannel(), phoenixOptions);
     this.presence.onJoin((key, currentPresence, newPresence) => {
-      const onJoinPayload = PresenceAdapter.onJoinPayload(key, currentPresence, newPresence);
+      const onJoinPayload = _PresenceAdapter.onJoinPayload(key, currentPresence, newPresence);
       channel.getChannel().trigger("presence", onJoinPayload);
     });
     this.presence.onLeave((key, currentPresence, leftPresence) => {
-      const onLeavePayload = PresenceAdapter.onLeavePayload(key, currentPresence, leftPresence);
+      const onLeavePayload = _PresenceAdapter.onLeavePayload(key, currentPresence, leftPresence);
       channel.getChannel().trigger("presence", onLeavePayload);
     });
     this.presence.onSync(() => {
@@ -9976,7 +9979,7 @@ var PresenceAdapter = class {
     });
   }
   get state() {
-    return PresenceAdapter.transformState(this.presence.state);
+    return _PresenceAdapter.transformState(this.presence.state);
   }
   /**
    * @private
@@ -10030,7 +10033,6 @@ var PresenceAdapter = class {
     };
   }
 };
-__name(PresenceAdapter, "PresenceAdapter");
 function transformState(presences) {
   return presences.metas.map((presence) => {
     presence["presence_ref"] = presence["phx_ref"];
@@ -10061,6 +10063,9 @@ var REALTIME_PRESENCE_LISTEN_EVENTS;
   REALTIME_PRESENCE_LISTEN_EVENTS2["LEAVE"] = "leave";
 })(REALTIME_PRESENCE_LISTEN_EVENTS || (REALTIME_PRESENCE_LISTEN_EVENTS = {}));
 var RealtimePresence = class {
+  static {
+    __name(this, "RealtimePresence");
+  }
   get state() {
     return this.presenceAdapter.state;
   }
@@ -10086,7 +10091,6 @@ var RealtimePresence = class {
     this.presenceAdapter = new PresenceAdapter(this.channel.channelAdapter, opts);
   }
 };
-__name(RealtimePresence, "RealtimePresence");
 
 // node_modules/@supabase/realtime-js/dist/module/lib/normalizeChannelError.js
 function normalizeChannelError(reason) {
@@ -10110,6 +10114,9 @@ __name(normalizeChannelError, "normalizeChannelError");
 
 // node_modules/@supabase/realtime-js/dist/module/phoenix/channelAdapter.js
 var ChannelAdapter = class {
+  static {
+    __name(this, "ChannelAdapter");
+  }
   constructor(socket, topic, params) {
     const phoenixParams = phoenixChannelParams(params);
     this.channel = socket.getSocket().channel(topic, phoenixParams);
@@ -10197,7 +10204,6 @@ var ChannelAdapter = class {
     return this.channel;
   }
 };
-__name(ChannelAdapter, "ChannelAdapter");
 function phoenixChannelParams(options) {
   return {
     config: Object.assign({
@@ -10231,7 +10237,10 @@ var REALTIME_SUBSCRIBE_STATES;
   REALTIME_SUBSCRIBE_STATES2["CLOSED"] = "CLOSED";
   REALTIME_SUBSCRIBE_STATES2["CHANNEL_ERROR"] = "CHANNEL_ERROR";
 })(REALTIME_SUBSCRIBE_STATES || (REALTIME_SUBSCRIBE_STATES = {}));
-var RealtimeChannel = class {
+var RealtimeChannel = class _RealtimeChannel {
+  static {
+    __name(this, "RealtimeChannel");
+  }
   get state() {
     return this.channelAdapter.state;
   }
@@ -10360,7 +10369,7 @@ var RealtimeChannel = class {
       const clientPostgresBinding = clientPostgresBindings[i];
       const { filter: { event, schema, table, filter } } = clientPostgresBinding;
       const serverPostgresFilter = postgres_changes && postgres_changes[i];
-      if (serverPostgresFilter && serverPostgresFilter.event === event && RealtimeChannel.isFilterValueEqual(serverPostgresFilter.schema, schema) && RealtimeChannel.isFilterValueEqual(serverPostgresFilter.table, table) && RealtimeChannel.isFilterValueEqual(serverPostgresFilter.filter, filter)) {
+      if (serverPostgresFilter && serverPostgresFilter.event === event && _RealtimeChannel.isFilterValueEqual(serverPostgresFilter.schema, schema) && _RealtimeChannel.isFilterValueEqual(serverPostgresFilter.table, table) && _RealtimeChannel.isFilterValueEqual(serverPostgresFilter.filter, filter)) {
         newPostgresBindings.push(Object.assign(Object.assign({}, clientPostgresBinding), { id: serverPostgresFilter.id }));
       } else {
         this.unsubscribe();
@@ -10888,10 +10897,12 @@ var RealtimeChannel = class {
     return records;
   }
 };
-__name(RealtimeChannel, "RealtimeChannel");
 
 // node_modules/@supabase/realtime-js/dist/module/phoenix/socketAdapter.js
 var SocketAdapter = class {
+  static {
+    __name(this, "SocketAdapter");
+  }
   constructor(endPoint, options) {
     this.socket = new Socket(endPoint, options);
   }
@@ -10998,7 +11009,6 @@ var SocketAdapter = class {
     return this.socket;
   }
 };
-__name(SocketAdapter, "SocketAdapter");
 
 // node_modules/@supabase/realtime-js/dist/module/RealtimeClient.js
 var CONNECTION_TIMEOUTS = {
@@ -11050,6 +11060,9 @@ var WORKER_SCRIPT = `
     }
   });`;
 var RealtimeClient = class {
+  static {
+    __name(this, "RealtimeClient");
+  }
   get endPoint() {
     return this.socketAdapter.endPoint;
   }
@@ -11609,9 +11622,9 @@ Option 2: Install and provide the "ws" package:
     result.logger = options === null || options === void 0 ? void 0 : options.logger;
     result.heartbeatCallback = this._wrapHeartbeatCallback(options === null || options === void 0 ? void 0 : options.heartbeatCallback);
     result.sessionStorage = (_h = options === null || options === void 0 ? void 0 : options.sessionStorage) !== null && _h !== void 0 ? _h : resolveSessionStorage();
-    result.reconnectAfterMs = (_j = options === null || options === void 0 ? void 0 : options.reconnectAfterMs) !== null && _j !== void 0 ? _j : (tries) => {
+    result.reconnectAfterMs = (_j = options === null || options === void 0 ? void 0 : options.reconnectAfterMs) !== null && _j !== void 0 ? _j : ((tries) => {
       return RECONNECT_INTERVALS[tries - 1] || DEFAULT_RECONNECT_FALLBACK;
-    };
+    });
     let defaultEncode;
     let defaultDecode;
     const vsn = (_k = options === null || options === void 0 ? void 0 : options.vsn) !== null && _k !== void 0 ? _k : DEFAULT_VSN;
@@ -11656,10 +11669,12 @@ Option 2: Install and provide the "ws" package:
     }
   }
 };
-__name(RealtimeClient, "RealtimeClient");
 
 // node_modules/iceberg-js/dist/index.mjs
-var IcebergError = /* @__PURE__ */ __name(class extends Error {
+var IcebergError = class extends Error {
+  static {
+    __name(this, "IcebergError");
+  }
   constructor(message, opts) {
     super(message);
     this.name = "IcebergError";
@@ -11687,7 +11702,7 @@ var IcebergError = /* @__PURE__ */ __name(class extends Error {
   isAuthenticationTimeout() {
     return this.status === 419;
   }
-}, "IcebergError");
+};
 function buildUrl(baseUrl, path, query) {
   const url = new URL(path, baseUrl);
   if (query) {
@@ -11762,7 +11777,10 @@ function namespaceToPath(namespace) {
   return namespace.join("");
 }
 __name(namespaceToPath, "namespaceToPath");
-var NamespaceOperations = /* @__PURE__ */ __name(class {
+var NamespaceOperations = class {
+  static {
+    __name(this, "NamespaceOperations");
+  }
   constructor(client, prefix = "") {
     this.client = client;
     this.prefix = prefix;
@@ -11827,12 +11845,15 @@ var NamespaceOperations = /* @__PURE__ */ __name(class {
       throw error;
     }
   }
-}, "NamespaceOperations");
+};
 function namespaceToPath2(namespace) {
   return namespace.join("");
 }
 __name(namespaceToPath2, "namespaceToPath2");
-var TableOperations = /* @__PURE__ */ __name(class {
+var TableOperations = class {
+  static {
+    __name(this, "TableOperations");
+  }
   constructor(client, prefix = "", accessDelegation) {
     this.client = client;
     this.prefix = prefix;
@@ -11917,8 +11938,11 @@ var TableOperations = /* @__PURE__ */ __name(class {
       throw error;
     }
   }
-}, "TableOperations");
-var IcebergRestCatalog = /* @__PURE__ */ __name(class {
+};
+var IcebergRestCatalog = class {
+  static {
+    __name(this, "IcebergRestCatalog");
+  }
   /**
    * Creates a new Iceberg REST Catalog client.
    *
@@ -12194,7 +12218,7 @@ var IcebergRestCatalog = /* @__PURE__ */ __name(class {
   async createTableIfNotExists(namespace, request) {
     return this.tableOps.createTableIfNotExists(namespace, request);
   }
-}, "IcebergRestCatalog");
+};
 
 // node_modules/@supabase/storage-js/dist/index.mjs
 function _typeof2(o) {
@@ -12207,13 +12231,11 @@ function _typeof2(o) {
 }
 __name(_typeof2, "_typeof");
 function toPrimitive2(t, r) {
-  if ("object" != _typeof2(t) || !t)
-    return t;
+  if ("object" != _typeof2(t) || !t) return t;
   var e = t[Symbol.toPrimitive];
   if (void 0 !== e) {
     var i = e.call(t, r || "default");
-    if ("object" != _typeof2(i))
-      return i;
+    if ("object" != _typeof2(i)) return i;
     throw new TypeError("@@toPrimitive must return a primitive value.");
   }
   return ("string" === r ? String : Number)(t);
@@ -12256,7 +12278,10 @@ function _objectSpread22(e) {
   return e;
 }
 __name(_objectSpread22, "_objectSpread2");
-var StorageError = /* @__PURE__ */ __name(class extends Error {
+var StorageError = class extends Error {
+  static {
+    __name(this, "StorageError");
+  }
   constructor(message, namespace = "storage", status, statusCode) {
     super(message);
     this.__isStorageError = true;
@@ -12273,12 +12298,15 @@ var StorageError = /* @__PURE__ */ __name(class extends Error {
       statusCode: this.statusCode
     };
   }
-}, "StorageError");
+};
 function isStorageError(error) {
   return typeof error === "object" && error !== null && "__isStorageError" in error;
 }
 __name(isStorageError, "isStorageError");
-var StorageApiError = /* @__PURE__ */ __name(class extends StorageError {
+var StorageApiError = class extends StorageError {
+  static {
+    __name(this, "StorageApiError");
+  }
   constructor(message, status, statusCode, namespace = "storage") {
     super(message, namespace, status, statusCode);
     this.name = namespace === "vectors" ? "StorageVectorsApiError" : "StorageApiError";
@@ -12288,47 +12316,43 @@ var StorageApiError = /* @__PURE__ */ __name(class extends StorageError {
   toJSON() {
     return _objectSpread22({}, super.toJSON());
   }
-}, "StorageApiError");
-var StorageUnknownError = /* @__PURE__ */ __name(class extends StorageError {
+};
+var StorageUnknownError = class extends StorageError {
+  static {
+    __name(this, "StorageUnknownError");
+  }
   constructor(message, originalError, namespace = "storage") {
     super(message, namespace);
     this.name = namespace === "vectors" ? "StorageVectorsUnknownError" : "StorageUnknownError";
     this.originalError = originalError;
   }
-}, "StorageUnknownError");
+};
 function setHeader(headers, name, value) {
   const result = _objectSpread22({}, headers);
   const nameLower = name.toLowerCase();
-  for (const key of Object.keys(result))
-    if (key.toLowerCase() === nameLower)
-      delete result[key];
+  for (const key of Object.keys(result)) if (key.toLowerCase() === nameLower) delete result[key];
   result[nameLower] = value;
   return result;
 }
 __name(setHeader, "setHeader");
 function normalizeHeaders(headers) {
   const result = {};
-  for (const [key, value] of Object.entries(headers))
-    result[key.toLowerCase()] = value;
+  for (const [key, value] of Object.entries(headers)) result[key.toLowerCase()] = value;
   return result;
 }
 __name(normalizeHeaders, "normalizeHeaders");
 var resolveFetch2 = /* @__PURE__ */ __name((customFetch) => {
-  if (customFetch)
-    return (...args) => customFetch(...args);
+  if (customFetch) return (...args) => customFetch(...args);
   return (...args) => fetch(...args);
 }, "resolveFetch");
 var isPlainObject = /* @__PURE__ */ __name((value) => {
-  if (typeof value !== "object" || value === null)
-    return false;
+  if (typeof value !== "object" || value === null) return false;
   const prototype = Object.getPrototypeOf(value);
   return (prototype === null || prototype === Object.prototype || Object.getPrototypeOf(prototype) === null) && !(Symbol.toStringTag in value) && !(Symbol.iterator in value);
 }, "isPlainObject");
 var recursiveToCamel = /* @__PURE__ */ __name((item) => {
-  if (Array.isArray(item))
-    return item.map((el) => recursiveToCamel(el));
-  else if (typeof item === "function" || item !== Object(item))
-    return item;
+  if (Array.isArray(item)) return item.map((el) => recursiveToCamel(el));
+  else if (typeof item === "function" || item !== Object(item)) return item;
   const result = {};
   Object.entries(item).forEach(([key, value]) => {
     const newKey = key.replace(/([-_][a-z])/gi, (c) => c.toUpperCase().replace(/[-_]/g, ""));
@@ -12337,31 +12361,22 @@ var recursiveToCamel = /* @__PURE__ */ __name((item) => {
   return result;
 }, "recursiveToCamel");
 var isValidBucketName = /* @__PURE__ */ __name((bucketName) => {
-  if (!bucketName || typeof bucketName !== "string")
-    return false;
-  if (bucketName.length === 0 || bucketName.length > 100)
-    return false;
-  if (bucketName.trim() !== bucketName)
-    return false;
-  if (bucketName.includes("/") || bucketName.includes("\\"))
-    return false;
+  if (!bucketName || typeof bucketName !== "string") return false;
+  if (bucketName.length === 0 || bucketName.length > 100) return false;
+  if (bucketName.trim() !== bucketName) return false;
+  if (bucketName.includes("/") || bucketName.includes("\\")) return false;
   return /^[\w!.\*'() &$@=;:+,?-]+$/.test(bucketName);
 }, "isValidBucketName");
 var _getErrorMessage = /* @__PURE__ */ __name((err) => {
   if (typeof err === "object" && err !== null) {
     const e = err;
-    if (typeof e.msg === "string")
-      return e.msg;
-    if (typeof e.message === "string")
-      return e.message;
-    if (typeof e.error_description === "string")
-      return e.error_description;
-    if (typeof e.error === "string")
-      return e.error;
+    if (typeof e.msg === "string") return e.msg;
+    if (typeof e.message === "string") return e.message;
+    if (typeof e.error_description === "string") return e.error_description;
+    if (typeof e.error === "string") return e.error;
     if (typeof e.error === "object" && e.error !== null) {
       const nested = e.error;
-      if (typeof nested.message === "string")
-        return nested.message;
+      if (typeof nested.message === "string") return nested.message;
     }
   }
   return JSON.stringify(err);
@@ -12370,8 +12385,7 @@ var handleError = /* @__PURE__ */ __name(async (error, reject, options, namespac
   if (error !== null && typeof error === "object" && "json" in error && typeof error.json === "function") {
     const responseError = error;
     let status = parseInt(String(responseError.status), 10);
-    if (!Number.isFinite(status))
-      status = 500;
+    if (!Number.isFinite(status)) status = 500;
     responseError.json().then((err) => {
       const statusCode = (err === null || err === void 0 ? void 0 : err.statusCode) || (err === null || err === void 0 ? void 0 : err.code) || status + "";
       reject(new StorageApiError(_getErrorMessage(err), status, statusCode, namespace));
@@ -12379,44 +12393,34 @@ var handleError = /* @__PURE__ */ __name(async (error, reject, options, namespac
       const statusCode = status + "";
       reject(new StorageApiError(responseError.statusText || `HTTP ${status} error`, status, statusCode, namespace));
     });
-  } else
-    reject(new StorageUnknownError(_getErrorMessage(error), error, namespace));
+  } else reject(new StorageUnknownError(_getErrorMessage(error), error, namespace));
 }, "handleError");
 var _getRequestParams = /* @__PURE__ */ __name((method, options, parameters, body) => {
   const params = {
     method,
     headers: (options === null || options === void 0 ? void 0 : options.headers) || {}
   };
-  if (method === "GET" || method === "HEAD" || !body)
-    return _objectSpread22(_objectSpread22({}, params), parameters);
+  if (method === "GET" || method === "HEAD" || !body) return _objectSpread22(_objectSpread22({}, params), parameters);
   if (isPlainObject(body)) {
     var _contentType;
     const headers = (options === null || options === void 0 ? void 0 : options.headers) || {};
     let contentType;
-    for (const [key, value] of Object.entries(headers))
-      if (key.toLowerCase() === "content-type")
-        contentType = value;
+    for (const [key, value] of Object.entries(headers)) if (key.toLowerCase() === "content-type") contentType = value;
     params.headers = setHeader(headers, "Content-Type", (_contentType = contentType) !== null && _contentType !== void 0 ? _contentType : "application/json");
     params.body = JSON.stringify(body);
-  } else
-    params.body = body;
-  if (options === null || options === void 0 ? void 0 : options.duplex)
-    params.duplex = options.duplex;
+  } else params.body = body;
+  if (options === null || options === void 0 ? void 0 : options.duplex) params.duplex = options.duplex;
   return _objectSpread22(_objectSpread22({}, params), parameters);
 }, "_getRequestParams");
 async function _handleRequest(fetcher, method, url, options, parameters, body, namespace) {
   return new Promise((resolve, reject) => {
     fetcher(url, _getRequestParams(method, options, parameters, body)).then((result) => {
-      if (!result.ok)
-        throw result;
-      if (options === null || options === void 0 ? void 0 : options.noResolveJson)
-        return result;
+      if (!result.ok) throw result;
+      if (options === null || options === void 0 ? void 0 : options.noResolveJson) return result;
       if (namespace === "vectors") {
         const contentType = result.headers.get("content-type");
-        if (result.headers.get("content-length") === "0" || result.status === 204)
-          return {};
-        if (!contentType || !contentType.includes("application/json"))
-          return {};
+        if (result.headers.get("content-length") === "0" || result.status === 204) return {};
+        if (!contentType || !contentType.includes("application/json")) return {};
       }
       return result.json();
     }).then((data) => resolve(data)).catch((error) => handleError(error, reject, options, namespace));
@@ -12425,28 +12429,31 @@ async function _handleRequest(fetcher, method, url, options, parameters, body, n
 __name(_handleRequest, "_handleRequest");
 function createFetchApi(namespace = "storage") {
   return {
-    get: async (fetcher, url, options, parameters) => {
+    get: /* @__PURE__ */ __name(async (fetcher, url, options, parameters) => {
       return _handleRequest(fetcher, "GET", url, options, parameters, void 0, namespace);
-    },
-    post: async (fetcher, url, body, options, parameters) => {
+    }, "get"),
+    post: /* @__PURE__ */ __name(async (fetcher, url, body, options, parameters) => {
       return _handleRequest(fetcher, "POST", url, options, parameters, body, namespace);
-    },
-    put: async (fetcher, url, body, options, parameters) => {
+    }, "post"),
+    put: /* @__PURE__ */ __name(async (fetcher, url, body, options, parameters) => {
       return _handleRequest(fetcher, "PUT", url, options, parameters, body, namespace);
-    },
-    head: async (fetcher, url, options, parameters) => {
+    }, "put"),
+    head: /* @__PURE__ */ __name(async (fetcher, url, options, parameters) => {
       return _handleRequest(fetcher, "HEAD", url, _objectSpread22(_objectSpread22({}, options), {}, { noResolveJson: true }), parameters, void 0, namespace);
-    },
-    remove: async (fetcher, url, body, options, parameters) => {
+    }, "head"),
+    remove: /* @__PURE__ */ __name(async (fetcher, url, body, options, parameters) => {
       return _handleRequest(fetcher, "DELETE", url, options, parameters, body, namespace);
-    }
+    }, "remove")
   };
 }
 __name(createFetchApi, "createFetchApi");
 var defaultApi = createFetchApi("storage");
 var { get, post, put, head, remove } = defaultApi;
 var vectorsApi = createFetchApi("vectors");
-var BaseApiClient = /* @__PURE__ */ __name(class {
+var BaseApiClient = class {
+  static {
+    __name(this, "BaseApiClient");
+  }
   /**
   * Creates a new BaseApiClient instance
   * @param url - Base URL for API requests
@@ -12516,20 +12523,21 @@ var BaseApiClient = /* @__PURE__ */ __name(class {
         error: null
       };
     } catch (error) {
-      if (_this.shouldThrowOnError)
-        throw error;
-      if (isStorageError(error))
-        return {
-          data: null,
-          error
-        };
+      if (_this.shouldThrowOnError) throw error;
+      if (isStorageError(error)) return {
+        data: null,
+        error
+      };
       throw error;
     }
   }
-}, "BaseApiClient");
+};
 var _Symbol$toStringTag$1;
 _Symbol$toStringTag$1 = Symbol.toStringTag;
-var StreamDownloadBuilder = /* @__PURE__ */ __name(class {
+var StreamDownloadBuilder = class {
+  static {
+    __name(this, "StreamDownloadBuilder");
+  }
   constructor(downloadFn, shouldThrowOnError) {
     this.downloadFn = downloadFn;
     this.shouldThrowOnError = shouldThrowOnError;
@@ -12546,8 +12554,7 @@ var StreamDownloadBuilder = /* @__PURE__ */ __name(class {
     return this.getPromise().finally(onfinally);
   }
   getPromise() {
-    if (!this.promise)
-      this.promise = this.execute();
+    if (!this.promise) this.promise = this.execute();
     return this.promise;
   }
   async execute() {
@@ -12558,20 +12565,21 @@ var StreamDownloadBuilder = /* @__PURE__ */ __name(class {
         error: null
       };
     } catch (error) {
-      if (_this.shouldThrowOnError)
-        throw error;
-      if (isStorageError(error))
-        return {
-          data: null,
-          error
-        };
+      if (_this.shouldThrowOnError) throw error;
+      if (isStorageError(error)) return {
+        data: null,
+        error
+      };
       throw error;
     }
   }
-}, "StreamDownloadBuilder");
+};
 var _Symbol$toStringTag;
 _Symbol$toStringTag = Symbol.toStringTag;
-var BlobDownloadBuilder = /* @__PURE__ */ __name(class {
+var BlobDownloadBuilder = class {
+  static {
+    __name(this, "BlobDownloadBuilder");
+  }
   constructor(downloadFn, shouldThrowOnError) {
     this.downloadFn = downloadFn;
     this.shouldThrowOnError = shouldThrowOnError;
@@ -12591,8 +12599,7 @@ var BlobDownloadBuilder = /* @__PURE__ */ __name(class {
     return this.getPromise().finally(onfinally);
   }
   getPromise() {
-    if (!this.promise)
-      this.promise = this.execute();
+    if (!this.promise) this.promise = this.execute();
     return this.promise;
   }
   async execute() {
@@ -12603,17 +12610,15 @@ var BlobDownloadBuilder = /* @__PURE__ */ __name(class {
         error: null
       };
     } catch (error) {
-      if (_this.shouldThrowOnError)
-        throw error;
-      if (isStorageError(error))
-        return {
-          data: null,
-          error
-        };
+      if (_this.shouldThrowOnError) throw error;
+      if (isStorageError(error)) return {
+        data: null,
+        error
+      };
       throw error;
     }
   }
-}, "BlobDownloadBuilder");
+};
 var DEFAULT_SEARCH_OPTIONS = {
   limit: 100,
   offset: 0,
@@ -12627,7 +12632,10 @@ var DEFAULT_FILE_OPTIONS = {
   contentType: "text/plain;charset=UTF-8",
   upsert: false
 };
-var StorageFileApi = /* @__PURE__ */ __name(class extends BaseApiClient {
+var StorageFileApi = class extends BaseApiClient {
+  static {
+    __name(this, "StorageFileApi");
+  }
   constructor(url, headers = {}, bucketId, fetch$1) {
     super(url, headers, fetch$1, "storage");
     this.bucketId = bucketId;
@@ -12649,27 +12657,20 @@ var StorageFileApi = /* @__PURE__ */ __name(class extends BaseApiClient {
       if (typeof Blob !== "undefined" && fileBody instanceof Blob) {
         body = new FormData();
         body.append("cacheControl", options.cacheControl);
-        if (metadata)
-          body.append("metadata", _this.encodeMetadata(metadata));
+        if (metadata) body.append("metadata", _this.encodeMetadata(metadata));
         body.append("", fileBody);
       } else if (typeof FormData !== "undefined" && fileBody instanceof FormData) {
         body = fileBody;
-        if (!body.has("cacheControl"))
-          body.append("cacheControl", options.cacheControl);
-        if (metadata && !body.has("metadata"))
-          body.append("metadata", _this.encodeMetadata(metadata));
+        if (!body.has("cacheControl")) body.append("cacheControl", options.cacheControl);
+        if (metadata && !body.has("metadata")) body.append("metadata", _this.encodeMetadata(metadata));
       } else {
         body = fileBody;
         headers["cache-control"] = `max-age=${options.cacheControl}`;
         headers["content-type"] = options.contentType;
-        if (metadata)
-          headers["x-metadata"] = _this.toBase64(_this.encodeMetadata(metadata));
-        if ((typeof ReadableStream !== "undefined" && body instanceof ReadableStream || body && typeof body === "object" && "pipe" in body && typeof body.pipe === "function") && !options.duplex)
-          options.duplex = "half";
+        if (metadata) headers["x-metadata"] = _this.toBase64(_this.encodeMetadata(metadata));
+        if ((typeof ReadableStream !== "undefined" && body instanceof ReadableStream || body && typeof body === "object" && "pipe" in body && typeof body.pipe === "function") && !options.duplex) options.duplex = "half";
       }
-      if (fileOptions === null || fileOptions === void 0 ? void 0 : fileOptions.headers)
-        for (const [key, value] of Object.entries(fileOptions.headers))
-          headers = setHeader(headers, key, value);
+      if (fileOptions === null || fileOptions === void 0 ? void 0 : fileOptions.headers) for (const [key, value] of Object.entries(fileOptions.headers)) headers = setHeader(headers, key, value);
       const cleanPath = _this._removeEmptyFolders(path);
       const _path = _this._getFinalPath(cleanPath);
       const data = await (method == "PUT" ? put : post)(_this.fetch, `${_this.url}/object/${_path}`, body, _objectSpread22({ headers }, (options === null || options === void 0 ? void 0 : options.duplex) ? { duplex: options.duplex } : {}));
@@ -12787,27 +12788,20 @@ var StorageFileApi = /* @__PURE__ */ __name(class extends BaseApiClient {
       if (typeof Blob !== "undefined" && fileBody instanceof Blob) {
         body = new FormData();
         body.append("cacheControl", options.cacheControl);
-        if (metadata)
-          body.append("metadata", _this3.encodeMetadata(metadata));
+        if (metadata) body.append("metadata", _this3.encodeMetadata(metadata));
         body.append("", fileBody);
       } else if (typeof FormData !== "undefined" && fileBody instanceof FormData) {
         body = fileBody;
-        if (!body.has("cacheControl"))
-          body.append("cacheControl", options.cacheControl);
-        if (metadata && !body.has("metadata"))
-          body.append("metadata", _this3.encodeMetadata(metadata));
+        if (!body.has("cacheControl")) body.append("cacheControl", options.cacheControl);
+        if (metadata && !body.has("metadata")) body.append("metadata", _this3.encodeMetadata(metadata));
       } else {
         body = fileBody;
         headers["cache-control"] = `max-age=${options.cacheControl}`;
         headers["content-type"] = options.contentType;
-        if (metadata)
-          headers["x-metadata"] = _this3.toBase64(_this3.encodeMetadata(metadata));
-        if ((typeof ReadableStream !== "undefined" && body instanceof ReadableStream || body && typeof body === "object" && "pipe" in body && typeof body.pipe === "function") && !options.duplex)
-          options.duplex = "half";
+        if (metadata) headers["x-metadata"] = _this3.toBase64(_this3.encodeMetadata(metadata));
+        if ((typeof ReadableStream !== "undefined" && body instanceof ReadableStream || body && typeof body === "object" && "pipe" in body && typeof body.pipe === "function") && !options.duplex) options.duplex = "half";
       }
-      if (fileOptions === null || fileOptions === void 0 ? void 0 : fileOptions.headers)
-        for (const [key, value] of Object.entries(fileOptions.headers))
-          headers = setHeader(headers, key, value);
+      if (fileOptions === null || fileOptions === void 0 ? void 0 : fileOptions.headers) for (const [key, value] of Object.entries(fileOptions.headers)) headers = setHeader(headers, key, value);
       return {
         path: cleanPath,
         fullPath: (await put(_this3.fetch, url.toString(), body, _objectSpread22({ headers }, (options === null || options === void 0 ? void 0 : options.duplex) ? { duplex: options.duplex } : {}))).Key
@@ -12856,13 +12850,11 @@ var StorageFileApi = /* @__PURE__ */ __name(class extends BaseApiClient {
     return _this4.handleOperation(async () => {
       let _path = _this4._getFinalPath(path);
       const headers = _objectSpread22({}, _this4.headers);
-      if (options === null || options === void 0 ? void 0 : options.upsert)
-        headers["x-upsert"] = "true";
+      if (options === null || options === void 0 ? void 0 : options.upsert) headers["x-upsert"] = "true";
       const data = await post(_this4.fetch, `${_this4.url}/object/upload/sign/${_path}`, {}, { headers });
       const url = new URL(_this4.url + data.url);
       const token = url.searchParams.get("token");
-      if (!token)
-        throw new StorageError("No token returned by API");
+      if (!token) throw new StorageError("No token returned by API");
       return {
         signedUrl: url.toString(),
         path,
@@ -13084,10 +13076,8 @@ var StorageFileApi = /* @__PURE__ */ __name(class extends BaseApiClient {
       const hasTransform = typeof (options === null || options === void 0 ? void 0 : options.transform) === "object" && options.transform !== null && Object.keys(options.transform).length > 0;
       let data = await post(_this8.fetch, `${_this8.url}/object/sign/${_path}`, _objectSpread22({ expiresIn }, hasTransform ? { transform: options.transform } : {}), { headers: _this8.headers });
       const query = new URLSearchParams();
-      if (options === null || options === void 0 ? void 0 : options.download)
-        query.set("download", options.download === true ? "" : options.download);
-      if ((options === null || options === void 0 ? void 0 : options.cacheNonce) != null)
-        query.set("cacheNonce", String(options.cacheNonce));
+      if (options === null || options === void 0 ? void 0 : options.download) query.set("download", options.download === true ? "" : options.download);
+      if ((options === null || options === void 0 ? void 0 : options.cacheNonce) != null) query.set("cacheNonce", String(options.cacheNonce));
       const queryString = query.toString();
       return { signedUrl: encodeURI(`${_this8.url}${data.signedURL}${queryString ? `&${queryString}` : ""}`) };
     });
@@ -13146,10 +13136,8 @@ var StorageFileApi = /* @__PURE__ */ __name(class extends BaseApiClient {
         paths
       }, { headers: _this9.headers });
       const query = new URLSearchParams();
-      if (options === null || options === void 0 ? void 0 : options.download)
-        query.set("download", options.download === true ? "" : options.download);
-      if ((options === null || options === void 0 ? void 0 : options.cacheNonce) != null)
-        query.set("cacheNonce", String(options.cacheNonce));
+      if (options === null || options === void 0 ? void 0 : options.download) query.set("download", options.download === true ? "" : options.download);
+      if ((options === null || options === void 0 ? void 0 : options.cacheNonce) != null) query.set("cacheNonce", String(options.cacheNonce));
       const queryString = query.toString();
       return data.map((datum) => _objectSpread22(_objectSpread22({}, datum), {}, { signedUrl: datum.signedURL ? encodeURI(`${_this9.url}${datum.signedURL}${queryString ? `&${queryString}` : ""}`) : null }));
     });
@@ -13223,10 +13211,8 @@ var StorageFileApi = /* @__PURE__ */ __name(class extends BaseApiClient {
   download(path, options, parameters) {
     const renderPath = typeof (options === null || options === void 0 ? void 0 : options.transform) === "object" && options.transform !== null && Object.keys(options.transform).length > 0 ? "render/image/authenticated" : "object";
     const query = new URLSearchParams();
-    if (options === null || options === void 0 ? void 0 : options.transform)
-      this.applyTransformOptsToQuery(query, options.transform);
-    if ((options === null || options === void 0 ? void 0 : options.cacheNonce) != null)
-      query.set("cacheNonce", String(options.cacheNonce));
+    if (options === null || options === void 0 ? void 0 : options.transform) this.applyTransformOptsToQuery(query, options.transform);
+    if ((options === null || options === void 0 ? void 0 : options.cacheNonce) != null) query.set("cacheNonce", String(options.cacheNonce));
     const queryString = query.toString();
     const _path = this._getFinalPath(path);
     const downloadFn = /* @__PURE__ */ __name(() => get(this.fetch, `${this.url}/${renderPath}/${_path}${queryString ? `?${queryString}` : ""}`, {
@@ -13292,16 +13278,14 @@ var StorageFileApi = /* @__PURE__ */ __name(class extends BaseApiClient {
         error: null
       };
     } catch (error) {
-      if (_this11.shouldThrowOnError)
-        throw error;
+      if (_this11.shouldThrowOnError) throw error;
       if (isStorageError(error)) {
         var _error$originalError;
         const status = error instanceof StorageApiError ? error.status : error instanceof StorageUnknownError ? (_error$originalError = error.originalError) === null || _error$originalError === void 0 ? void 0 : _error$originalError.status : void 0;
-        if (status !== void 0 && [400, 404].includes(status))
-          return {
-            data: false,
-            error
-          };
+        if (status !== void 0 && [400, 404].includes(status)) return {
+          data: false,
+          error
+        };
       }
       throw error;
     }
@@ -13368,12 +13352,9 @@ var StorageFileApi = /* @__PURE__ */ __name(class extends BaseApiClient {
   getPublicUrl(path, options) {
     const _path = this._getFinalPath(path);
     const query = new URLSearchParams();
-    if (options === null || options === void 0 ? void 0 : options.download)
-      query.set("download", options.download === true ? "" : options.download);
-    if (options === null || options === void 0 ? void 0 : options.transform)
-      this.applyTransformOptsToQuery(query, options.transform);
-    if ((options === null || options === void 0 ? void 0 : options.cacheNonce) != null)
-      query.set("cacheNonce", String(options.cacheNonce));
+    if (options === null || options === void 0 ? void 0 : options.download) query.set("download", options.download === true ? "" : options.download);
+    if (options === null || options === void 0 ? void 0 : options.transform) this.applyTransformOptsToQuery(query, options.transform);
+    if ((options === null || options === void 0 ? void 0 : options.cacheNonce) != null) query.set("cacheNonce", String(options.cacheNonce));
     const queryString = query.toString();
     const renderPath = typeof (options === null || options === void 0 ? void 0 : options.transform) === "object" && options.transform !== null && Object.keys(options.transform).length > 0 ? "render/image" : "object";
     return { data: { publicUrl: encodeURI(`${this.url}/${renderPath}/public/${_path}`) + (queryString ? `?${queryString}` : "") } };
@@ -13573,8 +13554,7 @@ var StorageFileApi = /* @__PURE__ */ __name(class extends BaseApiClient {
     return JSON.stringify(metadata);
   }
   toBase64(data) {
-    if (typeof Buffer !== "undefined")
-      return Buffer.from(data).toString("base64");
+    if (typeof Buffer !== "undefined") return Buffer.from(data).toString("base64");
     return btoa(data);
   }
   _getFinalPath(path) {
@@ -13585,27 +13565,24 @@ var StorageFileApi = /* @__PURE__ */ __name(class extends BaseApiClient {
   }
   /** Modifies the `query`, appending values the from `transform` */
   applyTransformOptsToQuery(query, transform) {
-    if (transform.width)
-      query.set("width", transform.width.toString());
-    if (transform.height)
-      query.set("height", transform.height.toString());
-    if (transform.resize)
-      query.set("resize", transform.resize);
-    if (transform.format)
-      query.set("format", transform.format);
-    if (transform.quality)
-      query.set("quality", transform.quality.toString());
+    if (transform.width) query.set("width", transform.width.toString());
+    if (transform.height) query.set("height", transform.height.toString());
+    if (transform.resize) query.set("resize", transform.resize);
+    if (transform.format) query.set("format", transform.format);
+    if (transform.quality) query.set("quality", transform.quality.toString());
     return query;
   }
-}, "StorageFileApi");
+};
 var version2 = "2.106.2";
 var DEFAULT_HEADERS = { "X-Client-Info": `storage-js/${version2}` };
-var StorageBucketApi = /* @__PURE__ */ __name(class extends BaseApiClient {
+var StorageBucketApi = class extends BaseApiClient {
+  static {
+    __name(this, "StorageBucketApi");
+  }
   constructor(url, headers = {}, fetch$1, opts) {
     const baseUrl = new URL(url);
     if (opts === null || opts === void 0 ? void 0 : opts.useNewHostname) {
-      if (/supabase\.(co|in|red)$/.test(baseUrl.hostname) && !baseUrl.hostname.includes("storage.supabase."))
-        baseUrl.hostname = baseUrl.hostname.replace("supabase.", "storage.supabase.");
+      if (/supabase\.(co|in|red)$/.test(baseUrl.hostname) && !baseUrl.hostname.includes("storage.supabase.")) baseUrl.hostname = baseUrl.hostname.replace("supabase.", "storage.supabase.");
     }
     const finalUrl = baseUrl.href.replace(/\/$/, "");
     const finalHeaders = _objectSpread22(_objectSpread22({}, DEFAULT_HEADERS), headers);
@@ -13892,21 +13869,19 @@ var StorageBucketApi = /* @__PURE__ */ __name(class extends BaseApiClient {
   listBucketOptionsToQueryString(options) {
     const params = {};
     if (options) {
-      if ("limit" in options)
-        params.limit = String(options.limit);
-      if ("offset" in options)
-        params.offset = String(options.offset);
-      if (options.search)
-        params.search = options.search;
-      if (options.sortColumn)
-        params.sortColumn = options.sortColumn;
-      if (options.sortOrder)
-        params.sortOrder = options.sortOrder;
+      if ("limit" in options) params.limit = String(options.limit);
+      if ("offset" in options) params.offset = String(options.offset);
+      if (options.search) params.search = options.search;
+      if (options.sortColumn) params.sortColumn = options.sortColumn;
+      if (options.sortOrder) params.sortOrder = options.sortOrder;
     }
     return Object.keys(params).length > 0 ? "?" + new URLSearchParams(params).toString() : "";
   }
-}, "StorageBucketApi");
-var StorageAnalyticsClient = /* @__PURE__ */ __name(class extends BaseApiClient {
+};
+var StorageAnalyticsClient = class extends BaseApiClient {
+  static {
+    __name(this, "StorageAnalyticsClient");
+  }
   /**
   * @alpha
   *
@@ -14040,16 +14015,11 @@ var StorageAnalyticsClient = /* @__PURE__ */ __name(class extends BaseApiClient 
     var _this2 = this;
     return _this2.handleOperation(async () => {
       const queryParams = new URLSearchParams();
-      if ((options === null || options === void 0 ? void 0 : options.limit) !== void 0)
-        queryParams.set("limit", options.limit.toString());
-      if ((options === null || options === void 0 ? void 0 : options.offset) !== void 0)
-        queryParams.set("offset", options.offset.toString());
-      if (options === null || options === void 0 ? void 0 : options.sortColumn)
-        queryParams.set("sortColumn", options.sortColumn);
-      if (options === null || options === void 0 ? void 0 : options.sortOrder)
-        queryParams.set("sortOrder", options.sortOrder);
-      if (options === null || options === void 0 ? void 0 : options.search)
-        queryParams.set("search", options.search);
+      if ((options === null || options === void 0 ? void 0 : options.limit) !== void 0) queryParams.set("limit", options.limit.toString());
+      if ((options === null || options === void 0 ? void 0 : options.offset) !== void 0) queryParams.set("offset", options.offset.toString());
+      if (options === null || options === void 0 ? void 0 : options.sortColumn) queryParams.set("sortColumn", options.sortColumn);
+      if (options === null || options === void 0 ? void 0 : options.sortOrder) queryParams.set("sortOrder", options.sortOrder);
+      if (options === null || options === void 0 ? void 0 : options.search) queryParams.set("search", options.search);
       const queryString = queryParams.toString();
       const url = queryString ? `${_this2.url}/bucket?${queryString}` : `${_this2.url}/bucket`;
       return await get(_this2.fetch, url, { headers: _this2.headers });
@@ -14222,22 +14192,20 @@ var StorageAnalyticsClient = /* @__PURE__ */ __name(class extends BaseApiClient 
   */
   from(bucketName) {
     var _this4 = this;
-    if (!isValidBucketName(bucketName))
-      throw new StorageError("Invalid bucket name: File, folder, and bucket names must follow AWS object key naming guidelines and should avoid the use of any other characters.");
+    if (!isValidBucketName(bucketName)) throw new StorageError("Invalid bucket name: File, folder, and bucket names must follow AWS object key naming guidelines and should avoid the use of any other characters.");
     const catalog = new IcebergRestCatalog({
       baseUrl: this.url,
       catalogName: bucketName,
       auth: {
         type: "custom",
-        getHeaders: async () => _this4.headers
+        getHeaders: /* @__PURE__ */ __name(async () => _this4.headers, "getHeaders")
       },
       fetch: this.fetch
     });
     const shouldThrowOnError = this.shouldThrowOnError;
     return new Proxy(catalog, { get(target, prop) {
       const value = target[prop];
-      if (typeof value !== "function")
-        return value;
+      if (typeof value !== "function") return value;
       return async (...args) => {
         try {
           return {
@@ -14245,8 +14213,7 @@ var StorageAnalyticsClient = /* @__PURE__ */ __name(class extends BaseApiClient 
             error: null
           };
         } catch (error) {
-          if (shouldThrowOnError)
-            throw error;
+          if (shouldThrowOnError) throw error;
           return {
             data: null,
             error
@@ -14255,8 +14222,11 @@ var StorageAnalyticsClient = /* @__PURE__ */ __name(class extends BaseApiClient 
       };
     } });
   }
-}, "StorageAnalyticsClient");
-var VectorIndexApi = /* @__PURE__ */ __name(class extends BaseApiClient {
+};
+var VectorIndexApi = class extends BaseApiClient {
+  static {
+    __name(this, "VectorIndexApi");
+  }
   /** Creates a new VectorIndexApi instance */
   constructor(url, headers = {}, fetch$1) {
     const finalUrl = url.replace(/\/$/, "");
@@ -14297,8 +14267,11 @@ var VectorIndexApi = /* @__PURE__ */ __name(class extends BaseApiClient {
       }, { headers: _this4.headers }) || {};
     });
   }
-}, "VectorIndexApi");
-var VectorDataApi = /* @__PURE__ */ __name(class extends BaseApiClient {
+};
+var VectorDataApi = class extends BaseApiClient {
+  static {
+    __name(this, "VectorDataApi");
+  }
   /** Creates a new VectorDataApi instance */
   constructor(url, headers = {}, fetch$1) {
     const finalUrl = url.replace(/\/$/, "");
@@ -14308,8 +14281,7 @@ var VectorDataApi = /* @__PURE__ */ __name(class extends BaseApiClient {
   /** Inserts or updates vectors in batch (1-500 per request) */
   async putVectors(options) {
     var _this = this;
-    if (options.vectors.length < 1 || options.vectors.length > 500)
-      throw new Error("Vector batch size must be between 1 and 500 items");
+    if (options.vectors.length < 1 || options.vectors.length > 500) throw new Error("Vector batch size must be between 1 and 500 items");
     return _this.handleOperation(async () => {
       return await vectorsApi.post(_this.fetch, `${_this.url}/PutVectors`, options, { headers: _this.headers }) || {};
     });
@@ -14325,11 +14297,9 @@ var VectorDataApi = /* @__PURE__ */ __name(class extends BaseApiClient {
   async listVectors(options) {
     var _this3 = this;
     if (options.segmentCount !== void 0) {
-      if (options.segmentCount < 1 || options.segmentCount > 16)
-        throw new Error("segmentCount must be between 1 and 16");
+      if (options.segmentCount < 1 || options.segmentCount > 16) throw new Error("segmentCount must be between 1 and 16");
       if (options.segmentIndex !== void 0) {
-        if (options.segmentIndex < 0 || options.segmentIndex >= options.segmentCount)
-          throw new Error(`segmentIndex must be between 0 and ${options.segmentCount - 1}`);
+        if (options.segmentIndex < 0 || options.segmentIndex >= options.segmentCount) throw new Error(`segmentIndex must be between 0 and ${options.segmentCount - 1}`);
       }
     }
     return _this3.handleOperation(async () => {
@@ -14346,14 +14316,16 @@ var VectorDataApi = /* @__PURE__ */ __name(class extends BaseApiClient {
   /** Deletes vectors by their keys in batch (1-500 per request) */
   async deleteVectors(options) {
     var _this5 = this;
-    if (options.keys.length < 1 || options.keys.length > 500)
-      throw new Error("Keys batch size must be between 1 and 500 items");
+    if (options.keys.length < 1 || options.keys.length > 500) throw new Error("Keys batch size must be between 1 and 500 items");
     return _this5.handleOperation(async () => {
       return await vectorsApi.post(_this5.fetch, `${_this5.url}/DeleteVectors`, options, { headers: _this5.headers }) || {};
     });
   }
-}, "VectorDataApi");
-var VectorBucketApi = /* @__PURE__ */ __name(class extends BaseApiClient {
+};
+var VectorBucketApi = class extends BaseApiClient {
+  static {
+    __name(this, "VectorBucketApi");
+  }
   /** Creates a new VectorBucketApi instance */
   constructor(url, headers = {}, fetch$1) {
     const finalUrl = url.replace(/\/$/, "");
@@ -14388,8 +14360,11 @@ var VectorBucketApi = /* @__PURE__ */ __name(class extends BaseApiClient {
       return await vectorsApi.post(_this4.fetch, `${_this4.url}/DeleteVectorBucket`, { vectorBucketName }, { headers: _this4.headers }) || {};
     });
   }
-}, "VectorBucketApi");
-var StorageVectorsClient = /* @__PURE__ */ __name(class extends VectorBucketApi {
+};
+var StorageVectorsClient = class extends VectorBucketApi {
+  static {
+    __name(this, "StorageVectorsClient");
+  }
   /**
   * @alpha
   *
@@ -14551,8 +14526,11 @@ var StorageVectorsClient = /* @__PURE__ */ __name(class extends VectorBucketApi 
     var _superprop_getDeleteBucket = /* @__PURE__ */ __name(() => super.deleteBucket, "_superprop_getDeleteBucket"), _this4 = this;
     return _superprop_getDeleteBucket().call(_this4, vectorBucketName);
   }
-}, "StorageVectorsClient");
-var VectorBucketScope = /* @__PURE__ */ __name(class extends VectorIndexApi {
+};
+var VectorBucketScope = class extends VectorIndexApi {
+  static {
+    __name(this, "VectorBucketScope");
+  }
   /**
   * @alpha
   *
@@ -14711,8 +14689,11 @@ var VectorBucketScope = /* @__PURE__ */ __name(class extends VectorIndexApi {
   index(indexName) {
     return new VectorIndexScope(this.url, this.headers, this.vectorBucketName, indexName, this.fetch);
   }
-}, "VectorBucketScope");
-var VectorIndexScope = /* @__PURE__ */ __name(class extends VectorDataApi {
+};
+var VectorIndexScope = class extends VectorDataApi {
+  static {
+    __name(this, "VectorIndexScope");
+  }
   /**
   *
   * @alpha
@@ -14890,8 +14871,11 @@ var VectorIndexScope = /* @__PURE__ */ __name(class extends VectorDataApi {
       indexName: _this13.indexName
     }));
   }
-}, "VectorIndexScope");
-var StorageClient = /* @__PURE__ */ __name(class extends StorageBucketApi {
+};
+var StorageClient = class extends StorageBucketApi {
+  static {
+    __name(this, "StorageClient");
+  }
   /**
   * Creates a client for Storage buckets, files, analytics, and vectors.
   *
@@ -14970,7 +14954,7 @@ var StorageClient = /* @__PURE__ */ __name(class extends StorageBucketApi {
   get analytics() {
     return new StorageAnalyticsClient(this.url + "/iceberg", this.headers, this.fetch);
   }
-}, "StorageClient");
+};
 
 // node_modules/@supabase/auth-js/dist/module/lib/version.js
 var version3 = "2.106.2";
@@ -14994,6 +14978,9 @@ var JWKS_TTL = 10 * 60 * 1e3;
 
 // node_modules/@supabase/auth-js/dist/module/lib/errors.js
 var AuthError = class extends Error {
+  static {
+    __name(this, "AuthError");
+  }
   constructor(message, status, code) {
     super(message);
     this.__isAuthError = true;
@@ -15010,12 +14997,14 @@ var AuthError = class extends Error {
     };
   }
 };
-__name(AuthError, "AuthError");
 function isAuthError(error) {
   return typeof error === "object" && error !== null && "__isAuthError" in error;
 }
 __name(isAuthError, "isAuthError");
 var AuthApiError = class extends AuthError {
+  static {
+    __name(this, "AuthApiError");
+  }
   constructor(message, status, code) {
     super(message, status, code);
     this.name = "AuthApiError";
@@ -15023,50 +15012,62 @@ var AuthApiError = class extends AuthError {
     this.code = code;
   }
 };
-__name(AuthApiError, "AuthApiError");
 function isAuthApiError(error) {
   return isAuthError(error) && error.name === "AuthApiError";
 }
 __name(isAuthApiError, "isAuthApiError");
 var AuthUnknownError = class extends AuthError {
+  static {
+    __name(this, "AuthUnknownError");
+  }
   constructor(message, originalError) {
     super(message);
     this.name = "AuthUnknownError";
     this.originalError = originalError;
   }
 };
-__name(AuthUnknownError, "AuthUnknownError");
 var CustomAuthError = class extends AuthError {
+  static {
+    __name(this, "CustomAuthError");
+  }
   constructor(message, name, status, code) {
     super(message, status, code);
     this.name = name;
     this.status = status;
   }
 };
-__name(CustomAuthError, "CustomAuthError");
 var AuthSessionMissingError = class extends CustomAuthError {
+  static {
+    __name(this, "AuthSessionMissingError");
+  }
   constructor() {
     super("Auth session missing!", "AuthSessionMissingError", 400, void 0);
   }
 };
-__name(AuthSessionMissingError, "AuthSessionMissingError");
 function isAuthSessionMissingError(error) {
   return isAuthError(error) && error.name === "AuthSessionMissingError";
 }
 __name(isAuthSessionMissingError, "isAuthSessionMissingError");
 var AuthInvalidTokenResponseError = class extends CustomAuthError {
+  static {
+    __name(this, "AuthInvalidTokenResponseError");
+  }
   constructor() {
     super("Auth session or user missing", "AuthInvalidTokenResponseError", 500, void 0);
   }
 };
-__name(AuthInvalidTokenResponseError, "AuthInvalidTokenResponseError");
 var AuthInvalidCredentialsError = class extends CustomAuthError {
+  static {
+    __name(this, "AuthInvalidCredentialsError");
+  }
   constructor(message) {
     super(message, "AuthInvalidCredentialsError", 400, void 0);
   }
 };
-__name(AuthInvalidCredentialsError, "AuthInvalidCredentialsError");
 var AuthImplicitGrantRedirectError = class extends CustomAuthError {
+  static {
+    __name(this, "AuthImplicitGrantRedirectError");
+  }
   constructor(message, details = null) {
     super(message, "AuthImplicitGrantRedirectError", 500, void 0);
     this.details = null;
@@ -15076,12 +15077,14 @@ var AuthImplicitGrantRedirectError = class extends CustomAuthError {
     return Object.assign(Object.assign({}, super.toJSON()), { details: this.details });
   }
 };
-__name(AuthImplicitGrantRedirectError, "AuthImplicitGrantRedirectError");
 function isAuthImplicitGrantRedirectError(error) {
   return isAuthError(error) && error.name === "AuthImplicitGrantRedirectError";
 }
 __name(isAuthImplicitGrantRedirectError, "isAuthImplicitGrantRedirectError");
 var AuthPKCEGrantCodeExchangeError = class extends CustomAuthError {
+  static {
+    __name(this, "AuthPKCEGrantCodeExchangeError");
+  }
   constructor(message, details = null) {
     super(message, "AuthPKCEGrantCodeExchangeError", 500, void 0);
     this.details = null;
@@ -15091,24 +15094,30 @@ var AuthPKCEGrantCodeExchangeError = class extends CustomAuthError {
     return Object.assign(Object.assign({}, super.toJSON()), { details: this.details });
   }
 };
-__name(AuthPKCEGrantCodeExchangeError, "AuthPKCEGrantCodeExchangeError");
 var AuthPKCECodeVerifierMissingError = class extends CustomAuthError {
+  static {
+    __name(this, "AuthPKCECodeVerifierMissingError");
+  }
   constructor() {
     super("PKCE code verifier not found in storage. This can happen if the auth flow was initiated in a different browser or device, or if the storage was cleared. For SSR frameworks (Next.js, SvelteKit, etc.), use @supabase/ssr on both the server and client to store the code verifier in cookies.", "AuthPKCECodeVerifierMissingError", 400, "pkce_code_verifier_not_found");
   }
 };
-__name(AuthPKCECodeVerifierMissingError, "AuthPKCECodeVerifierMissingError");
 var AuthRetryableFetchError = class extends CustomAuthError {
+  static {
+    __name(this, "AuthRetryableFetchError");
+  }
   constructor(message, status) {
     super(message, "AuthRetryableFetchError", status, void 0);
   }
 };
-__name(AuthRetryableFetchError, "AuthRetryableFetchError");
 function isAuthRetryableFetchError(error) {
   return isAuthError(error) && error.name === "AuthRetryableFetchError";
 }
 __name(isAuthRetryableFetchError, "isAuthRetryableFetchError");
 var AuthWeakPasswordError = class extends CustomAuthError {
+  static {
+    __name(this, "AuthWeakPasswordError");
+  }
   constructor(message, status, reasons) {
     super(message, "AuthWeakPasswordError", status, "weak_password");
     this.reasons = reasons;
@@ -15117,13 +15126,14 @@ var AuthWeakPasswordError = class extends CustomAuthError {
     return Object.assign(Object.assign({}, super.toJSON()), { reasons: this.reasons });
   }
 };
-__name(AuthWeakPasswordError, "AuthWeakPasswordError");
 var AuthInvalidJwtError = class extends CustomAuthError {
+  static {
+    __name(this, "AuthInvalidJwtError");
+  }
   constructor(message) {
     super(message, "AuthInvalidJwtError", 400, "invalid_jwt");
   }
 };
-__name(AuthInvalidJwtError, "AuthInvalidJwtError");
 
 // node_modules/@supabase/auth-js/dist/module/lib/base64url.js
 var TO_BASE64URL = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_".split("");
@@ -15303,7 +15313,7 @@ function expiresAt(expiresIn) {
 }
 __name(expiresAt, "expiresAt");
 function generateCallbackId() {
-  return Symbol("auth-callback");
+  return /* @__PURE__ */ Symbol("auth-callback");
 }
 __name(generateCallbackId, "generateCallbackId");
 var isBrowser = /* @__PURE__ */ __name(() => typeof window !== "undefined" && typeof document !== "undefined", "isBrowser");
@@ -15381,17 +15391,19 @@ var getItemAsync = /* @__PURE__ */ __name(async (storage, key) => {
 var removeItemAsync = /* @__PURE__ */ __name(async (storage, key) => {
   await storage.removeItem(key);
 }, "removeItemAsync");
-var Deferred = class {
+var Deferred = class _Deferred {
+  static {
+    __name(this, "Deferred");
+  }
   constructor() {
     ;
-    this.promise = new Deferred.promiseConstructor((res, rej) => {
+    this.promise = new _Deferred.promiseConstructor((res, rej) => {
       ;
       this.resolve = res;
       this.reject = rej;
     });
   }
 };
-__name(Deferred, "Deferred");
 Deferred.promiseConstructor = Promise;
 function decodeJWT(token) {
   const parts = token.split(".");
@@ -15556,7 +15568,7 @@ __name(assertPasskeyExperimentalEnabled, "assertPasskeyExperimentalEnabled");
 function userNotAvailableProxy() {
   const proxyTarget = {};
   return new Proxy(proxyTarget, {
-    get: (target, prop) => {
+    get: /* @__PURE__ */ __name((target, prop) => {
       if (prop === "__isUserNotAvailableProxy") {
         return true;
       }
@@ -15567,19 +15579,19 @@ function userNotAvailableProxy() {
         }
       }
       throw new Error(`@supabase/auth-js: client was created with userStorage option and there was no user stored in the user storage. Accessing the "${prop}" property of the session object is not supported. Please use getUser() instead.`);
-    },
-    set: (_target, prop) => {
+    }, "get"),
+    set: /* @__PURE__ */ __name((_target, prop) => {
       throw new Error(`@supabase/auth-js: client was created with userStorage option and there was no user stored in the user storage. Setting the "${prop}" property of the session object is not supported. Please use getUser() to fetch a user object you can manipulate.`);
-    },
-    deleteProperty: (_target, prop) => {
+    }, "set"),
+    deleteProperty: /* @__PURE__ */ __name((_target, prop) => {
       throw new Error(`@supabase/auth-js: client was created with userStorage option and there was no user stored in the user storage. Deleting the "${prop}" property of the session object is not supported. Please use getUser() to fetch a user object you can manipulate.`);
-    }
+    }, "deleteProperty")
   });
 }
 __name(userNotAvailableProxy, "userNotAvailableProxy");
 function insecureUserWarningProxy(user, suppressWarningRef) {
   return new Proxy(user, {
-    get: (target, prop, receiver) => {
+    get: /* @__PURE__ */ __name((target, prop, receiver) => {
       if (prop === "__isInsecureUserWarningProxy") {
         return true;
       }
@@ -15594,7 +15606,7 @@ function insecureUserWarningProxy(user, suppressWarningRef) {
         suppressWarningRef.value = true;
       }
       return Reflect.get(target, prop, receiver);
-    }
+    }, "get")
   });
 }
 __name(insecureUserWarningProxy, "insecureUserWarningProxy");
@@ -15768,6 +15780,9 @@ var SIGN_OUT_SCOPES = ["global", "local", "others"];
 
 // node_modules/@supabase/auth-js/dist/module/GoTrueAdminApi.js
 var GoTrueAdminApi = class {
+  static {
+    __name(this, "GoTrueAdminApi");
+  }
   _encodePathSegment(segment) {
     if (segment === "." || segment === "..") {
       throw new AuthError("Invalid path segment");
@@ -16516,9 +16531,9 @@ var GoTrueAdminApi = class {
     try {
       const { data, error } = await _request(this.fetch, "GET", `${this.url}/admin/users/${params.userId}/factors`, {
         headers: this.headers,
-        xform: (factors) => {
+        xform: /* @__PURE__ */ __name((factors) => {
           return { data: { factors }, error: null };
-        }
+        }, "xform")
       });
       return { data, error };
     } catch (error) {
@@ -16594,9 +16609,9 @@ var GoTrueAdminApi = class {
       return await _request(this.fetch, "POST", `${this.url}/admin/oauth/clients`, {
         body: params,
         headers: this.headers,
-        xform: (client) => {
+        xform: /* @__PURE__ */ __name((client) => {
           return { data: client, error: null };
-        }
+        }, "xform")
       });
     } catch (error) {
       if (isAuthError(error)) {
@@ -16616,9 +16631,9 @@ var GoTrueAdminApi = class {
       const encodedClientId = this._encodePathSegment(clientId);
       return await _request(this.fetch, "GET", `${this.url}/admin/oauth/clients/${encodedClientId}`, {
         headers: this.headers,
-        xform: (client) => {
+        xform: /* @__PURE__ */ __name((client) => {
           return { data: client, error: null };
-        }
+        }, "xform")
       });
     } catch (error) {
       if (isAuthError(error)) {
@@ -16639,9 +16654,9 @@ var GoTrueAdminApi = class {
       return await _request(this.fetch, "PUT", `${this.url}/admin/oauth/clients/${encodedClientId}`, {
         body: params,
         headers: this.headers,
-        xform: (client) => {
+        xform: /* @__PURE__ */ __name((client) => {
           return { data: client, error: null };
-        }
+        }, "xform")
       });
     } catch (error) {
       if (isAuthError(error)) {
@@ -16682,9 +16697,9 @@ var GoTrueAdminApi = class {
       const encodedClientId = this._encodePathSegment(clientId);
       return await _request(this.fetch, "POST", `${this.url}/admin/oauth/clients/${encodedClientId}/regenerate_secret`, {
         headers: this.headers,
-        xform: (client) => {
+        xform: /* @__PURE__ */ __name((client) => {
           return { data: client, error: null };
-        }
+        }, "xform")
       });
     } catch (error) {
       if (isAuthError(error)) {
@@ -16707,10 +16722,10 @@ var GoTrueAdminApi = class {
       return await _request(this.fetch, "GET", `${this.url}/admin/custom-providers`, {
         headers: this.headers,
         query,
-        xform: (data) => {
+        xform: /* @__PURE__ */ __name((data) => {
           var _a;
           return { data: { providers: (_a = data === null || data === void 0 ? void 0 : data.providers) !== null && _a !== void 0 ? _a : [] }, error: null };
-        }
+        }, "xform")
       });
     } catch (error) {
       if (isAuthError(error)) {
@@ -16735,9 +16750,9 @@ var GoTrueAdminApi = class {
       return await _request(this.fetch, "POST", `${this.url}/admin/custom-providers`, {
         body: params,
         headers: this.headers,
-        xform: (provider) => {
+        xform: /* @__PURE__ */ __name((provider) => {
           return { data: provider, error: null };
-        }
+        }, "xform")
       });
     } catch (error) {
       if (isAuthError(error)) {
@@ -16756,9 +16771,9 @@ var GoTrueAdminApi = class {
       const encodedIdentifier = this._encodePathSegment(identifier);
       return await _request(this.fetch, "GET", `${this.url}/admin/custom-providers/${encodedIdentifier}`, {
         headers: this.headers,
-        xform: (provider) => {
+        xform: /* @__PURE__ */ __name((provider) => {
           return { data: provider, error: null };
-        }
+        }, "xform")
       });
     } catch (error) {
       if (isAuthError(error)) {
@@ -16783,9 +16798,9 @@ var GoTrueAdminApi = class {
       return await _request(this.fetch, "PUT", `${this.url}/admin/custom-providers/${encodedIdentifier}`, {
         body: params,
         headers: this.headers,
-        xform: (provider) => {
+        xform: /* @__PURE__ */ __name((provider) => {
           return { data: provider, error: null };
-        }
+        }, "xform")
       });
     } catch (error) {
       if (isAuthError(error)) {
@@ -16825,7 +16840,7 @@ var GoTrueAdminApi = class {
     assertPasskeyExperimentalEnabled(this.experimental);
     validateUUID(params.userId);
     try {
-      return await _request(this.fetch, "GET", `${this.url}/admin/users/${params.userId}/passkeys`, { headers: this.headers, xform: (data) => ({ data, error: null }) });
+      return await _request(this.fetch, "GET", `${this.url}/admin/users/${params.userId}/passkeys`, { headers: this.headers, xform: /* @__PURE__ */ __name((data) => ({ data, error: null }), "xform") });
     } catch (error) {
       if (isAuthError(error)) {
         return { data: null, error };
@@ -16855,20 +16870,19 @@ var GoTrueAdminApi = class {
     }
   }
 };
-__name(GoTrueAdminApi, "GoTrueAdminApi");
 
 // node_modules/@supabase/auth-js/dist/module/lib/local-storage.js
 function memoryLocalStorageAdapter(store = {}) {
   return {
-    getItem: (key) => {
+    getItem: /* @__PURE__ */ __name((key) => {
       return store[key] || null;
-    },
-    setItem: (key, value) => {
+    }, "getItem"),
+    setItem: /* @__PURE__ */ __name((key, value) => {
       store[key] = value;
-    },
-    removeItem: (key) => {
+    }, "setItem"),
+    removeItem: /* @__PURE__ */ __name((key) => {
       delete store[key];
-    }
+    }, "removeItem")
   };
 }
 __name(memoryLocalStorageAdapter, "memoryLocalStorageAdapter");
@@ -16881,15 +16895,19 @@ var internals = {
   debug: !!(globalThis && supportsLocalStorage() && globalThis.localStorage && globalThis.localStorage.getItem("supabase.gotrue-js.locks.debug") === "true")
 };
 var LockAcquireTimeoutError = class extends Error {
+  static {
+    __name(this, "LockAcquireTimeoutError");
+  }
   constructor(message) {
     super(message);
     this.isAcquireTimeout = true;
   }
 };
-__name(LockAcquireTimeoutError, "LockAcquireTimeoutError");
 var NavigatorLockAcquireTimeoutError = class extends LockAcquireTimeoutError {
+  static {
+    __name(this, "NavigatorLockAcquireTimeoutError");
+  }
 };
-__name(NavigatorLockAcquireTimeoutError, "NavigatorLockAcquireTimeoutError");
 async function navigatorLock(name, acquireTimeout, fn) {
   if (internals.debug) {
     console.log("@supabase/gotrue-js: navigatorLock: acquire lock", name, acquireTimeout);
@@ -16994,9 +17012,9 @@ function polyfillGlobalThis() {
     return;
   try {
     Object.defineProperty(Object.prototype, "__magic__", {
-      get: function() {
+      get: /* @__PURE__ */ __name(function() {
         return this;
-      },
+      }, "get"),
       configurable: true
     });
     __magic__.globalThis = __magic__;
@@ -17083,6 +17101,9 @@ __name(createSiweMessage, "createSiweMessage");
 
 // node_modules/@supabase/auth-js/dist/module/lib/webauthn.errors.js
 var WebAuthnError = class extends Error {
+  static {
+    __name(this, "WebAuthnError");
+  }
   constructor({ message, code, cause, name }) {
     var _a;
     super(message, { cause });
@@ -17098,8 +17119,10 @@ var WebAuthnError = class extends Error {
     };
   }
 };
-__name(WebAuthnError, "WebAuthnError");
 var WebAuthnUnknownError = class extends WebAuthnError {
+  static {
+    __name(this, "WebAuthnUnknownError");
+  }
   constructor(message, originalError) {
     super({
       code: "ERROR_PASSTHROUGH_SEE_CAUSE_PROPERTY",
@@ -17110,7 +17133,6 @@ var WebAuthnUnknownError = class extends WebAuthnError {
     this.originalError = originalError;
   }
 };
-__name(WebAuthnUnknownError, "WebAuthnUnknownError");
 function identifyRegistrationError({ error, options }) {
   var _a, _b, _c;
   const { publicKey } = options;
@@ -17262,6 +17284,9 @@ __name(identifyAuthenticationError, "identifyAuthenticationError");
 
 // node_modules/@supabase/auth-js/dist/module/lib/webauthn.js
 var WebAuthnAbortService = class {
+  static {
+    __name(this, "WebAuthnAbortService");
+  }
   /**
    * Create an abort signal for a new WebAuthn operation.
    * Automatically cancels any existing operation.
@@ -17294,7 +17319,6 @@ var WebAuthnAbortService = class {
     }
   }
 };
-__name(WebAuthnAbortService, "WebAuthnAbortService");
 var webAuthnAbortService = new WebAuthnAbortService();
 function deserializeCredentialCreationOptions(options) {
   if (!options) {
@@ -17532,6 +17556,9 @@ function mergeCredentialRequestOptions(baseOptions, overrides) {
 }
 __name(mergeCredentialRequestOptions, "mergeCredentialRequestOptions");
 var WebAuthnApi = class {
+  static {
+    __name(this, "WebAuthnApi");
+  }
   constructor(client) {
     this.client = client;
     this.enroll = this._enroll.bind(this);
@@ -17794,7 +17821,6 @@ var WebAuthnApi = class {
     }
   }
 };
-__name(WebAuthnApi, "WebAuthnApi");
 
 // node_modules/@supabase/auth-js/dist/module/GoTrueClient.js
 polyfillGlobalThis();
@@ -17819,7 +17845,10 @@ async function lockNoOp(name, acquireTimeout, fn) {
 }
 __name(lockNoOp, "lockNoOp");
 var GLOBAL_JWKS = {};
-var GoTrueClient = class {
+var GoTrueClient = class _GoTrueClient {
+  static {
+    __name(this, "GoTrueClient");
+  }
   /**
    * The JWKS used for verifying asymmetric JWTs
    */
@@ -17878,8 +17907,8 @@ var GoTrueClient = class {
     this.logger = console.log;
     const settings = Object.assign(Object.assign({}, DEFAULT_OPTIONS2), options);
     this.storageKey = settings.storageKey;
-    this.instanceID = (_a = GoTrueClient.nextInstanceID[this.storageKey]) !== null && _a !== void 0 ? _a : 0;
-    GoTrueClient.nextInstanceID[this.storageKey] = this.instanceID + 1;
+    this.instanceID = (_a = _GoTrueClient.nextInstanceID[this.storageKey]) !== null && _a !== void 0 ? _a : 0;
+    _GoTrueClient.nextInstanceID[this.storageKey] = this.instanceID + 1;
     this.logDebugMessages = !!settings.debug;
     if (typeof settings.debug === "function") {
       this.logger = settings.debug;
@@ -21021,10 +21050,10 @@ var GoTrueClient = class {
     const subscription = {
       id,
       callback,
-      unsubscribe: () => {
+      unsubscribe: /* @__PURE__ */ __name(() => {
         this._debug("#unsubscribe()", "state change callback with id removed", id);
         this.stateChangeEmitters.delete(id);
-      }
+      }, "unsubscribe")
     };
     this._debug("#onAuthStateChange()", "registered callback with id", id);
     this.stateChangeEmitters.set(id, subscription);
@@ -22095,7 +22124,7 @@ var GoTrueClient = class {
         return await _request(this.fetch, "GET", `${this.url}/oauth/authorizations/${authorizationId}`, {
           headers: this.headers,
           jwt: session.access_token,
-          xform: (data) => ({ data, error: null })
+          xform: /* @__PURE__ */ __name((data) => ({ data, error: null }), "xform")
         });
       });
     } catch (error) {
@@ -22123,7 +22152,7 @@ var GoTrueClient = class {
           headers: this.headers,
           jwt: session.access_token,
           body: { action: "approve" },
-          xform: (data) => ({ data, error: null })
+          xform: /* @__PURE__ */ __name((data) => ({ data, error: null }), "xform")
         });
         if (response.data && response.data.redirect_url) {
           if (isBrowser() && !(options === null || options === void 0 ? void 0 : options.skipBrowserRedirect)) {
@@ -22157,7 +22186,7 @@ var GoTrueClient = class {
           headers: this.headers,
           jwt: session.access_token,
           body: { action: "deny" },
-          xform: (data) => ({ data, error: null })
+          xform: /* @__PURE__ */ __name((data) => ({ data, error: null }), "xform")
         });
         if (response.data && response.data.redirect_url) {
           if (isBrowser() && !(options === null || options === void 0 ? void 0 : options.skipBrowserRedirect)) {
@@ -22190,7 +22219,7 @@ var GoTrueClient = class {
         return await _request(this.fetch, "GET", `${this.url}/user/oauth/grants`, {
           headers: this.headers,
           jwt: session.access_token,
-          xform: (data) => ({ data, error: null })
+          xform: /* @__PURE__ */ __name((data) => ({ data, error: null }), "xform")
         });
       });
     } catch (error) {
@@ -22611,7 +22640,7 @@ var GoTrueClient = class {
         const { data, error } = await _request(this.fetch, "GET", `${this.url}/passkeys`, {
           headers: this.headers,
           jwt: session.access_token,
-          xform: (data2) => ({ data: data2, error: null })
+          xform: /* @__PURE__ */ __name((data2) => ({ data: data2, error: null }), "xform")
         });
         if (error) {
           return this._returnResult({ data: null, error });
@@ -22688,7 +22717,6 @@ var GoTrueClient = class {
     }
   }
 };
-__name(GoTrueClient, "GoTrueClient");
 GoTrueClient.nextInstanceID = {};
 var GoTrueClient_default = GoTrueClient;
 
@@ -22699,14 +22727,10 @@ var AuthClient_default = AuthClient;
 // node_modules/@supabase/supabase-js/dist/index.mjs
 var version4 = "2.106.2";
 var JS_ENV = "";
-if (typeof Deno !== "undefined")
-  JS_ENV = "deno";
-else if (typeof document !== "undefined")
-  JS_ENV = "web";
-else if (typeof navigator !== "undefined" && navigator.product === "ReactNative")
-  JS_ENV = "react-native";
-else
-  JS_ENV = "node";
+if (typeof Deno !== "undefined") JS_ENV = "deno";
+else if (typeof document !== "undefined") JS_ENV = "web";
+else if (typeof navigator !== "undefined" && navigator.product === "ReactNative") JS_ENV = "react-native";
+else JS_ENV = "node";
 var DEFAULT_HEADERS3 = { "X-Client-Info": `supabase-js-${JS_ENV}/${version4}` };
 var DEFAULT_GLOBAL_OPTIONS = { headers: DEFAULT_HEADERS3 };
 var DEFAULT_DB_OPTIONS = { schema: "public" };
@@ -22756,13 +22780,12 @@ __name(__awaiter2, "__awaiter");
 var otelModulePromise = null;
 var OTEL_PKG = "@opentelemetry/api";
 function loadOtel() {
-  if (otelModulePromise === null)
-    otelModulePromise = import(
-      /* webpackIgnore: true */
-      /* turbopackIgnore: true */
-      /* @vite-ignore */
-      OTEL_PKG
-    ).catch(() => null);
+  if (otelModulePromise === null) otelModulePromise = import(
+    /* webpackIgnore: true */
+    /* turbopackIgnore: true */
+    /* @vite-ignore */
+    OTEL_PKG
+  ).catch(() => null);
   return otelModulePromise;
 }
 __name(loadOtel, "loadOtel");
@@ -22770,13 +22793,11 @@ function extractTraceContext() {
   return __awaiter2(this, void 0, void 0, function* () {
     try {
       const otel = yield loadOtel();
-      if (!otel || !otel.propagation || !otel.context)
-        return null;
+      if (!otel || !otel.propagation || !otel.context) return null;
       const carrier = {};
       otel.propagation.inject(otel.context.active(), carrier);
       const traceparent = carrier["traceparent"];
-      if (!traceparent)
-        return null;
+      if (!traceparent) return null;
       return {
         traceparent,
         tracestate: carrier["tracestate"],
@@ -22789,19 +22810,14 @@ function extractTraceContext() {
 }
 __name(extractTraceContext, "extractTraceContext");
 function parseTraceParent(traceparent) {
-  if (!traceparent || typeof traceparent !== "string")
-    return null;
+  if (!traceparent || typeof traceparent !== "string") return null;
   const parts = traceparent.split("-");
-  if (parts.length !== 4)
-    return null;
+  if (parts.length !== 4) return null;
   const [version$1, traceId, parentId, traceFlags] = parts;
-  if (version$1.length !== 2 || traceId.length !== 32 || parentId.length !== 16 || traceFlags.length !== 2)
-    return null;
+  if (version$1.length !== 2 || traceId.length !== 32 || parentId.length !== 16 || traceFlags.length !== 2) return null;
   const hexRegex = /^[0-9a-f]+$/i;
-  if (!hexRegex.test(version$1) || !hexRegex.test(traceId) || !hexRegex.test(parentId) || !hexRegex.test(traceFlags))
-    return null;
-  if (traceId === "00000000000000000000000000000000" || parentId === "0000000000000000")
-    return null;
+  if (!hexRegex.test(version$1) || !hexRegex.test(traceId) || !hexRegex.test(parentId) || !hexRegex.test(traceFlags)) return null;
+  if (traceId === "00000000000000000000000000000000" || parentId === "0000000000000000") return null;
   return {
     version: version$1,
     traceId,
@@ -22812,43 +22828,34 @@ function parseTraceParent(traceparent) {
 }
 __name(parseTraceParent, "parseTraceParent");
 function shouldPropagateToTarget(targetUrl, targets) {
-  if (!targetUrl || !targets || targets.length === 0)
-    return false;
+  if (!targetUrl || !targets || targets.length === 0) return false;
   let url;
-  if (targetUrl instanceof URL)
-    url = targetUrl;
-  else
-    try {
-      url = new URL(targetUrl);
-    } catch (error) {
-      return false;
+  if (targetUrl instanceof URL) url = targetUrl;
+  else try {
+    url = new URL(targetUrl);
+  } catch (error) {
+    return false;
+  }
+  for (const target of targets) try {
+    if (typeof target === "string") {
+      if (matchStringTarget(url.hostname, target)) return true;
+    } else if (target instanceof RegExp) {
+      if (target.test(url.hostname)) return true;
+    } else if (typeof target === "function") {
+      if (target(url)) return true;
     }
-  for (const target of targets)
-    try {
-      if (typeof target === "string") {
-        if (matchStringTarget(url.hostname, target))
-          return true;
-      } else if (target instanceof RegExp) {
-        if (target.test(url.hostname))
-          return true;
-      } else if (typeof target === "function") {
-        if (target(url))
-          return true;
-      }
-    } catch (error) {
-      continue;
-    }
+  } catch (error) {
+    continue;
+  }
   return false;
 }
 __name(shouldPropagateToTarget, "shouldPropagateToTarget");
 function matchStringTarget(hostname, target) {
-  if (target === hostname)
-    return true;
+  if (target === hostname) return true;
   if (target.startsWith("*.")) {
     const domain = target.slice(2);
     if (hostname.endsWith(domain)) {
-      if (hostname === domain || hostname.endsWith("." + domain))
-        return true;
+      if (hostname === domain || hostname.endsWith("." + domain)) return true;
     }
   }
   return false;
@@ -22876,13 +22883,11 @@ function _typeof3(o) {
 }
 __name(_typeof3, "_typeof");
 function toPrimitive3(t, r) {
-  if ("object" != _typeof3(t) || !t)
-    return t;
+  if ("object" != _typeof3(t) || !t) return t;
   var e = t[Symbol.toPrimitive];
   if (void 0 !== e) {
     var i = e.call(t, r || "default");
-    if ("object" != _typeof3(i))
-      return i;
+    if ("object" != _typeof3(i)) return i;
     throw new TypeError("@@toPrimitive must return a primitive value.");
   }
   return ("string" === r ? String : Number)(t);
@@ -22926,8 +22931,7 @@ function _objectSpread23(e) {
 }
 __name(_objectSpread23, "_objectSpread2");
 var resolveFetch4 = /* @__PURE__ */ __name((customFetch) => {
-  if (customFetch)
-    return (...args) => customFetch(...args);
+  if (customFetch) return (...args) => customFetch(...args);
   return (...args) => fetch(...args);
 }, "resolveFetch");
 var resolveHeadersConstructor = /* @__PURE__ */ __name(() => {
@@ -22943,34 +22947,26 @@ var fetchWithAuth = /* @__PURE__ */ __name((supabaseKey, supabaseUrl, getAccessT
     var _await$getAccessToken;
     const accessToken = (_await$getAccessToken = await getAccessToken()) !== null && _await$getAccessToken !== void 0 ? _await$getAccessToken : supabaseKey;
     let headers = new HeadersConstructor(init === null || init === void 0 ? void 0 : init.headers);
-    if (!headers.has("apikey"))
-      headers.set("apikey", supabaseKey);
-    if (!headers.has("Authorization"))
-      headers.set("Authorization", `Bearer ${accessToken}`);
+    if (!headers.has("apikey")) headers.set("apikey", supabaseKey);
+    if (!headers.has("Authorization")) headers.set("Authorization", `Bearer ${accessToken}`);
     if (traceTargets) {
       const traceHeaders = await getTraceHeaders(input, traceTargets, respectSampling);
       if (traceHeaders) {
-        if (traceHeaders.traceparent && !headers.has("traceparent"))
-          headers.set("traceparent", traceHeaders.traceparent);
-        if (traceHeaders.tracestate && !headers.has("tracestate"))
-          headers.set("tracestate", traceHeaders.tracestate);
-        if (traceHeaders.baggage && !headers.has("baggage"))
-          headers.set("baggage", traceHeaders.baggage);
+        if (traceHeaders.traceparent && !headers.has("traceparent")) headers.set("traceparent", traceHeaders.traceparent);
+        if (traceHeaders.tracestate && !headers.has("tracestate")) headers.set("tracestate", traceHeaders.tracestate);
+        if (traceHeaders.baggage && !headers.has("baggage")) headers.set("baggage", traceHeaders.baggage);
       }
     }
     return fetch$1(input, _objectSpread23(_objectSpread23({}, init), {}, { headers }));
   };
 }, "fetchWithAuth");
 async function getTraceHeaders(input, targets, respectSampling) {
-  if (!shouldPropagateToTarget(typeof input === "string" ? input : input instanceof URL ? input : input.url, targets))
-    return null;
+  if (!shouldPropagateToTarget(typeof input === "string" ? input : input instanceof URL ? input : input.url, targets)) return null;
   const traceContext = await extractTraceContext();
-  if (!traceContext || !traceContext.traceparent)
-    return null;
+  if (!traceContext || !traceContext.traceparent) return null;
   if (respectSampling) {
     const parsed = parseTraceParent(traceContext.traceparent);
-    if (parsed && !parsed.isSampled)
-      return null;
+    if (parsed && !parsed.isSampled) return null;
   }
   return traceContext;
 }
@@ -22999,21 +22995,17 @@ function applySettingDefaults(options, defaults) {
       enabled: (_ref = (_tracePropagationOpti = tracePropagationOptions === null || tracePropagationOptions === void 0 ? void 0 : tracePropagationOptions.enabled) !== null && _tracePropagationOpti !== void 0 ? _tracePropagationOpti : DEFAULT_TRACE_PROPAGATION_OPTIONS$1 === null || DEFAULT_TRACE_PROPAGATION_OPTIONS$1 === void 0 ? void 0 : DEFAULT_TRACE_PROPAGATION_OPTIONS$1.enabled) !== null && _ref !== void 0 ? _ref : false,
       respectSamplingDecision: (_ref2 = (_tracePropagationOpti2 = tracePropagationOptions === null || tracePropagationOptions === void 0 ? void 0 : tracePropagationOptions.respectSamplingDecision) !== null && _tracePropagationOpti2 !== void 0 ? _tracePropagationOpti2 : DEFAULT_TRACE_PROPAGATION_OPTIONS$1 === null || DEFAULT_TRACE_PROPAGATION_OPTIONS$1 === void 0 ? void 0 : DEFAULT_TRACE_PROPAGATION_OPTIONS$1.respectSamplingDecision) !== null && _ref2 !== void 0 ? _ref2 : true
     },
-    accessToken: async () => ""
+    accessToken: /* @__PURE__ */ __name(async () => "", "accessToken")
   };
-  if (options.accessToken)
-    result.accessToken = options.accessToken;
-  else
-    delete result.accessToken;
+  if (options.accessToken) result.accessToken = options.accessToken;
+  else delete result.accessToken;
   return result;
 }
 __name(applySettingDefaults, "applySettingDefaults");
 function validateSupabaseUrl(supabaseUrl) {
   const trimmedUrl = supabaseUrl === null || supabaseUrl === void 0 ? void 0 : supabaseUrl.trim();
-  if (!trimmedUrl)
-    throw new Error("supabaseUrl is required.");
-  if (!trimmedUrl.match(/^https?:\/\//i))
-    throw new Error("Invalid supabaseUrl: Must be a valid HTTP or HTTPS URL.");
+  if (!trimmedUrl) throw new Error("supabaseUrl is required.");
+  if (!trimmedUrl.match(/^https?:\/\//i)) throw new Error("Invalid supabaseUrl: Must be a valid HTTP or HTTPS URL.");
   try {
     return new URL(ensureTrailingSlash(trimmedUrl));
   } catch (_unused) {
@@ -23021,12 +23013,18 @@ function validateSupabaseUrl(supabaseUrl) {
   }
 }
 __name(validateSupabaseUrl, "validateSupabaseUrl");
-var SupabaseAuthClient = /* @__PURE__ */ __name(class extends AuthClient_default {
+var SupabaseAuthClient = class extends AuthClient_default {
+  static {
+    __name(this, "SupabaseAuthClient");
+  }
   constructor(options) {
     super(options);
   }
-}, "SupabaseAuthClient");
-var SupabaseClient = /* @__PURE__ */ __name(class {
+};
+var SupabaseClient = class {
+  static {
+    __name(this, "SupabaseClient");
+  }
   /**
   * Create a new client for use in the browser.
   *
@@ -23243,8 +23241,7 @@ var SupabaseClient = /* @__PURE__ */ __name(class {
     this.supabaseUrl = supabaseUrl;
     this.supabaseKey = supabaseKey;
     const baseUrl = validateSupabaseUrl(supabaseUrl);
-    if (!supabaseKey)
-      throw new Error("supabaseKey is required.");
+    if (!supabaseKey) throw new Error("supabaseKey is required.");
     this.realtimeUrl = new URL("realtime/v1", baseUrl);
     this.realtimeUrl.protocol = this.realtimeUrl.protocol.replace("http", "ws");
     this.authUrl = new URL("auth/v1", baseUrl);
@@ -23267,9 +23264,9 @@ var SupabaseClient = /* @__PURE__ */ __name(class {
       this.auth = this._initSupabaseAuthClient((_settings$auth = settings.auth) !== null && _settings$auth !== void 0 ? _settings$auth : {}, this.headers, settings.global.fetch);
     } else {
       this.accessToken = settings.accessToken;
-      this.auth = new Proxy({}, { get: (_, prop) => {
+      this.auth = new Proxy({}, { get: /* @__PURE__ */ __name((_, prop) => {
         throw new Error(`@supabase/supabase-js: Supabase Client is configured with the accessToken option, accessing supabase.auth.${String(prop)} is not possible`);
-      } });
+      }, "get") });
     }
     this.fetch = fetchWithAuth(supabaseKey, supabaseUrl, this._getAccessToken.bind(this), settings.global.fetch, settings.tracePropagation);
     this.realtime = this._initRealtimeClient(_objectSpread23({
@@ -23277,8 +23274,7 @@ var SupabaseClient = /* @__PURE__ */ __name(class {
       accessToken: this._getAccessToken.bind(this),
       fetch: this.fetch
     }, settings.realtime));
-    if (this.accessToken)
-      Promise.resolve(this.accessToken()).then((token) => this.realtime.setAuth(token)).catch((e) => console.warn("Failed to set initial Realtime auth token:", e));
+    if (this.accessToken) Promise.resolve(this.accessToken()).then((token) => this.realtime.setAuth(token)).catch((e) => console.warn("Failed to set initial Realtime auth token:", e));
     this.rest = new PostgrestClient(new URL("rest/v1", baseUrl).href, {
       headers: this.headers,
       schema: settings.db.schema,
@@ -23287,8 +23283,7 @@ var SupabaseClient = /* @__PURE__ */ __name(class {
       urlLengthLimit: settings.db.urlLengthLimit
     });
     this.storage = new StorageClient(this.storageUrl.href, this.headers, this.fetch, options === null || options === void 0 ? void 0 : options.storage);
-    if (!settings.accessToken)
-      this._listenForAuthEvents();
+    if (!settings.accessToken) this._listenForAuthEvents();
   }
   /**
   * Supabase Functions allows you to deploy and invoke edge functions.
@@ -23409,8 +23404,7 @@ var SupabaseClient = /* @__PURE__ */ __name(class {
   async _getAccessToken() {
     var _this = this;
     var _data$session$access_, _data$session;
-    if (_this.accessToken)
-      return await _this.accessToken();
+    if (_this.accessToken) return await _this.accessToken();
     const { data } = await _this.auth.getSession();
     return (_data$session$access_ = (_data$session = data.session) === null || _data$session === void 0 ? void 0 : _data$session.access_token) !== null && _data$session$access_ !== void 0 ? _data$session$access_ : _this.supabaseKey;
   }
@@ -23453,32 +23447,26 @@ var SupabaseClient = /* @__PURE__ */ __name(class {
       this.realtime.setAuth(token);
     } else if (event === "SIGNED_OUT") {
       this.realtime.setAuth();
-      if (source == "STORAGE")
-        this.auth.signOut();
+      if (source == "STORAGE") this.auth.signOut();
       this.changedAccessToken = void 0;
     }
   }
-}, "SupabaseClient");
+};
 var createClient = /* @__PURE__ */ __name((supabaseUrl, supabaseKey, options) => {
   return new SupabaseClient(supabaseUrl, supabaseKey, options);
 }, "createClient");
 function shouldShowDeprecationWarning() {
-  if (typeof window !== "undefined")
-    return false;
+  if (typeof window !== "undefined") return false;
   const _process = globalThis["process"];
-  if (!_process)
-    return false;
+  if (!_process) return false;
   const processVersion = _process["version"];
-  if (processVersion === void 0 || processVersion === null)
-    return false;
+  if (processVersion === void 0 || processVersion === null) return false;
   const versionMatch = processVersion.match(/^v(\d+)\./);
-  if (!versionMatch)
-    return false;
+  if (!versionMatch) return false;
   return parseInt(versionMatch[1], 10) <= 18;
 }
 __name(shouldShowDeprecationWarning, "shouldShowDeprecationWarning");
-if (shouldShowDeprecationWarning())
-  console.warn("\u26A0\uFE0F  Node.js 18 and below are deprecated and will no longer be supported in future versions of @supabase/supabase-js. Please upgrade to Node.js 20 or later. For more information, visit: https://github.com/orgs/supabase/discussions/37217");
+if (shouldShowDeprecationWarning()) console.warn("\u26A0\uFE0F  Node.js 18 and below are deprecated and will no longer be supported in future versions of @supabase/supabase-js. Please upgrade to Node.js 20 or later. For more information, visit: https://github.com/orgs/supabase/discussions/37217");
 
 // src/index.ts
 var app = new Hono2();
@@ -23503,7 +23491,7 @@ var workerRateLimiter = /* @__PURE__ */ __name((limit, windowMs) => {
   };
 }, "workerRateLimiter");
 app.use("/*", cors({
-  origin: (origin, c) => {
+  origin: /* @__PURE__ */ __name((origin, c) => {
     const allowedOrigins = [
       "http://localhost:5173",
       "http://127.0.0.1:5173",
@@ -23513,7 +23501,7 @@ app.use("/*", cors({
       return origin;
     }
     return "http://localhost:5173";
-  },
+  }, "origin"),
   allowMethods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
   allowHeaders: ["Content-Type", "Authorization", "x-user-plan"],
   exposeHeaders: ["Content-Length"],
@@ -23633,7 +23621,7 @@ app.post("/api/send-email", workerRateLimiter(10, 60 * 1e3), async (c) => {
           "Authorization": `Bearer ${resendApiKey}`
         },
         body: JSON.stringify({
-          from: c.env.SENDER_EMAIL || "OmniFlow Onboarding <onboarding@resend.dev>",
+          from: c.env.SENDER_EMAIL || "OmniFlow Official <ominiflowofficial@gmail.com>",
           to: [to],
           subject,
           html: body
@@ -23733,7 +23721,7 @@ var jsonError = /* @__PURE__ */ __name(async (request, env, _ctx, middlewareCtx)
 }, "jsonError");
 var middleware_miniflare3_json_error_default = jsonError;
 
-// .wrangler/tmp/bundle-6jugEC/middleware-insertion-facade.js
+// .wrangler/tmp/bundle-fR0kuJ/middleware-insertion-facade.js
 var __INTERNAL_WRANGLER_MIDDLEWARE__ = [
   middleware_ensure_req_body_drained_default,
   middleware_miniflare3_json_error_default
@@ -23765,22 +23753,24 @@ function __facade_invoke__(request, env, ctx, dispatch, finalMiddleware) {
 }
 __name(__facade_invoke__, "__facade_invoke__");
 
-// .wrangler/tmp/bundle-6jugEC/middleware-loader.entry.ts
-var __Facade_ScheduledController__ = class {
+// .wrangler/tmp/bundle-fR0kuJ/middleware-loader.entry.ts
+var __Facade_ScheduledController__ = class ___Facade_ScheduledController__ {
   constructor(scheduledTime, cron, noRetry) {
     this.scheduledTime = scheduledTime;
     this.cron = cron;
     this.#noRetry = noRetry;
   }
+  static {
+    __name(this, "__Facade_ScheduledController__");
+  }
   #noRetry;
   noRetry() {
-    if (!(this instanceof __Facade_ScheduledController__)) {
+    if (!(this instanceof ___Facade_ScheduledController__)) {
       throw new TypeError("Illegal invocation");
     }
     this.#noRetry();
   }
 };
-__name(__Facade_ScheduledController__, "__Facade_ScheduledController__");
 function wrapExportedHandler(worker) {
   if (__INTERNAL_WRANGLER_MIDDLEWARE__ === void 0 || __INTERNAL_WRANGLER_MIDDLEWARE__.length === 0) {
     return worker;
@@ -23821,15 +23811,15 @@ function wrapWorkerEntrypoint(klass) {
     __facade_register__(middleware);
   }
   return class extends klass {
-    #fetchDispatcher = (request, env, ctx) => {
+    #fetchDispatcher = /* @__PURE__ */ __name((request, env, ctx) => {
       this.env = env;
       this.ctx = ctx;
       if (super.fetch === void 0) {
         throw new Error("Entrypoint class does not define a fetch() function.");
       }
       return super.fetch(request);
-    };
-    #dispatcher = (type, init) => {
+    }, "#fetchDispatcher");
+    #dispatcher = /* @__PURE__ */ __name((type, init) => {
       if (type === "scheduled" && super.scheduled !== void 0) {
         const controller = new __Facade_ScheduledController__(
           Date.now(),
@@ -23839,7 +23829,7 @@ function wrapWorkerEntrypoint(klass) {
         );
         return super.scheduled(controller);
       }
-    };
+    }, "#dispatcher");
     fetch(request) {
       return __facade_invoke__(
         request,

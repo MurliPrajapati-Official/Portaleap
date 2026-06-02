@@ -13,13 +13,13 @@ export default function About() {
       <div className="hero-stripe" style={{ paddingBottom: '64px' }}>
         <div className="glow-blue"></div>
         <div className="hero-content">
-          <span className="badge-pill" style={{ background: 'rgba(59, 158, 255, 0.1)', color: 'var(--accent-blue)', border: '1px solid rgba(59, 158, 255, 0.2)' }}>
+          <span className="badge-pill animate-slide-up" style={{ background: 'rgba(59, 158, 255, 0.1)', color: 'var(--accent-blue)', border: '1px solid rgba(59, 158, 255, 0.2)' }}>
             Our Story
           </span>
-          <h1 className="display-xxl" style={{ fontSize: 'clamp(36px, 5vw, 64px)' }}>
+          <h1 className="display-xxl animate-slide-up delay-1" style={{ fontSize: 'clamp(32px, 5vw, 56px)' }}>
             Built for agencies,<br />by an agency builder.
           </h1>
-          <p className="subtitle" style={{ maxWidth: '600px', margin: '0 auto', lineHeight: '1.6' }}>
+          <p className="subtitle animate-slide-up delay-2" style={{ maxWidth: '560px', margin: '0 auto', lineHeight: '1.65' }}>
             OmniFlow was born from a simple frustration — sending contracts and onboarding documents 
             should not take longer than the work itself.
           </p>
@@ -115,7 +115,7 @@ export default function About() {
           </div>
 
           {/* Before → After */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '24px' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '24px' }}>
             <div className="feature-card" style={{ borderColor: 'rgba(255, 32, 71, 0.2)' }}>
               <p className="caption font-medium" style={{ color: 'var(--accent-red)', textTransform: 'uppercase', letterSpacing: '1px', marginBottom: '16px' }}>
                 ❌ Before OmniFlow

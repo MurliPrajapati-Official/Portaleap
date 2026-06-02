@@ -381,7 +381,7 @@ export default function Signing() {
           <p className="subtitle text-center mt-sm">Please complete the required fields below.</p>
         </div>
 
-      <div className="scrollable-wrapper" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+      <div className="scrollable-wrapper" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'flex-start' }}>
         {totalPages > 1 && (
           <div style={{ display: 'flex', alignItems: 'center', gap: '16px', marginBottom: '16px', background: 'rgba(255,255,255,0.05)', padding: '8px 16px', borderRadius: '8px', border: '1px solid var(--hairline)' }}>
             <button 
@@ -403,7 +403,7 @@ export default function Signing() {
             </button>
           </div>
         )}
-        <div className="email-mockup" id="client-document" style={{ position: 'relative', width: '100%', maxWidth: docDimensions.width, aspectRatio: `${docDimensions.width} / ${docDimensions.height}`, background: 'white', margin: '10px auto 40px', color: 'black', overflow: 'hidden' }}>
+        <div className="email-mockup" id="client-document" style={{ position: 'relative', width: '100%', maxWidth: docDimensions.width, aspectRatio: `${docDimensions.width} / ${docDimensions.height}`, background: 'white', margin: '10px auto 40px', color: 'black', overflow: 'hidden', flexShrink: 0 }}>
           {document?.file_url ? (
 
             <PdfViewer 

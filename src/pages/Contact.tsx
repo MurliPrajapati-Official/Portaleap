@@ -25,7 +25,7 @@ export default function Contact() {
     <div className="page-section active" style={{ minHeight: '80vh', padding: 'var(--section) var(--xl)', position: 'relative' }}>
       <div className="glow-orange"></div>
       
-      <div style={{ maxWidth: '100%', margin: '0 auto', position: 'relative', zIndex: 2 }}>
+      <div style={{ maxWidth: '800px', margin: '0 auto', position: 'relative', zIndex: 2 }}>
         <div style={{ textAlign: 'center', marginBottom: 'var(--xxxl)' }}>
           <div style={{ 
             display: 'inline-flex', 
@@ -47,7 +47,7 @@ export default function Contact() {
           </p>
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '48px' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '36px' }}>
           {/* Contact Info */}
           <div>
             <h3 className="heading-sm mb-lg">Contact Information</h3>

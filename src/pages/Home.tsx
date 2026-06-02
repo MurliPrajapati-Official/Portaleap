@@ -336,15 +336,15 @@ export default function Home() {
 
   return (
     <section className="page-section active">
-      <div className="hero-stripe" style={{ paddingBottom: '32px' }}>
+      <div className="hero-stripe" style={{ paddingBottom: '24px' }}>
         <div className="glow-red"></div>
         <div className="hero-content">
-          <span className="badge-pill">v1.0 Now Live</span>
-          <h1 className="display-xxl">Client workflows<br />reimagined.</h1>
-          <p className="subtitle">
+          <span className="badge-pill animate-slide-up">v1.0 Now Live</span>
+          <h1 className="display-xxl animate-slide-up delay-1">Client workflows<br />reimagined.</h1>
+          <p className="subtitle animate-slide-up delay-2" style={{ maxWidth: '580px', margin: '0 auto' }}>
             The easiest client onboarding and document workflow platform for modern agencies and freelancers. Close clients faster with zero friction.
           </p>
-          <div className="hero-actions">
+          <div className="hero-actions animate-slide-up delay-3">
             <button className="button-primary" onClick={() => navigate('/dashboard')}>
               Start building workflows
             </button>
@@ -360,7 +360,7 @@ export default function Home() {
         </div>
 
         {/* Interactive App Dashboard Simulator */}
-        <div style={{ maxWidth: '100%', margin: '64px auto 0', position: 'relative', zIndex: 10 }}>
+        <div style={{ maxWidth: '960px', margin: '48px auto 0', position: 'relative', zIndex: 10 }}>
           {/* Glow behind the simulator */}
           <div style={{ position: 'absolute', inset: '-30px', background: 'radial-gradient(circle, rgba(255, 128, 31, 0.06) 0%, transparent 75%)', filter: 'blur(40px)', zIndex: -1, pointerEvents: 'none' }} />
           
@@ -410,7 +410,11 @@ export default function Home() {
               background: 'rgba(255,255,255,0.01)',
               borderBottom: '1px solid var(--hairline)',
               padding: '4px 16px',
-              flexWrap: 'wrap'
+              overflowX: 'auto',
+              WebkitOverflowScrolling: 'touch',
+              scrollbarWidth: 'none',
+              msOverflowStyle: 'none',
+              gap: '0'
             }}>
               {[
                 { id: 'builder', icon: '📝', label: '1. Agreement Builder' },
@@ -830,24 +834,29 @@ export default function Home() {
 
       <div id="features" className="section-padding">
         <div className="glow-blue"></div>
-        <div className="feature-grid">
+        <div style={{ textAlign: 'center', marginBottom: '48px', position: 'relative', zIndex: 2 }}>
+          <span className="badge-pill" style={{ background: 'rgba(59, 158, 255, 0.1)', color: 'var(--accent-blue)', border: '1px solid rgba(59, 158, 255, 0.2)' }}>Core Features</span>
+          <h2 className="display-xl" style={{ marginBottom: '12px' }}>Everything you need.</h2>
+          <p className="subtitle mute" style={{ fontSize: '18px', maxWidth: '520px', margin: '0 auto' }}>Built for speed, security, and simplicity — so you can focus on your clients.</p>
+        </div>
+        <div className="feature-grid" style={{ maxWidth: '960px', margin: '0 auto' }}>
           <div className="feature-card">
-            <h3 className="heading-md">Upload & Build</h3>
-            <p className="body-md">Drag and drop smart tags onto your agreements, intake forms, and contracts in seconds.</p>
+            <h3 className="heading-sm" style={{ marginBottom: '10px' }}>Upload & Build</h3>
+            <p className="body-sm mute" style={{ lineHeight: '1.65' }}>Drag and drop smart tags onto your agreements, intake forms, and contracts in seconds.</p>
           </div>
           <div className="feature-card">
-            <h3 className="heading-md">Secure Links</h3>
-            <p className="body-md">Send a simple URL. No complicated logins for your clients. Just tap, sign, and done.</p>
+            <h3 className="heading-sm" style={{ marginBottom: '10px' }}>Secure Links</h3>
+            <p className="body-sm mute" style={{ lineHeight: '1.65' }}>Send a simple URL. No complicated logins for your clients. Just tap, sign, and done.</p>
           </div>
           <div className="feature-card">
-            <h3 className="heading-md">Track & Export</h3>
-            <p className="body-md">Get notified immediately when a client views or signs. Export beautiful PDF records.</p>
+            <h3 className="heading-sm" style={{ marginBottom: '10px' }}>Track & Export</h3>
+            <p className="body-sm mute" style={{ lineHeight: '1.65' }}>Get notified immediately when a client views or signs. Export beautiful PDF records.</p>
           </div>
         </div>
       </div>
 
       {/* PRD Subscription Pricing Grid */}
-      <div id="pricing" className="section-padding" style={{ paddingTop: 0, paddingBottom: '96px', position: 'relative' }}>
+      <div id="pricing" className="section-padding" style={{ paddingTop: '48px', paddingBottom: '96px', position: 'relative' }}>
         <div className="glow-orange" style={{ top: '30%', width: '600px', height: '600px', pointerEvents: 'none' }}></div>
 
         <div style={{ textAlign: 'center', marginBottom: '40px', position: 'relative', zIndex: 2 }}>
@@ -893,7 +902,7 @@ export default function Home() {
           </span>
         </div>
 
-        <div className="feature-grid" style={{ zIndex: 2 }}>
+        <div className="feature-grid" style={{ zIndex: 2, maxWidth: '960px', margin: '0 auto' }}>
           {/* Free Plan */}
           <div className="feature-card" style={{ display: 'flex', flexDirection: 'column', height: '100%', justifyContent: 'space-between', background: 'rgba(10, 10, 12, 0.5)', backdropFilter: 'blur(10px)' }}>
             <div>
@@ -1027,7 +1036,7 @@ export default function Home() {
           </p>
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '24px', maxWidth: '100%', margin: '0 auto', position: 'relative', zIndex: 2 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '24px', maxWidth: '960px', margin: '0 auto', position: 'relative', zIndex: 2 }}>
           {[
             {
               quote: "We slashed our client onboarding cycle from 3 days to under 15 minutes. Our clients love how simple the e-signing process is—no registration, just click and tap.",
@@ -1104,7 +1113,7 @@ export default function Home() {
           </p>
         </div>
 
-        <div className="feature-grid" style={{ maxWidth: '100%', margin: '0 auto', zIndex: 2, position: 'relative' }}>
+        <div className="feature-grid" style={{ maxWidth: '960px', margin: '0 auto', zIndex: 2, position: 'relative' }}>
           {[
             { step: '01', icon: <Upload size={28} />, title: 'Upload Your Document', desc: 'Drag and drop any PDF — contracts, agreements, intake forms. Supports multi-page documents.', color: 'var(--accent-blue)' },
             { step: '02', icon: <Tag size={28} />, title: 'Add Smart Fields', desc: 'Drag signature, text, email, phone, checkbox, and date fields directly onto the document.', color: 'var(--accent-orange)' },
@@ -1137,7 +1146,7 @@ export default function Home() {
           </p>
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '20px', maxWidth: '100%', margin: '0 auto', position: 'relative', zIndex: 2 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '20px', maxWidth: '960px', margin: '0 auto', position: 'relative', zIndex: 2 }}>
           {[
             { icon: <Lock size={22} />, title: 'Bank-Grade Security', desc: 'End-to-end TLS encryption. Documents stored securely. No third-party data access.', color: 'var(--accent-blue)' },
             { icon: <Zap size={22} />, title: 'Lightning Fast', desc: 'Documents sent and signed in under 60 seconds. No downloads, no printing, no scanning.', color: 'var(--accent-orange)' },
@@ -1211,7 +1220,7 @@ export default function Home() {
 
       {/* ============ SECURITY TRUST STRIP ============ */}
       <div style={{
-        maxWidth: '100%', margin: '0 auto', padding: '0 var(--xl) 64px',
+        maxWidth: '960px', margin: '0 auto', padding: '0 var(--xl) 64px',
         position: 'relative', zIndex: 2
       }}>
         <div style={{

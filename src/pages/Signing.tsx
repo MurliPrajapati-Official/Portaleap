@@ -376,8 +376,9 @@ export default function Signing() {
             </button>
           </div>
         )}
-        <div className="email-mockup" id="client-document" style={{ position: 'relative', width: docDimensions.width, height: docDimensions.height, background: 'white', margin: '10px auto 40px', color: 'black', overflow: 'hidden' }}>
+        <div className="email-mockup" id="client-document" style={{ position: 'relative', width: '100%', maxWidth: docDimensions.width, aspectRatio: `${docDimensions.width} / ${docDimensions.height}`, background: 'white', margin: '10px auto 40px', color: 'black', overflow: 'hidden' }}>
           {document?.file_url ? (
+
             <PdfViewer 
               url={document.file_url} 
               pageNumber={currentPage} 
@@ -426,7 +427,7 @@ export default function Signing() {
             </div>
           )}
 
-          {tags.filter(tag => tag.page === currentPage || tag.page === undefined).map(tag => {
+          {tags.filter(tag => (tag.page || 1) === currentPage).map(tag => {
             const pctLeft = `${(tag.x / docDimensions.width) * 100}%`;
             const pctTop = `${(tag.y / docDimensions.height) * 100}%`;
             const pctWidth = `${(tag.width / docDimensions.width) * 100}%`;

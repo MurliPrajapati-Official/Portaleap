@@ -1053,7 +1053,7 @@ export default function Builder() {
               </div>
             )}
 
-            {tags.filter(tag => tag.page === currentPage || tag.page === undefined).map(tag => {
+            {tags.filter(tag => (tag.page || 1) === currentPage).map(tag => {
               const isBeingDragged = draggedTagId === tag.id;
               const isSelected = selectedTagId === tag.id;
               

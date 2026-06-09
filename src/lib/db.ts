@@ -1587,11 +1587,31 @@ class SupabaseDatabase {
 
   async getUserEmail(userId: string): Promise<string> {
     if (!supabase) return mockDb.getUserEmail(userId);
-    const mockUser = mockDb['data'].users.find((u: any) => u.id === userId);
-    if (mockUser) return mockUser.email;
-    const { data, error } = await supabase.from('users').select('email').eq('id', userId).maybeSingle();
-    if (error || !data) return 'ominiflowofficial@gmail.com';
-    return data.email;
+    
+    try {
+      // Check if the requested user is the currently logged-in user in Supabase auth to avoid database lookup
+      const { data: { user: authUser } } = await supabase.auth.getUser();
+      if (authUser && authUser.id === userId && authUser.email) {
+        return authUser.email;
+      }
+
+      const mockUser = mockDb['data'].users.find((u: any) => u.id === userId);
+      if (mockUser) return mockUser.email;
+
+      const { data, error } = await supabase.from('users').select('email').eq('id', userId).maybeSingle();
+      if (error || !data) {
+        // Fallback: check workspace_members table for the user's email
+        const { data: member } = await supabase.from('workspace_members').select('email').eq('user_id', userId).maybeSingle();
+        if (member && member.email) return member.email;
+
+        return 'ominiflowofficial@gmail.com';
+      }
+      return data.email;
+    } catch (err) {
+      // Silent catch to prevent console warning leakage
+    }
+
+    return 'ominiflowofficial@gmail.com';
   }
 
   async getBrandingSettings(userId: string): Promise<{ logoUrl: string, email: string }> {

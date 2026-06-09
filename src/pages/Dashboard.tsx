@@ -634,7 +634,12 @@ export default function Dashboard() {
             </div>
           </div>
           
-          <button className="sidebar-toggle-btn" onClick={toggleSidebar} title={isSidebarCollapsed ? "Expand Sidebar" : "Collapse Sidebar"}>
+          <button
+            className="sidebar-toggle-btn"
+            onClick={toggleSidebar}
+            title={isSidebarCollapsed ? "Expand Sidebar" : "Collapse Sidebar"}
+            aria-label={isSidebarCollapsed ? "Expand dashboard sidebar" : "Collapse dashboard sidebar"}
+          >
             {isSidebarCollapsed ? <ChevronRight size={16} /> : <ChevronLeft size={16} />}
           </button>
         </div>
@@ -810,8 +815,12 @@ export default function Dashboard() {
       <div className="dashboard-workspace-main">
         {/* Sticky Header Bar */}
         <header className="dashboard-workspace-header">
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-            <button className="mobile-hamburger-btn" onClick={() => setIsMobileSidebarOpen(true)}>
+          <div className="dashboard-header-title">
+            <button
+              className="mobile-hamburger-btn"
+              onClick={() => setIsMobileSidebarOpen(true)}
+              aria-label="Open dashboard navigation"
+            >
               <Menu size={20} />
             </button>
              <h2 className="heading-sm" style={{ margin: 0, display: 'flex', alignItems: 'center', gap: '10px', fontSize: '17px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }}>
@@ -826,7 +835,7 @@ export default function Dashboard() {
           </div>
 
           {/* Dynamic document usage progress bar */}
-          <div style={{
+          <div className="dashboard-plan-usage" style={{
             background: 'rgba(255, 255, 255, 0.01)',
             border: '1px solid var(--hairline)',
             borderRadius: '10px',
@@ -881,14 +890,14 @@ export default function Dashboard() {
         </header>
 
         {/* Scrollable Viewport Content */}
-        <div style={{ flex: 1, padding: '32px 0 var(--section)', overflowY: 'auto', overflowX: 'hidden' }}>
-          <div style={{ maxWidth: '100%', margin: '0 auto', padding: '0 var(--xl)', overflowX: 'hidden' }}>
+        <div className="dashboard-scroll-area">
+          <div className="dashboard-content-shell">
 
             {/* Subscription Request Status Banners */}
             {myRequests.map(req => {
               if (req.status === 'Pending') {
                 return (
-                  <div key={req.id} style={{
+                  <div key={req.id} className="dashboard-status-banner" style={{
                     background: 'rgba(255, 128, 31, 0.04)',
                     border: '1px solid rgba(255, 128, 31, 0.2)',
                     borderRadius: '8px',
@@ -930,7 +939,7 @@ export default function Dashboard() {
               }
               if (req.status === 'Rejected') {
                 return (
-                  <div key={req.id} style={{
+                  <div key={req.id} className="dashboard-status-banner dashboard-status-banner-actions" style={{
                     background: 'rgba(255, 32, 71, 0.04)',
                     border: '1px solid rgba(255, 32, 71, 0.2)',
                     borderRadius: '8px',
@@ -1027,7 +1036,7 @@ export default function Dashboard() {
                 style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', position: 'relative' }}
               >
                 <div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '12px' }}>
+                  <div className="document-card-header">
                     <h3 className="heading-sm" style={{ display: 'flex', alignItems: 'center', gap: '8px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '70%' }}>
                       <FileText size={18} style={{ flexShrink: 0 }} /> {doc.title}
                     </h3>
@@ -1045,8 +1054,8 @@ export default function Dashboard() {
                   <p className="caption mute mt-xs">Created: {new Date(doc.created_at).toLocaleDateString()}</p>
                 </div>
 
-                <div className="mt-md" style={{ display: 'flex', gap: '8px', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap' }}>
-                  <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                <div className="document-card-actions mt-md">
+                  <div className="document-card-button-group">
                     {isOwner ? (
                       <>
                         {doc.status === 'Signed' && (
@@ -1055,7 +1064,7 @@ export default function Dashboard() {
                           </button>
                         )}
                         {doc.status === 'Sent' && (
-                          <div style={{ display: 'flex', gap: '8px' }} onClick={(e) => e.stopPropagation()}>
+                          <div className="document-card-button-group" onClick={(e) => e.stopPropagation()}>
                             <button className="button-outline" style={{ height: '38px', fontSize: '13px', padding: '0 12px' }} onClick={(e) => { e.stopPropagation(); navigate(`/builder/${doc.id}`); }}>
                               <Clock size={14} style={{ marginRight: '4px' }} /> Edit
                             </button>
@@ -1126,9 +1135,9 @@ export default function Dashboard() {
 {/* 3. TEAM MEMBERS TAB */ }
 {
   activeTab === 'team' && (
-    <div style={{ maxWidth: '100%', margin: '0 auto', padding: '0 var(--xl) var(--section)', animation: 'fadeIn 0.25s ease-out' }}>
+    <div className="dashboard-tab-panel">
       {currentPlan === 'Free' && (
-        <div style={{
+        <div className="dashboard-upgrade-banner" style={{
           background: 'rgba(255, 128, 31, 0.03)',
           border: '1px solid rgba(255, 128, 31, 0.15)',
           borderRadius: '8px',
@@ -1172,7 +1181,7 @@ export default function Dashboard() {
         </div>
       )}
 
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
+      <div className="dashboard-section-toolbar">
         <div>
           <h3 className="heading-sm">Agency Roster</h3>
           {currentPlan !== 'Free' && (
@@ -1206,8 +1215,8 @@ export default function Dashboard() {
         </button>
       </div>
 
-      <div className="scrollable-wrapper" style={{ background: 'var(--surface-card)', borderRadius: 'var(--rounded-lg)', border: '1px solid var(--hairline)', opacity: currentPlan === 'Free' ? 0.65 : 1 }}>
-        <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
+      <div className="scrollable-wrapper dashboard-table-scroll" style={{ background: 'var(--surface-card)', borderRadius: 'var(--rounded-lg)', border: '1px solid var(--hairline)', opacity: currentPlan === 'Free' ? 0.65 : 1 }}>
+        <table className="dashboard-data-table" style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
           <thead>
             <tr style={{ borderBottom: '1px solid var(--hairline-strong)', background: 'rgba(255,255,255,0.01)' }}>
               <th style={{ padding: '16px 20px', fontSize: '12px', color: 'var(--mute)', fontWeight: 600 }}>NAME</th>
@@ -1290,7 +1299,7 @@ export default function Dashboard() {
 {/* 4. ACTIVITY LOGS TAB */ }
 {
   activeTab === 'activity' && (
-    <div style={{ maxWidth: '100%', margin: '0 auto', padding: '0 var(--xl) var(--section)', animation: 'fadeIn 0.25s ease-out' }}>
+    <div className="dashboard-tab-panel">
       
       {(currentPlan === 'Free' || currentPlan === 'Starter') ? (
         <div style={{
@@ -1731,7 +1740,7 @@ export default function Dashboard() {
 {/* 5. CUSTOM BRANDING TAB */}
 {
   activeTab === 'branding' && (
-    <div style={{ maxWidth: '100%', margin: '0 auto', padding: '0 var(--xl) var(--section)', animation: 'fadeIn 0.25s ease-out' }}>
+    <div className="dashboard-tab-panel">
       <h3 className="heading-sm mb-lg">Custom Branding</h3>
 
       {currentPlan === 'Free' ? (
@@ -1984,12 +1993,12 @@ export default function Dashboard() {
 
     {/* 6. UPI APPROVALS TAB */}
     {activeTab === 'approvals' && (
-        <div style={{ maxWidth: '100%', margin: '0 auto', padding: '0 var(--xl) var(--section)', animation: 'fadeIn 0.25s ease-out' }}>
+        <div className="dashboard-tab-panel">
           <h3 className="heading-sm mb-xs">👑 Manual UPI Approvals Queue</h3>
           <p className="caption mute mb-lg">Verify incoming UTR/transaction numbers in your bank statements, then approve corresponding plan upgrades.</p>
 
-          <div style={{ background: 'var(--surface-card)', borderRadius: 'var(--rounded-lg)', border: '1px solid var(--hairline)', overflow: 'hidden' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
+          <div className="dashboard-table-scroll" style={{ background: 'var(--surface-card)', borderRadius: 'var(--rounded-lg)', border: '1px solid var(--hairline)', overflow: 'hidden' }}>
+            <table className="dashboard-data-table dashboard-approvals-table" style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
               <thead>
                 <tr style={{ borderBottom: '1px solid var(--hairline-strong)', background: 'rgba(255,255,255,0.01)' }}>
                   <th style={{ padding: '16px 20px', fontSize: '12px', color: 'var(--mute)', fontWeight: 600 }}>USER EMAIL</th>
@@ -2068,7 +2077,7 @@ export default function Dashboard() {
 
       {/* 7. PROFILE & SECURITY TAB */}
       {activeTab === 'profile' && (
-        <div style={{ maxWidth: '100%', margin: '0 auto', padding: '0 var(--xl) var(--section)', animation: 'fadeIn 0.25s ease-out' }}>
+        <div className="dashboard-tab-panel">
           <h3 className="heading-sm mb-lg">Profile & Security</h3>
 
           <div className="two-column-responsive-grid" style={{ gap: '32px' }}>

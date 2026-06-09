@@ -18,11 +18,35 @@ export default function Join() {
   const [isLoading, setIsLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
+  const [alertConfig, setAlertConfig] = useState<{ show: boolean; title: string; message: string; type: 'success' | 'error' | 'warning' | 'info'; onConfirm?: () => void; isConfirm?: boolean } | null>(null);
+
+  const showAlert = (message: string, type: 'success' | 'error' | 'warning' | 'info' = 'info', title: string = 'Notice') => {
+    setAlertConfig({ show: true, title, message, type });
+  };
+
+  useEffect(() => {
+    if (alertConfig && alertConfig.show) {
+      document.body.style.overflow = 'hidden';
+      const handleKeyDown = (e: KeyboardEvent) => {
+        if (e.key === 'Escape') setAlertConfig(null);
+      };
+      window.addEventListener('keydown', handleKeyDown);
+      return () => {
+        window.removeEventListener('keydown', handleKeyDown);
+        document.body.style.overflow = '';
+      };
+    }
+  }, [alertConfig]);
 
   useEffect(() => {
     if (!email) {
-      alert("Invalid or missing invitation link.");
-      navigate('/');
+      setAlertConfig({
+        show: true,
+        title: "Invalid Link",
+        message: "Invalid or missing invitation link.",
+        type: "error",
+        onConfirm: () => navigate('/')
+      });
       return;
     }
 
@@ -256,6 +280,37 @@ export default function Join() {
           </button>
         </form>
       </div>
+
+      {alertConfig && alertConfig.show && (
+        <div className="modal-overlay" style={{ background: 'rgba(0,0,0,0.85)', backdropFilter: 'blur(12px)', zIndex: 99999 }} onClick={() => setAlertConfig(null)}>
+          <div
+            className="modal-card" 
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="alert-dialog-title"
+            style={{ maxWidth: '400px', padding: '32px', textAlign: 'center', position: 'relative', background: 'rgba(10, 10, 12, 0.95)', border: '1px solid rgba(255, 255, 255, 0.08)' }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h3 id="alert-dialog-title" className="heading-md" style={{ marginBottom: '12px', color: alertConfig.type === 'error' ? 'var(--accent-red)' : alertConfig.type === 'success' ? 'var(--accent-green)' : 'var(--ink)' }}>{alertConfig.title}</h3>
+            <p className="body-sm mute" style={{ marginBottom: '24px', lineHeight: '1.6' }}>{alertConfig.message}</p>
+            <div style={{ display: 'flex', gap: '12px', justifyContent: 'center' }}>
+              {alertConfig.isConfirm && (
+                <button className="button-ghost" onClick={() => setAlertConfig(null)} style={{ height: '38px', padding: '0 16px' }}>Cancel</button>
+              )}
+              <button 
+                className="button-primary" 
+                onClick={() => {
+                  if (alertConfig.onConfirm) alertConfig.onConfirm();
+                  setAlertConfig(null);
+                }}
+                style={{ height: '38px', padding: '0 20px', background: alertConfig.type === 'error' ? 'var(--accent-red)' : undefined, color: alertConfig.type === 'error' ? 'white' : undefined }}
+              >
+                {alertConfig.isConfirm ? 'Confirm' : 'OK'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </section>
   );
 }

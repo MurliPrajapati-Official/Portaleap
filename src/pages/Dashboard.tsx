@@ -61,6 +61,17 @@ export default function Dashboard() {
   // Multi-link Modal
   const [multiLinkModal, setMultiLinkModal] = useState<{ show: boolean, links: {name: string, url: string}[] }>({ show: false, links: [] });
 
+  const [alertConfig, setAlertConfig] = useState<{ show: boolean; title: string; message: string; type: 'success' | 'error' | 'warning' | 'info'; onConfirm?: () => void; isConfirm?: boolean } | null>(null);
+
+  const showAlert = (message: string, type: 'success' | 'error' | 'warning' | 'info' = 'info', title = 'Notification') => {
+    setAlertConfig({ show: true, title, message, type });
+  };
+
+  const showConfirm = (message: string, onConfirm: () => void, title = 'Confirm Action') => {
+    setAlertConfig({ show: true, title, message, type: 'warning', isConfirm: true, onConfirm });
+  };
+
+
   const toggleSidebar = () => {
     setIsSidebarCollapsed(prev => {
       const next = !prev;
@@ -148,6 +159,30 @@ export default function Dashboard() {
   const [isCreatingWorkspace, setIsCreatingWorkspace] = useState(false);
   const [createWorkspaceError, setCreateWorkspaceError] = useState<string | null>(null);
 
+  useEffect(() => {
+    const isAnyModalOpen = showInviteModal || showUpgradeModal || showCreateWorkspaceModal || multiLinkModal.show || (alertConfig && alertConfig.show);
+    if (isAnyModalOpen) {
+      document.body.style.overflow = 'hidden';
+    } else {
+      document.body.style.overflow = '';
+    }
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if (showInviteModal) { setShowInviteModal(false); setInviteStep('form'); }
+        if (showUpgradeModal) setShowUpgradeModal(false);
+        if (showCreateWorkspaceModal) { setShowCreateWorkspaceModal(false); setNewWorkspaceName(''); setCreateWorkspaceError(null); }
+        if (multiLinkModal.show) setMultiLinkModal({ show: false, links: [] });
+        if (alertConfig?.show) setAlertConfig(null);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      document.body.style.overflow = '';
+    };
+  }, [showInviteModal, showUpgradeModal, showCreateWorkspaceModal, multiLinkModal.show, alertConfig]);
+
   const handlePasswordChange = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsUpdatingPassword(true);
@@ -203,24 +238,26 @@ export default function Dashboard() {
       return;
     }
 
-    if (!window.confirm("CRITICAL WARNING: Are you absolutely certain you want to delete your account? All workspaces, templates, team records, documents, and logs will be permanently deleted! This action is irreversible.")) {
-      return;
-    }
-
-    setIsDeletingAccount(true);
-    setDeleteError(null);
-
-    try {
-      await db.deleteAccount(currentUser.id);
-      alert("Your account and all associated data have been permanently purged. Redirecting you to home page.");
-      navigate('/');
-      window.location.reload();
-    } catch (err: any) {
-      console.error(err);
-      setDeleteError(err.message || "Failed to delete account. Please try again.");
-    } finally {
-      setIsDeletingAccount(false);
-    }
+    showConfirm(
+      "CRITICAL WARNING: Are you absolutely certain you want to delete your account? All workspaces, templates, team records, documents, and logs will be permanently deleted! This action is irreversible.",
+      async () => {
+        setIsDeletingAccount(true);
+        setDeleteError(null);
+        try {
+          await db.deleteAccount(currentUser.id);
+          showAlert("Your account and all associated data have been permanently purged. Redirecting you to home page.", "info", "Account Deleted");
+          setTimeout(() => {
+            handleLogout();
+          }, 3000);
+        } catch (err: any) {
+          console.error(err);
+          setDeleteError(err.message || "Failed to purge account data.");
+        } finally {
+          setIsDeletingAccount(false);
+        }
+      },
+      "Critical Warning"
+    );
   };
 
   const loadData = useCallback(async () => {
@@ -356,35 +393,33 @@ export default function Dashboard() {
             type: 'document'
           });
           setActivities(prev => [newLog, ...prev]);
-          alert("Client signing link copied to clipboard!");
+          showAlert("Client signing link copied to clipboard!", "success");
         } else {
           setMultiLinkModal({ show: true, links: generatedUrls });
         }
       } else {
-        alert("No recipient found for this document.");
+        showAlert("No recipient found for this document.", "error");
       }
     } catch (err) {
       console.error(err);
-      alert("Failed to copy signing link.");
+      showAlert("Failed to copy signing link.", "error");
     }
   };
 
-  const deleteDocument = async (docId: string) => {
-    if (!window.confirm("Are you sure you want to delete this document?")) return;
-    try {
-      await db.deleteDocument(docId);
-      setDocs(prev => prev.filter(d => d.id !== docId));
-
-
-
-      const newLog = await db.addActivityLog({
-        event: `Draft document deleted from active repository`,
-        type: 'document'
-      });
-      setActivities(prev => [newLog, ...prev]);
-    } catch (err) {
-      console.error(err);
-    }
+  const handleDeleteDoc = async (docId: string) => {
+    showConfirm("Are you sure you want to delete this document?", async () => {
+      try {
+        await db.deleteDocument(docId);
+        setDocs(prev => prev.filter(d => d.id !== docId));
+        const newLog = await db.addActivityLog({
+          event: `Draft document deleted from active repository`,
+          type: 'document'
+        });
+        setActivities(prev => [newLog, ...prev]);
+      } catch (err) {
+        console.error(err);
+      }
+    }, "Delete Document");
   };
 
   const onDrop = useCallback(async (acceptedFiles: File[]) => {
@@ -395,7 +430,7 @@ export default function Dashboard() {
     try {
       const user = await db.getUser();
       if (!user) {
-        alert("Please log in first");
+        showAlert("Please log in first", "error");
         setIsUploading(false);
         return;
       }
@@ -403,7 +438,7 @@ export default function Dashboard() {
       // Client-side extension check
       const ext = file.name.substring(file.name.lastIndexOf('.')).toLowerCase();
       if (ext !== '.pdf') {
-        alert("Invalid file type. Only PDF files are allowed.");
+        showAlert("Invalid file type. Only PDF files are allowed.", "error");
         setIsUploading(false);
         return;
       }
@@ -412,7 +447,7 @@ export default function Dashboard() {
       const plan = await db.getUserPlan(user.id);
       const maxAllowedSize = plan === 'Free' ? 10 * 1024 * 1024 : 50 * 1024 * 1024;
       if (file.size > maxAllowedSize) {
-        alert(`File size exceeds limit. Max allowed for the ${plan} plan is ${maxAllowedSize / (1024 * 1024)}MB.`);
+        showAlert(`File size exceeds limit. Max allowed for the ${plan} plan is ${maxAllowedSize / (1024 * 1024)}MB.`, "error");
         setIsUploading(false);
         return;
       }
@@ -424,7 +459,7 @@ export default function Dashboard() {
       const maxPages = plan === 'Free' ? 10 : 20;
 
       if (numPages > maxPages) {
-        alert(`Page limit exceeded. Max allowed pages for the ${plan} plan is ${maxPages}. This document has ${numPages} pages.`);
+        showAlert(`Page limit exceeded. Max allowed pages for the ${plan} plan is ${maxPages}. This document has ${numPages} pages.`, "error");
         setIsUploading(false);
         return;
       }
@@ -443,7 +478,7 @@ export default function Dashboard() {
       navigate(`/builder/${doc.id}`);
     } catch (err: any) {
       console.error(err);
-      alert(`Failed to upload document: ${err.message || String(err)}`);
+      showAlert(`Failed to upload document: ${err.message || String(err)}`, "error");
     } finally {
       setIsUploading(false);
     }
@@ -466,7 +501,7 @@ export default function Dashboard() {
       setBrandingLogo(url);
     } catch (err: any) {
       console.error(err);
-      alert("Failed to upload logo: " + err.message);
+      showAlert("Failed to upload logo: " + err.message, "error");
     } finally {
       setIsUploadingLogo(false);
     }
@@ -493,7 +528,7 @@ export default function Dashboard() {
     try {
       const user = await db.getUser();
       if (!user) {
-        alert("Please log in to use templates");
+        showAlert("Please log in to use templates", "error");
         return;
       }
 
@@ -516,7 +551,7 @@ export default function Dashboard() {
       navigate(`/builder/${doc.id}`);
     } catch (err: any) {
       console.error(err);
-      alert("Failed to clone contract template: " + err.message);
+      showAlert("Failed to clone contract template: " + err.message, "error");
     }
   };
 
@@ -524,7 +559,7 @@ export default function Dashboard() {
   const handleInviteSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (currentPlan === 'Free') {
-      alert("You cannot add team members on the Free plan. Please upgrade your subscription.");
+      showAlert("You cannot add team members on the Free plan. Please upgrade your subscription.", "error");
       return;
     }
     
@@ -532,12 +567,12 @@ export default function Dashboard() {
     const maxMembers = currentPlan === 'Starter' ? 1 : currentPlan === 'Agency' ? 5 : currentPlan === 'Business' ? 10 : 0;
     
     if (currentMemberCount >= maxMembers) {
-      alert(`Roster Limit Reached: Your current plan (${currentPlan}) only allows up to ${maxMembers} team member(s). Please upgrade your subscription to add more colleagues.`);
+      showAlert(`Roster Limit Reached: Your current plan (${currentPlan}) only allows up to ${maxMembers} team member(s). Please upgrade your subscription to add more colleagues.`, "warning");
       return;
     }
 
     if (!inviteEmail) {
-      alert("Please fill in email address.");
+      showAlert("Please fill in email address.", "error");
       return;
     }
 
@@ -846,8 +881,8 @@ export default function Dashboard() {
         </header>
 
         {/* Scrollable Viewport Content */}
-        <div style={{ flex: 1, padding: '32px 0 var(--section)', overflowY: 'auto' }}>
-          <div style={{ maxWidth: '100%', margin: '0 auto', padding: '0 var(--xl)' }}>
+        <div style={{ flex: 1, padding: '32px 0 var(--section)', overflowY: 'auto', overflowX: 'hidden' }}>
+          <div style={{ maxWidth: '100%', margin: '0 auto', padding: '0 var(--xl)', overflowX: 'hidden' }}>
 
             {/* Subscription Request Status Banners */}
             {myRequests.map(req => {
@@ -930,7 +965,7 @@ export default function Dashboard() {
                       }}
                       className="button-outline"
                       style={{
-                        height: '28px',
+                        height: '38px',
                         fontSize: '11px',
                         padding: '0 10px',
                         display: 'flex',
@@ -1011,53 +1046,53 @@ export default function Dashboard() {
                 </div>
 
                 <div className="mt-md" style={{ display: 'flex', gap: '8px', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap' }}>
-                  <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                  <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
                     {isOwner ? (
                       <>
                         {doc.status === 'Signed' && (
-                          <button className="button-ghost" style={{ height: '28px', fontSize: '12px', padding: '4px 8px' }} onClick={(e) => { e.stopPropagation(); navigate(`/view/${doc.id}`); }}>
+                          <button className="button-ghost" style={{ height: '38px', fontSize: '13px', padding: '0 12px' }} onClick={(e) => { e.stopPropagation(); navigate(`/view/${doc.id}`); }}>
                             <CheckCircle size={14} style={{ marginRight: '4px', color: 'var(--accent-green)' }} /> View Signed
                           </button>
                         )}
                         {doc.status === 'Sent' && (
-                          <div style={{ display: 'flex', gap: '6px' }} onClick={(e) => e.stopPropagation()}>
-                            <button className="button-outline" style={{ height: '28px', fontSize: '12px', padding: '4px 8px' }} onClick={(e) => { e.stopPropagation(); navigate(`/builder/${doc.id}`); }}>
+                          <div style={{ display: 'flex', gap: '8px' }} onClick={(e) => e.stopPropagation()}>
+                            <button className="button-outline" style={{ height: '38px', fontSize: '13px', padding: '0 12px' }} onClick={(e) => { e.stopPropagation(); navigate(`/builder/${doc.id}`); }}>
                               <Clock size={14} style={{ marginRight: '4px' }} /> Edit
                             </button>
-                            <button className="button-ghost" style={{ height: '28px', fontSize: '12px', padding: '4px 8px' }} onClick={() => navigate(`/view/${doc.id}`)}>
+                            <button className="button-ghost" style={{ height: '38px', fontSize: '13px', padding: '0 12px' }} onClick={() => navigate(`/view/${doc.id}`)}>
                               View Doc
                             </button>
-                            <button className="button-outline" style={{ height: '28px', fontSize: '12px', padding: '4px 8px', borderColor: 'var(--accent-orange)', color: 'var(--accent-orange)' }} onClick={() => copySentLink(doc.id)}>
+                            <button className="button-outline" style={{ height: '38px', fontSize: '13px', padding: '0 12px', borderColor: 'var(--accent-orange)', color: 'var(--accent-orange)' }} onClick={() => copySentLink(doc.id)}>
                               Copy Link
                             </button>
                           </div>
                         )}
                         {doc.status === 'Draft' && (
-                          <button className="button-outline" style={{ height: '28px', fontSize: '12px', padding: '4px 8px' }} onClick={(e) => { e.stopPropagation(); navigate(`/builder/${doc.id}`); }}>
+                          <button className="button-outline" style={{ height: '38px', fontSize: '13px', padding: '0 12px' }} onClick={(e) => { e.stopPropagation(); navigate(`/builder/${doc.id}`); }}>
                             <Clock size={14} style={{ marginRight: '4px' }} /> Edit Draft
                           </button>
                         )}
                       </>
                     ) : (
                       <>
-                        {doc.status === 'Sent' && doc.recipient_token && (
-                          <button className="button-primary" style={{ height: '28px', fontSize: '12px', padding: '4px 12px' }} onClick={(e) => { e.stopPropagation(); navigate(`/sign?token=${doc.recipient_token}`); }}>
-                            Sign Now
+                        {doc.recipient_token && doc.status === 'Sent' && (
+                          <button className="button-primary" style={{ height: '38px', fontSize: '13px', padding: '0 16px' }} onClick={(e) => { e.stopPropagation(); navigate(`/sign?token=${doc.recipient_token}`); }}>
+                            🖊️ Sign Document
                           </button>
                         )}
                         {doc.status === 'Signed' && (
-                          <button className="button-ghost" style={{ height: '28px', fontSize: '12px', padding: '4px 8px' }} onClick={(e) => { e.stopPropagation(); navigate(`/view/${doc.id}`); }}>
-                            View Document
+                          <button className="button-ghost" style={{ height: '38px', fontSize: '13px', padding: '0 12px' }} onClick={(e) => { e.stopPropagation(); navigate(`/view/${doc.id}`); }}>
+                            <CheckCircle size={14} style={{ marginRight: '4px', color: 'var(--accent-green)' }} /> View Signed
                           </button>
                         )}
                       </>
                     )}
                   </div>
-
                   {isOwner && (
                     <button
-                      onClick={(e) => { e.stopPropagation(); deleteDocument(doc.id); }}
-                      style={{ background: 'none', border: 'none', color: 'var(--accent-red)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+                      className="button-ghost"
+                      style={{ height: '38px', width: '38px', padding: 0, color: 'var(--accent-red)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+                      onClick={(e) => { e.stopPropagation(); handleDeleteDoc(doc.id); }}
                       title="Delete Document"
                     >
                       <Trash2 size={14} />
@@ -1210,16 +1245,16 @@ export default function Dashboard() {
                           const baseUrl = window.location.origin;
                           const inviteUrl = `${baseUrl}/join?email=${encodeURIComponent(member.email)}&name=${encodeURIComponent(member.name)}&role=${member.role}&ws=${activeWorkspace?.id || ''}`;
                           await navigator.clipboard.writeText(inviteUrl);
-                          alert("Invitation link copied to clipboard!");
+                          showAlert("Invitation link copied to clipboard!", "success", "Link Copied");
                         }}
                         className="button-outline"
-                        style={{ height: '28px', fontSize: '11px', padding: '4px 8px' }}
+                        style={{ height: '38px', fontSize: '11px', padding: '4px 12px' }}
                       >
                         Copy Invite Link
                       </button>
                       <button 
-                        onClick={async () => {
-                          if (window.confirm(`Are you sure you want to cancel the invitation for ${member.email}?`)) {
+                        onClick={() => {
+                          showConfirm(`Are you sure you want to cancel the invitation for ${member.email}?`, async () => {
                             try {
                               await db.deleteTeamMember(member.id);
                               setTeamMembers(prev => prev.filter(m => m.id !== member.id));
@@ -1231,12 +1266,12 @@ export default function Dashboard() {
                               });
                               setActivities(prev => [newLog, ...prev]);
                             } catch (err: any) {
-                              alert("Failed to cancel invitation: " + err.message);
+                              showAlert("Failed to cancel invitation: " + err.message, "error", "Error");
                             }
-                          }
+                          }, "Cancel Invitation");
                         }}
                         className="button-ghost"
-                        style={{ height: '28px', fontSize: '11px', padding: '4px 8px', color: 'var(--accent-red)' }}
+                        style={{ height: '38px', fontSize: '11px', padding: '4px 12px', color: 'var(--accent-red)' }}
                       >
                         Cancel Invite
                       </button>
@@ -1477,7 +1512,7 @@ export default function Dashboard() {
             return (
               <>
                 {/* Analytics Counters */}
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '20px' }}>
+                <div className="dashboard-analytics-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '20px' }}>
                   
                   <div style={{ background: 'var(--surface-card)', border: '1px solid var(--hairline)', borderRadius: '12px', padding: '20px 24px', position: 'relative', overflow: 'hidden' }}>
                     <div style={{ position: 'absolute', top: 0, right: 0, width: '4px', height: '100%', background: 'var(--accent-blue)' }} />
@@ -1510,8 +1545,8 @@ export default function Dashboard() {
                 </div>
 
                 {/* Visual Chart Card */}
-                <div style={{ background: 'var(--surface-card)', border: '1px solid var(--hairline)', borderRadius: '12px', padding: '24px 28px' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
+                <div className="chart-card-responsive" style={{ background: 'var(--surface-card)', border: '1px solid var(--hairline)', borderRadius: '12px', padding: '24px 28px', overflow: 'hidden' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px', flexWrap: 'wrap', gap: '12px' }}>
                     <h4 className="body-md font-semibold" style={{ color: 'var(--ink)' }}>Activity Funnel Pipeline Trend</h4>
                     
                     {/* Legend */}
@@ -1782,9 +1817,9 @@ export default function Dashboard() {
                   type: 'document'
                 });
                 
-                alert("Branding settings saved successfully!");
+                showAlert("Branding settings saved successfully!", "success", "Branding Saved");
               } catch (err: any) {
-                alert("Failed to save branding settings: " + err.message);
+                showAlert("Failed to save branding settings: " + err.message, "error", "Save Failed");
               } finally {
                 setIsBrandingSaving(false);
               }
@@ -1840,14 +1875,15 @@ export default function Dashboard() {
               </div>
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                <label className="caption mute font-medium">Agency Logo URL (Alternative)</label>
+                <label htmlFor="branding-logo-url" className="caption mute font-medium">Agency Logo URL (Alternative)</label>
                 <input
                   type="url"
+                  id="branding-logo-url"
                   placeholder="https://yourdomain.com/logo.png"
                   className="text-input"
                   value={brandingLogo}
                   onChange={(e) => setBrandingLogo(e.target.value)}
-                  style={{ background: 'rgba(255,255,255,0.02)', borderColor: 'rgba(255,255,255,0.08)' }}
+                  style={{ background: 'rgba(255,255,255,0.02)', borderColor: 'rgba(255,255,255,0.08)', height: '38px' }}
                 />
                 <span className="caption mute" style={{ fontSize: '11px' }}>
                   Provide a direct link to a hosted PNG/SVG/JPG logo image if you prefer not to upload.
@@ -1855,14 +1891,15 @@ export default function Dashboard() {
               </div>
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                <label className="caption mute font-medium">Support/Contact Email Address</label>
+                <label htmlFor="branding-support-email" className="caption mute font-medium">Support/Contact Email Address</label>
                 <input
                   type="email"
+                  id="branding-support-email"
                   placeholder="support@youragency.com"
                   className="text-input"
                   value={brandingEmail}
                   onChange={(e) => setBrandingEmail(e.target.value)}
-                  style={{ background: 'rgba(255,255,255,0.02)', borderColor: 'rgba(255,255,255,0.08)' }}
+                  style={{ background: 'rgba(255,255,255,0.02)', borderColor: 'rgba(255,255,255,0.08)', height: '38px' }}
                 />
                 <span className="caption mute" style={{ fontSize: '11px' }}>
                   This email will be displayed on the client signing portal for feedback/questions.
@@ -1983,39 +2020,38 @@ export default function Dashboard() {
                       <td style={{ padding: '16px 20px', textAlign: 'right' }}>
                         <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end' }}>
                           <button
-                            onClick={async () => {
-                              if (window.confirm(`Approve upgrade to ${req.plan} for ${req.user_email}?`)) {
+                            onClick={() => {
+                              showConfirm(`Approve upgrade to ${req.plan} for ${req.user_email}?`, async () => {
                                 try {
                                   await db.approveSubscriptionRequest(req.id);
                                   setPendingRequests(prev => prev.filter(r => r.id !== req.id));
                                   // Refresh user data
                                   await loadData();
-                                  alert("Workspace upgraded successfully!");
+                                  showAlert("Workspace upgraded successfully!", "success", "Upgraded");
                                 } catch (err: any) {
-                                  alert("Error: " + err.message);
+                                  showAlert("Error: " + err.message, "error", "Error");
                                 }
-                              }
+                              }, "Approve Upgrade");
                             }}
                             className="button-primary"
-                            style={{ height: '28px', fontSize: '12px', padding: '4px 12px', background: 'var(--accent-green)', color: 'black', fontWeight: 600, cursor: 'pointer' }}
+                            style={{ height: '38px', fontSize: '12px', padding: '4px 12px', background: 'var(--accent-green)', color: 'black', fontWeight: 600, cursor: 'pointer' }}
                           >
                             Approve
                           </button>
                           <button
-                            onClick={async () => {
-                              const reason = prompt(`Enter reason for rejecting request from ${req.user_email} (optional):`);
-                              if (reason !== null) {
+                            onClick={() => {
+                              showConfirm(`Are you sure you want to reject the upgrade request from ${req.user_email}?`, async () => {
                                 try {
-                                  await db.rejectSubscriptionRequest(req.id, reason || undefined);
+                                  await db.rejectSubscriptionRequest(req.id, "Invalid transaction details or verification failed");
                                   setPendingRequests(prev => prev.filter(r => r.id !== req.id));
-                                  alert("Request rejected.");
+                                  showAlert("Request rejected.", "info", "Rejected");
                                 } catch (err: any) {
-                                  alert("Error: " + err.message);
+                                  showAlert("Error: " + err.message, "error", "Error");
                                 }
-                              }
+                              }, "Reject Upgrade");
                             }}
                             className="button-ghost"
-                            style={{ height: '28px', fontSize: '12px', padding: '4px 12px', color: 'var(--accent-red)', cursor: 'pointer' }}
+                            style={{ height: '38px', fontSize: '12px', padding: '4px 12px', color: 'var(--accent-red)', cursor: 'pointer' }}
                           >
                             Reject
                           </button>
@@ -2144,17 +2180,18 @@ export default function Dashboard() {
 
                 <form onSubmit={handlePasswordChange} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                    <label className="caption mute font-medium">New Password</label>
+                    <label htmlFor="new-password" className="caption mute font-medium">New Password</label>
                     <div style={{ position: 'relative' }}>
                       <input
                         type={showNewPassword ? 'text' : 'password'}
+                        id="new-password"
                         className="text-input"
                         placeholder="Enter new password (min 6 characters)"
                         value={newPassword}
                         onChange={(e) => setNewPassword(e.target.value)}
                         required
                         disabled={isUpdatingPassword}
-                        style={{ background: 'rgba(255,255,255,0.02)', borderColor: 'rgba(255,255,255,0.08)', paddingRight: '40px', width: '100%' }}
+                        style={{ background: 'rgba(255,255,255,0.02)', borderColor: 'rgba(255,255,255,0.08)', paddingRight: '40px', width: '100%', height: '38px' }}
                       />
                       <button
                         type="button"
@@ -2167,17 +2204,18 @@ export default function Dashboard() {
                   </div>
 
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                    <label className="caption mute font-medium">Confirm New Password</label>
+                    <label htmlFor="confirm-password" className="caption mute font-medium">Confirm New Password</label>
                     <div style={{ position: 'relative' }}>
                       <input
                         type={showConfirmPassword ? 'text' : 'password'}
+                        id="confirm-password"
                         className="text-input"
                         placeholder="Verify new password"
                         value={confirmPassword}
                         onChange={(e) => setConfirmPassword(e.target.value)}
                         required
                         disabled={isUpdatingPassword}
-                        style={{ background: 'rgba(255,255,255,0.02)', borderColor: 'rgba(255,255,255,0.08)', paddingRight: '40px', width: '100%' }}
+                        style={{ background: 'rgba(255,255,255,0.02)', borderColor: 'rgba(255,255,255,0.08)', paddingRight: '40px', width: '100%', height: '38px' }}
                       />
                       <button
                         type="button"
@@ -2228,16 +2266,17 @@ export default function Dashboard() {
 
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                    <label className="caption mute font-medium">To confirm, type your account email below:</label>
+                    <label htmlFor="delete-email-verification" className="caption mute font-medium">To confirm, type your account email below:</label>
                     <p className="caption font-semibold" style={{ color: 'var(--ink)', marginBottom: '4px', userSelect: 'all' }}>{currentUser?.email}</p>
                     <input
                       type="text"
+                      id="delete-email-verification"
                       className="text-input"
                       placeholder="Enter email address exactly"
                       value={deleteEmailVerification}
                       onChange={(e) => setDeleteEmailVerification(e.target.value)}
                       disabled={isDeletingAccount}
-                      style={{ background: 'rgba(255, 32, 71, 0.02)', borderColor: 'rgba(255, 32, 71, 0.1)' }}
+                      style={{ background: 'rgba(255, 32, 71, 0.02)', borderColor: 'rgba(255, 32, 71, 0.1)', height: '38px' }}
                     />
                   </div>
 
@@ -2265,12 +2304,15 @@ export default function Dashboard() {
         </div>
       )}
 
-{/* SIMULATED TEAM INVITATION MODAL */ }
+{/* SIMULATED TEAM INVITATION MODAL */}
 {
   showInviteModal && (
     <div className="modal-overlay" style={{ background: 'rgba(0,0,0,0.85)', backdropFilter: 'blur(12px)', zIndex: 9999 }} onClick={() => { setShowInviteModal(false); setInviteStep('form'); }}>
       <div
         className="modal-card"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="invite-modal-title"
         style={{
           maxWidth: inviteStep === 'sent' ? '540px' : '420px',
           padding: '32px',
@@ -2286,36 +2328,39 @@ export default function Dashboard() {
           onClick={() => { setShowInviteModal(false); setInviteStep('form'); }}
           style={{ position: 'absolute', top: '20px', right: '20px', color: 'var(--mute)', display: 'flex', alignItems: 'center', justifyContent: 'center', width: '32px', height: '32px', borderRadius: '50%', background: 'rgba(255,255,255,0.03)', border: '1px solid var(--hairline)' }}
           className="button-ghost"
+          aria-label="Close modal"
         >
           <X size={16} />
         </button>
 
         {inviteStep === 'form' ? (
           <>
-            <h3 className="heading-md" style={{ marginBottom: '8px', fontSize: '22px', letterSpacing: '-0.5px' }}>Invite Colleague</h3>
+            <h3 id="invite-modal-title" className="heading-md" style={{ marginBottom: '8px', fontSize: '22px', letterSpacing: '-0.5px' }}>Invite Colleague</h3>
             <p className="caption mute mb-lg">Add members to your team to collaborate on document onboarding flows.</p>
 
             <form onSubmit={handleInviteSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                <label className="caption mute font-medium">Email Address</label>
+                <label htmlFor="invite-email" className="caption mute font-medium">Email Address</label>
                 <input
                   type="email"
+                  id="invite-email"
                   className="text-input"
                   placeholder="elena@omniflow.com"
                   value={inviteEmail}
                   onChange={(e) => setInviteEmail(e.target.value)}
                   required
-                  style={{ background: 'rgba(255,255,255,0.02)', borderColor: 'rgba(255,255,255,0.08)' }}
+                  style={{ background: 'rgba(255,255,255,0.02)', borderColor: 'rgba(255,255,255,0.08)', height: '38px' }}
                 />
               </div>
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                <label className="caption mute font-medium">Roster Role</label>
+                <label htmlFor="invite-role" className="caption mute font-medium">Roster Role</label>
                 <select
+                  id="invite-role"
                   value={inviteRole}
                   onChange={(e) => setInviteRole(e.target.value as any)}
                   className="text-input"
-                  style={{ background: 'rgba(10,10,12,0.95)', color: 'var(--ink)', borderColor: 'rgba(255,255,255,0.08)', cursor: 'pointer' }}
+                  style={{ background: 'rgba(10,10,12,0.95)', color: 'var(--ink)', borderColor: 'rgba(255,255,255,0.08)', cursor: 'pointer', height: '38px' }}
                 >
                   <option value="Member">Member (Edit & Send)</option>
                   <option value="Viewer">Viewer (Read-Only Audit)</option>
@@ -2341,19 +2386,20 @@ export default function Dashboard() {
               <p className="caption mute mb-lg">An invitation email has been simulated and sent. You can also share the direct registration link below.</p>
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginBottom: '20px' }}>
-                <label className="caption mute font-medium">Direct Invite Link</label>
+                <label htmlFor="direct-invite-link" className="caption mute font-medium">Direct Invite Link</label>
                 <div style={{ display: 'flex', gap: '8px' }}>
                   <input
                     type="text"
+                    id="direct-invite-link"
                     readOnly
                     className="text-input"
                     value={lastInviteData.url}
-                    style={{ flex: 1, background: 'rgba(255,255,255,0.02)', borderColor: 'rgba(255,255,255,0.08)', fontSize: '12px' }}
+                    style={{ flex: 1, background: 'rgba(255,255,255,0.02)', borderColor: 'rgba(255,255,255,0.08)', fontSize: '12px', height: '38px' }}
                   />
                   <button
                     onClick={() => {
                       navigator.clipboard.writeText(lastInviteData.url);
-                      alert("Invitation link copied!");
+                      showAlert("Invitation link copied!", "success", "Copied");
                     }}
                     className="button-primary"
                     style={{ height: '38px', padding: '0 16px', fontSize: '13px' }}
@@ -2448,6 +2494,9 @@ export default function Dashboard() {
     <div className="modal-overlay" style={{ background: 'rgba(0,0,0,0.85)', backdropFilter: 'blur(12px)', zIndex: 9999 }} onClick={() => setShowUpgradeModal(false)}>
       <div
         className="modal-card"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="upgrade-modal-title"
         style={{
           maxWidth: '420px',
           padding: '32px',
@@ -2462,6 +2511,7 @@ export default function Dashboard() {
           onClick={() => setShowUpgradeModal(false)}
           style={{ position: 'absolute', top: '20px', right: '20px', color: 'var(--mute)', display: 'flex', alignItems: 'center', justifyContent: 'center', width: '32px', height: '32px', borderRadius: '50%', background: 'rgba(255,255,255,0.03)', border: '1px solid var(--hairline)' }}
           className="button-ghost"
+          aria-label="Close modal"
         >
           <X size={16} />
         </button>
@@ -2481,7 +2531,7 @@ export default function Dashboard() {
           <Users size={24} />
         </div>
 
-        <h3 className="heading-md" style={{ marginBottom: '8px', fontSize: '20px', letterSpacing: '-0.5px' }}>
+        <h3 id="upgrade-modal-title" className="heading-md" style={{ marginBottom: '8px', fontSize: '20px', letterSpacing: '-0.5px' }}>
           {currentUser?.email === OWNER_EMAIL ? 'Switch Plan' : 'Upgrade Plan'}
         </h3>
         <p className="caption mute mb-lg" style={{ lineHeight: '1.5' }}>
@@ -2561,6 +2611,9 @@ export default function Dashboard() {
         <div className="modal-overlay" style={{ background: 'rgba(0,0,0,0.85)', backdropFilter: 'blur(16px)', zIndex: 9999 }} onClick={() => { setShowCreateWorkspaceModal(false); setNewWorkspaceName(''); setCreateWorkspaceError(null); }}>
           <div
             className="modal-card"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="create-workspace-modal-title"
             style={{
               maxWidth: '420px',
               padding: '32px',
@@ -2575,6 +2628,7 @@ export default function Dashboard() {
               onClick={() => { setShowCreateWorkspaceModal(false); setNewWorkspaceName(''); setCreateWorkspaceError(null); }}
               style={{ position: 'absolute', top: '20px', right: '20px', color: 'var(--mute)', display: 'flex', alignItems: 'center', justifyContent: 'center', width: '32px', height: '32px', borderRadius: '50%', background: 'rgba(255,255,255,0.03)', border: '1px solid var(--hairline)' }}
               className="button-ghost"
+              aria-label="Close modal"
             >
               <X size={16} />
             </button>
@@ -2594,7 +2648,7 @@ export default function Dashboard() {
               <Layers size={24} />
             </div>
 
-            <h3 className="heading-md" style={{ marginBottom: '8px', fontSize: '22px', letterSpacing: '-0.5px', color: 'var(--ink)' }}>
+            <h3 id="create-workspace-modal-title" className="heading-md" style={{ marginBottom: '8px', fontSize: '22px', letterSpacing: '-0.5px', color: 'var(--ink)' }}>
               Create New Workspace
             </h3>
             <p className="caption mute mb-lg" style={{ lineHeight: '1.5' }}>
@@ -2624,9 +2678,10 @@ export default function Dashboard() {
               }
             }} style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                <label className="caption mute font-medium">Workspace Name</label>
+                <label htmlFor="new-workspace-name" className="caption mute font-medium">Workspace Name</label>
                 <input
                   type="text"
+                  id="new-workspace-name"
                   className="text-input"
                   placeholder="e.g. Acme Corp Portal"
                   value={newWorkspaceName}
@@ -2634,7 +2689,7 @@ export default function Dashboard() {
                   disabled={isCreatingWorkspace}
                   required
                   autoFocus
-                  style={{ background: 'rgba(255,255,255,0.02)', borderColor: 'rgba(255,255,255,0.08)', width: '100%' }}
+                  style={{ background: 'rgba(255,255,255,0.02)', borderColor: 'rgba(255,255,255,0.08)', width: '100%', height: '38px' }}
                 />
               </div>
 
@@ -2661,14 +2716,20 @@ export default function Dashboard() {
         </div>
       )}
 
-      {/* Multi-link Modal */}
       {multiLinkModal.show && (
         <div className="modal-overlay" onClick={() => setMultiLinkModal({ show: false, links: [] })}>
-          <div className="modal-content" onClick={e => e.stopPropagation()} style={{ width: '480px', padding: '32px' }}>
-            <button className="modal-close" onClick={() => setMultiLinkModal({ show: false, links: [] })}>
+          <div 
+            className="modal-content" 
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="multilink-modal-title"
+            onClick={e => e.stopPropagation()} 
+            style={{ width: '480px', padding: '32px' }}
+          >
+            <button className="modal-close" onClick={() => setMultiLinkModal({ show: false, links: [] })} aria-label="Close modal">
               <X size={20} />
             </button>
-            <h3 className="heading-md" style={{ marginBottom: '8px', fontSize: '22px' }}>Copy Signing Links</h3>
+            <h3 id="multilink-modal-title" className="heading-md" style={{ marginBottom: '8px', fontSize: '22px' }}>Copy Signing Links</h3>
             <p className="caption mute mb-lg">
               This document has multiple signer groups. Copy the respective links to share.
             </p>
@@ -2676,22 +2737,23 @@ export default function Dashboard() {
             <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', maxHeight: '400px', overflowY: 'auto', paddingRight: '8px' }}>
               {multiLinkModal.links.map((linkData, idx) => (
                 <div key={idx} style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                  <span className="caption font-medium" style={{ color: 'var(--ink)' }}>{linkData.name}</span>
+                  <label htmlFor={`multilink-input-${idx}`} className="caption font-medium" style={{ color: 'var(--ink)' }}>{linkData.name}</label>
                   <div style={{ display: 'flex', gap: '8px' }}>
                     <input
                       type="text"
+                      id={`multilink-input-${idx}`}
                       readOnly
                       className="text-input"
                       value={linkData.url}
-                      style={{ flex: 1, background: 'rgba(255,255,255,0.02)', borderColor: 'rgba(255,255,255,0.08)', fontSize: '13px' }}
+                      style={{ flex: 1, background: 'rgba(255,255,255,0.02)', borderColor: 'rgba(255,255,255,0.08)', fontSize: '13px', height: '38px' }}
                     />
                     <button
                       onClick={() => {
                         navigator.clipboard.writeText(linkData.url);
-                        alert(`${linkData.name} copied to clipboard!`);
+                        showAlert(`${linkData.name} copied to clipboard!`, "success", "Link Copied");
                       }}
                       className="button-primary"
-                      style={{ height: '40px', padding: '0 16px', fontSize: '13px' }}
+                      style={{ height: '38px', padding: '0 16px', fontSize: '13px' }}
                     >
                       Copy
                     </button>
@@ -2707,6 +2769,37 @@ export default function Dashboard() {
             >
               Close
             </button>
+          </div>
+        </div>
+      )}
+
+      {alertConfig && alertConfig.show && (
+        <div className="modal-overlay" style={{ background: 'rgba(0,0,0,0.85)', backdropFilter: 'blur(12px)', zIndex: 99999 }} onClick={() => setAlertConfig(null)}>
+          <div 
+            className="modal-card" 
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="alert-dialog-title"
+            style={{ maxWidth: '400px', padding: '32px', background: 'rgba(10, 10, 12, 0.98)', border: '1px solid var(--hairline-strong)', position: 'relative' }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h3 id="alert-dialog-title" className="heading-md" style={{ marginBottom: '12px', color: alertConfig.type === 'error' ? 'var(--accent-red)' : alertConfig.type === 'success' ? 'var(--accent-green)' : 'var(--ink)' }}>{alertConfig.title}</h3>
+            <p className="body-sm mute" style={{ marginBottom: '24px', lineHeight: '1.6' }}>{alertConfig.message}</p>
+            <div style={{ display: 'flex', gap: '12px', justifyContent: 'flex-end' }}>
+              {alertConfig.isConfirm && (
+                <button className="button-ghost" onClick={() => setAlertConfig(null)} style={{ height: '38px', padding: '0 16px' }}>Cancel</button>
+              )}
+              <button 
+                className="button-primary" 
+                onClick={() => {
+                  if (alertConfig.onConfirm) alertConfig.onConfirm();
+                  setAlertConfig(null);
+                }}
+                style={{ height: '38px', padding: '0 20px', background: alertConfig.type === 'error' ? 'var(--accent-red)' : undefined, color: alertConfig.type === 'error' ? 'white' : undefined }}
+              >
+                Confirm
+              </button>
+            </div>
           </div>
         </div>
       )}

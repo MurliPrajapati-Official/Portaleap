@@ -112,6 +112,20 @@ function Layout({ children }: { children: React.ReactNode }) {
     localStorage.removeItem('af_unauthorized_owner');
   }, []);
 
+  useEffect(() => {
+    if (showAuthModal) {
+      document.body.style.overflow = 'hidden';
+      const handleKeyDown = (e: KeyboardEvent) => {
+        if (e.key === 'Escape') setShowAuthModal(false);
+      };
+      window.addEventListener('keydown', handleKeyDown);
+      return () => {
+        window.removeEventListener('keydown', handleKeyDown);
+        document.body.style.overflow = '';
+      };
+    }
+  }, [showAuthModal]);
+
   // Dynamic SEO Page Title & Description Metadata updates
   useEffect(() => {
     let title = "OmniFlow | Frictionless Client Onboarding & eSignatures";
@@ -530,6 +544,9 @@ function Layout({ children }: { children: React.ReactNode }) {
         <div className="modal-overlay" style={{ background: 'rgba(0,0,0,0.85)', backdropFilter: 'blur(16px)', zIndex: 9999 }} onClick={() => setShowAuthModal(false)}>
           <div
             className="modal-card"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="auth-modal-title"
             style={{
               maxWidth: '420px',
               padding: '32px',
@@ -543,6 +560,7 @@ function Layout({ children }: { children: React.ReactNode }) {
             {/* Close Button */}
             <button
               onClick={() => setShowAuthModal(false)}
+              aria-label="Close authentication modal"
               style={{ position: 'absolute', top: '20px', right: '20px', color: 'var(--mute)', display: 'flex', alignItems: 'center', justifyContent: 'center', width: '32px', height: '32px', borderRadius: '50%', background: 'rgba(255,255,255,0.03)', border: '1px solid var(--hairline)' }}
               className="button-ghost"
             >
@@ -552,7 +570,7 @@ function Layout({ children }: { children: React.ReactNode }) {
             {/* Modal Header */}
             <div style={{ marginBottom: '24px' }}>
               <img src="/lib/logo.png" alt="OmniFlow Logo" style={{ maxWidth: '170px', height: 'auto', objectFit: 'contain', marginBottom: '16px' }} />
-              <h3 className="heading-md" style={{ fontSize: '24px', letterSpacing: '-0.5px' }}>
+              <h3 id="auth-modal-title" className="heading-md" style={{ fontSize: '24px', letterSpacing: '-0.5px' }}>
                 {authMode === 'signin' ? 'Welcome Back' : 'Create an Account'}
               </h3>
               <p className="caption mute mt-xs">
@@ -579,10 +597,11 @@ function Layout({ children }: { children: React.ReactNode }) {
             {/* Form */}
             <form onSubmit={handleAuthSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                <label className="caption mute font-medium" style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <label htmlFor="auth-email" className="caption mute font-medium" style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                   <Mail size={12} /> Email Address
                 </label>
                 <input
+                  id="auth-email"
                   type="email"
                   className="text-input"
                   placeholder="name@company.com"
@@ -596,7 +615,7 @@ function Layout({ children }: { children: React.ReactNode }) {
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <label className="caption mute font-medium" style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                  <label htmlFor="auth-password" className="caption mute font-medium" style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                     <Lock size={12} /> Password
                   </label>
                   {authMode === 'signin' && (
@@ -612,6 +631,7 @@ function Layout({ children }: { children: React.ReactNode }) {
                 </div>
                 <div style={{ position: 'relative' }}>
                   <input
+                    id="auth-password"
                     type={showPassword ? 'text' : 'password'}
                     className="text-input"
                     placeholder="••••••••"

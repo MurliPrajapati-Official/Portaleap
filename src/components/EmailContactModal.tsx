@@ -25,8 +25,18 @@ export function EmailContactModal({
   useEffect(() => {
     if (!isOpen) {
       setCopied(false);
+    } else {
+      document.body.style.overflow = 'hidden';
+      const handleKeyDown = (e: KeyboardEvent) => {
+        if (e.key === 'Escape') onClose();
+      };
+      window.addEventListener('keydown', handleKeyDown);
+      return () => {
+        window.removeEventListener('keydown', handleKeyDown);
+        document.body.style.overflow = '';
+      };
     }
-  }, [isOpen]);
+  }, [isOpen, onClose]);
 
   if (!isOpen) return null;
 
@@ -72,6 +82,9 @@ export function EmailContactModal({
       {/* Modal Content */}
       <div 
         className="email-contact-modal-content"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="contact-modal-title"
         style={{
           position: 'relative',
           width: '100%',
@@ -88,6 +101,7 @@ export function EmailContactModal({
         {/* Close Button */}
         <button 
           onClick={onClose}
+          aria-label="Close contact support modal"
           style={{
             position: 'absolute',
             top: '16px',
@@ -124,7 +138,7 @@ export function EmailContactModal({
           }}>
             <Mail size={18} />
           </div>
-          <h3 style={{ fontSize: '18px', fontWeight: 600, margin: 0, letterSpacing: '-0.3px', color: 'var(--ink, #fff)' }}>
+          <h3 id="contact-modal-title" style={{ fontSize: '18px', fontWeight: 600, margin: 0, letterSpacing: '-0.3px', color: 'var(--ink, #fff)' }}>
             {title}
           </h3>
         </div>

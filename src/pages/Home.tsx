@@ -10,6 +10,11 @@ export default function Home() {
   const location = useLocation();
   const [showCheckout, setShowCheckout] = useState(false);
   const [checkoutPlan, setCheckoutPlan] = useState('');
+  const [alertConfig, setAlertConfig] = useState<{ show: boolean; title: string; message: string; type: 'success' | 'error' | 'warning' | 'info'; onConfirm?: () => void; isConfirm?: boolean } | null>(null);
+
+  const showAlert = (message: string, type: 'success' | 'error' | 'warning' | 'info' = 'info', title: string = 'Notice') => {
+    setAlertConfig({ show: true, title, message, type });
+  };
 
 
   const [checkoutLoading, setCheckoutLoading] = useState(false);
@@ -155,7 +160,7 @@ export default function Home() {
 
   const handleSimSignSubmit = () => {
     if (simPadLines.length === 0) {
-      alert("Please draw your signature first!");
+      showAlert("Please draw your signature first!", "warning", "Draw Signature");
       return;
     }
     setSimSignedSuccess(true);
@@ -181,6 +186,29 @@ export default function Home() {
   }, [navigate]);
 
   useEffect(() => {
+    if (showCheckout || (alertConfig && alertConfig.show)) {
+      document.body.style.overflow = 'hidden';
+    } else {
+      document.body.style.overflow = '';
+    }
+    
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if (alertConfig?.show) {
+          setAlertConfig(null);
+        } else {
+          setShowCheckout(false);
+        }
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      document.body.style.overflow = '';
+    };
+  }, [showCheckout, alertConfig]);
+
+  useEffect(() => {
     if (location.hash) {
       const id = location.hash.replace('#', '');
       const element = document.getElementById(id);
@@ -197,7 +225,7 @@ export default function Home() {
     const user = await db.getUser();
     
     if (!user) {
-      alert("Please create an account or sign in first to select a plan.");
+      showAlert("Please create an account or sign in first to select a plan.", "warning", "Sign In Required");
       navigate('/join');
       return;
     }
@@ -220,7 +248,8 @@ export default function Home() {
       window.dispatchEvent(new Event('plan-updated'));
       navigate('/dashboard');
       if (isOwner && plan !== 'Free') {
-        alert(`Developer Override: Plan updated to "${plan}" instantly without checkout.`);
+        window.dispatchEvent(new Event('plan-updated'));
+        showAlert(`Developer Override: Plan updated to "${plan}" instantly without checkout.`, "success", "Developer Bypass");
       }
     } else {
       setCheckoutPlan(plan);
@@ -360,7 +389,7 @@ export default function Home() {
         </div>
 
         {/* Interactive App Dashboard Simulator */}
-        <div style={{ maxWidth: '960px', margin: '48px auto 0', position: 'relative', zIndex: 10 }}>
+        <div style={{ maxWidth: '960px', margin: '48px auto 0', position: 'relative', zIndex: 10, overflow: 'hidden' }}>
           {/* Glow behind the simulator */}
           <div style={{ position: 'absolute', inset: '-30px', background: 'radial-gradient(circle, rgba(255, 128, 31, 0.06) 0%, transparent 75%)', filter: 'blur(40px)', zIndex: -1, pointerEvents: 'none' }} />
           
@@ -837,7 +866,7 @@ export default function Home() {
         <div style={{ textAlign: 'center', marginBottom: '48px', position: 'relative', zIndex: 2 }}>
           <span className="badge-pill" style={{ background: 'rgba(59, 158, 255, 0.1)', color: 'var(--accent-blue)', border: '1px solid rgba(59, 158, 255, 0.2)' }}>Core Features</span>
           <h2 className="display-xl" style={{ marginBottom: '12px' }}>Everything you need.</h2>
-          <p className="subtitle mute" style={{ fontSize: '18px', maxWidth: '520px', margin: '0 auto' }}>Built for speed, security, and simplicity — so you can focus on your clients.</p>
+          <p className="subtitle mute section-subtitle" style={{ maxWidth: '520px', margin: '0 auto' }}>Built for speed, security, and simplicity — so you can focus on your clients.</p>
         </div>
         <div className="feature-grid" style={{ maxWidth: '960px', margin: '0 auto' }}>
           <div className="feature-card">
@@ -862,7 +891,7 @@ export default function Home() {
         <div style={{ textAlign: 'center', marginBottom: '40px', position: 'relative', zIndex: 2 }}>
           <span className="badge-pill" style={{ margin: '0 0 16px 0', background: 'rgba(59, 158, 255, 0.1)', color: 'var(--accent-blue)', border: '1px solid rgba(59, 158, 255, 0.2)' }}>Plans & Pricing</span>
           <h2 className="display-xl" style={{ marginBottom: '16px' }}>Simple, transparent pricing.</h2>
-          <p className="subtitle mute" style={{ fontSize: '18px', maxWidth: '600px', margin: '0 auto' }}>
+          <p className="subtitle mute section-subtitle" style={{ maxWidth: '600px', margin: '0 auto' }}>
             Choose the plan that fits your business scale. No hidden fees or complex contracts.
           </p>
         </div>
@@ -1031,12 +1060,12 @@ export default function Home() {
         <div style={{ textAlign: 'center', marginBottom: '48px', position: 'relative', zIndex: 2 }}>
           <span className="badge-pill" style={{ background: 'rgba(59, 158, 255, 0.1)', color: 'var(--accent-blue)', border: '1px solid rgba(59, 158, 255, 0.2)' }}>Success Stories</span>
           <h2 className="display-xl" style={{ marginBottom: '16px' }}>Loved by agency founders.</h2>
-          <p className="subtitle mute" style={{ fontSize: '18px', maxWidth: '500px', margin: '0 auto' }}>
+          <p className="subtitle mute section-subtitle" style={{ maxWidth: '500px', margin: '0 auto' }}>
             Hear how modern product teams and client directors close deals faster.
           </p>
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '24px', maxWidth: '960px', margin: '0 auto', position: 'relative', zIndex: 2 }}>
+        <div className="testimonials-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))', gap: '24px', maxWidth: '960px', margin: '0 auto', position: 'relative', zIndex: 2 }}>
           {[
             {
               quote: "We slashed our client onboarding cycle from 3 days to under 15 minutes. Our clients love how simple the e-signing process is—no registration, just click and tap.",
@@ -1108,7 +1137,7 @@ export default function Home() {
         <div style={{ textAlign: 'center', marginBottom: '64px', position: 'relative', zIndex: 2 }}>
           <span className="badge-pill" style={{ background: 'rgba(17, 255, 153, 0.1)', color: 'var(--accent-green)', border: '1px solid rgba(17, 255, 153, 0.2)' }}>How It Works</span>
           <h2 className="display-xl" style={{ marginBottom: '16px' }}>Three steps. Sixty seconds.</h2>
-          <p className="subtitle mute" style={{ fontSize: '18px', maxWidth: '540px', margin: '0 auto' }}>
+          <p className="subtitle mute section-subtitle" style={{ maxWidth: '540px', margin: '0 auto' }}>
             From upload to signed document — faster than making coffee.
           </p>
         </div>
@@ -1141,12 +1170,12 @@ export default function Home() {
         <div style={{ textAlign: 'center', marginBottom: '64px', position: 'relative', zIndex: 2 }}>
           <span className="badge-pill" style={{ background: 'rgba(255, 128, 31, 0.1)', color: 'var(--accent-orange)', border: '1px solid rgba(255, 128, 31, 0.2)' }}>Why OmniFlow</span>
           <h2 className="display-xl" style={{ marginBottom: '16px' }}>Built different. On purpose.</h2>
-          <p className="subtitle mute" style={{ fontSize: '18px', maxWidth: '560px', margin: '0 auto' }}>
+          <p className="subtitle mute section-subtitle" style={{ maxWidth: '560px', margin: '0 auto' }}>
             Every feature exists for one reason — to make your client experience effortless.
           </p>
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '20px', maxWidth: '960px', margin: '0 auto', position: 'relative', zIndex: 2 }}>
+        <div className="why-choose-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '20px', maxWidth: '960px', margin: '0 auto', position: 'relative', zIndex: 2 }}>
           {[
             { icon: <Lock size={22} />, title: 'Bank-Grade Security', desc: 'End-to-end TLS encryption. Documents stored securely. No third-party data access.', color: 'var(--accent-blue)' },
             { icon: <Zap size={22} />, title: 'Lightning Fast', desc: 'Documents sent and signed in under 60 seconds. No downloads, no printing, no scanning.', color: 'var(--accent-orange)' },
@@ -1181,7 +1210,7 @@ export default function Home() {
           <h2 className="display-xl" style={{ marginBottom: '48px' }}>Trusted by agencies & freelancers.</h2>
 
           {/* Stat Counters */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '24px', maxWidth: '700px', margin: '0 auto 48px' }}>
+          <div className="stats-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '24px', maxWidth: '700px', margin: '0 auto 48px' }}>
             {[
               { value: '10,000+', label: 'Documents Processed', color: 'var(--accent-blue)' },
               { value: '5,000+', label: 'Signatures Completed', color: 'var(--accent-green)' },
@@ -1249,7 +1278,7 @@ export default function Home() {
         <div style={{ textAlign: 'center', marginBottom: '48px', position: 'relative', zIndex: 2 }}>
           <span className="badge-pill" style={{ background: 'rgba(59, 158, 255, 0.1)', color: 'var(--accent-blue)', border: '1px solid rgba(59, 158, 255, 0.2)' }}>FAQ</span>
           <h2 className="display-xl" style={{ marginBottom: '16px' }}>Frequently asked questions.</h2>
-          <p className="subtitle mute" style={{ fontSize: '18px', maxWidth: '480px', margin: '0 auto' }}>
+          <p className="subtitle mute section-subtitle" style={{ maxWidth: '480px', margin: '0 auto' }}>
             Everything you need to know before getting started.
           </p>
         </div>
@@ -1307,6 +1336,9 @@ export default function Home() {
         <div className="modal-overlay" style={{ background: 'rgba(0,0,0,0.85)', backdropFilter: 'blur(16px)', zIndex: 9999 }} onClick={() => setShowCheckout(false)}>
           <div
             className="modal-card"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="checkout-modal-title"
             style={{
               maxWidth: '460px',
               padding: '36px',
@@ -1335,6 +1367,7 @@ export default function Home() {
               onClick={() => setShowCheckout(false)}
               style={{ position: 'absolute', top: '20px', right: '20px', color: 'var(--mute)', display: 'flex', alignItems: 'center', justifyContent: 'center', width: '32px', height: '32px', borderRadius: '50%', background: 'rgba(255,255,255,0.03)', border: '1px solid var(--hairline)', zIndex: 10 }}
               className="button-ghost"
+              aria-label="Close modal"
             >
               <X size={16} />
             </button>
@@ -1370,7 +1403,7 @@ export default function Home() {
                   }}>
                     <Sparkles size={10} /> Upgrade Account
                   </span>
-                  <h3 className="heading-md" style={{ fontSize: '22px', letterSpacing: '-0.5px' }}>
+                  <h3 id="checkout-modal-title" className="heading-md" style={{ fontSize: '22px', letterSpacing: '-0.5px' }}>
                     Checkout
                   </h3>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginTop: '12px', background: 'rgba(255,255,255,0.02)', padding: '12px', borderRadius: '8px', border: '1px solid var(--hairline)' }}>
@@ -1497,31 +1530,52 @@ export default function Home() {
                         })()}
 
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                      <label className="caption mute font-medium">Payer Name</label>
+                      <label htmlFor="payer-name" className="caption mute font-medium">Payer Name</label>
                       <input
                         type="text"
+                        id="payer-name"
                         className="text-input"
                         placeholder="Your Full Name"
                         value={upiPayerName}
                         onChange={(e) => setUpiPayerName(e.target.value)}
                         disabled={checkoutLoading}
                         required
-                        style={{ background: 'rgba(255,255,255,0.02)', borderColor: 'rgba(255,255,255,0.08)' }}
+                        style={{ background: 'rgba(255,255,255,0.02)', borderColor: 'rgba(255,255,255,0.08)', height: '38px' }}
                       />
                     </div>
 
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                      <label className="caption mute font-medium">Transaction ID (UTR / Reference Number)</label>
+                      <label htmlFor="transaction-id" className="caption mute font-medium">Transaction ID (UTR / Reference Number)</label>
                       <input
                         type="text"
+                        id="transaction-id"
                         className="text-input"
                         placeholder="12-digit numeric reference"
                         value={upiTxId}
                         onChange={(e) => setUpiTxId(e.target.value.replace(/\D/g, ''))}
                         disabled={checkoutLoading}
                         required
-                        style={{ background: 'rgba(255,255,255,0.02)', borderColor: 'rgba(255,255,255,0.08)', fontFamily: 'monospace', letterSpacing: '1px' }}
+                        style={{ background: 'rgba(255,255,255,0.02)', borderColor: 'rgba(255,255,255,0.08)', fontFamily: 'monospace', letterSpacing: '1px', height: '38px' }}
                       />
+                    </div>
+
+                    <div style={{ 
+                      background: 'rgba(255, 255, 255, 0.02)', 
+                      border: '1px solid var(--hairline-strong)', 
+                      borderRadius: '8px', 
+                      padding: '16px', 
+                      fontSize: '12px', 
+                      color: 'var(--mute)', 
+                      lineHeight: '1.6',
+                      marginTop: '8px',
+                      textAlign: 'left'
+                    }}>
+                      <span style={{ fontWeight: 600, color: 'var(--ink)', display: 'block', marginBottom: '8px' }}>📋 3-Step Verification & Activation:</span>
+                      <ol style={{ paddingLeft: '16px', margin: 0, display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                        <li><strong>1. Scan & Transfer:</strong> Scan the QR code or tap the UPI app link above to securely transfer the exact plan amount to the merchant.</li>
+                        <li><strong>2. Retrieve UTR Code:</strong> Locate the 12-digit UPI transaction reference (UTR) code on your payment app receipt page.</li>
+                        <li><strong>3. Submit & Activate:</strong> Enter the code and your name below. Our merchant ledger auditing team will manually match and activate your account within minutes.</li>
+                      </ol>
                     </div>
                       </>
                     )}
@@ -1554,6 +1608,37 @@ export default function Home() {
                 </form>
               </div>
             )}
+          </div>
+        </div>
+      )}
+
+      {alertConfig && alertConfig.show && (
+        <div className="modal-overlay" style={{ background: 'rgba(0,0,0,0.85)', backdropFilter: 'blur(12px)', zIndex: 99999 }} onClick={() => setAlertConfig(null)}>
+          <div
+            className="modal-card" 
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="alert-dialog-title"
+            style={{ maxWidth: '400px', padding: '32px', textAlign: 'center', position: 'relative', background: 'rgba(10, 10, 12, 0.95)', border: '1px solid rgba(255, 255, 255, 0.08)' }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h3 id="alert-dialog-title" className="heading-md" style={{ marginBottom: '12px', color: alertConfig.type === 'error' ? 'var(--accent-red)' : alertConfig.type === 'success' ? 'var(--accent-green)' : 'var(--ink)' }}>{alertConfig.title}</h3>
+            <p className="body-sm mute" style={{ marginBottom: '24px', lineHeight: '1.6' }}>{alertConfig.message}</p>
+            <div style={{ display: 'flex', gap: '12px', justifyContent: 'center' }}>
+              {alertConfig.isConfirm && (
+                <button className="button-ghost" onClick={() => setAlertConfig(null)} style={{ height: '38px', padding: '0 16px' }}>Cancel</button>
+              )}
+              <button 
+                className="button-primary" 
+                onClick={() => {
+                  if (alertConfig.onConfirm) alertConfig.onConfirm();
+                  setAlertConfig(null);
+                }}
+                style={{ height: '38px', padding: '0 20px', background: alertConfig.type === 'error' ? 'var(--accent-red)' : undefined, color: alertConfig.type === 'error' ? 'white' : undefined }}
+              >
+                {alertConfig.isConfirm ? 'Confirm' : 'OK'}
+              </button>
+            </div>
           </div>
         </div>
       )}

@@ -49,6 +49,11 @@ export default function Builder() {
   // Branding states
   const [selectedTagId, setSelectedTagId] = useState<string | null>(null);
   const [branding, setBranding] = useState({ logoUrl: '', email: '' });
+  const [alertConfig, setAlertConfig] = useState<{ show: boolean; title: string; message: string; type: 'success' | 'error' | 'warning' | 'info'; onConfirm?: () => void; isConfirm?: boolean } | null>(null);
+
+  const showAlert = (message: string, type: 'success' | 'error' | 'warning' | 'info' = 'info', title: string = 'Notice') => {
+    setAlertConfig({ show: true, title, message, type });
+  };
 
   // Signer Groups (Agency Tier)
   const [signerGroups, setSignerGroups] = useState<{ id: string, name: string }[]>([]);
@@ -69,8 +74,13 @@ export default function Builder() {
           }
           const canEdit = await db.canEditDocument(doc.owner_id);
           if (!canEdit) {
-            alert("You do not have permission to edit this document.");
-            navigate('/dashboard');
+            setAlertConfig({
+              show: true,
+              title: "Access Denied",
+              message: "You do not have permission to edit this document.",
+              type: "error",
+              onConfirm: () => navigate('/dashboard')
+            });
             return;
           }
           setDocument(doc);
@@ -105,6 +115,32 @@ export default function Builder() {
       }
     });
   }, [id, navigate]);
+
+  useEffect(() => {
+    const isAnyModalOpen = showEmailModal || showLinkModal || showCustomTagModal || (alertConfig && alertConfig.show);
+    if (isAnyModalOpen) {
+      document.body.style.overflow = 'hidden';
+    } else {
+      document.body.style.overflow = '';
+    }
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if (alertConfig?.show) {
+          setAlertConfig(null);
+        } else {
+          if (showEmailModal) { setShowEmailModal(false); setSendSuccess(false); }
+          if (showLinkModal) { setShowLinkModal(false); setLinkSuccess(false); }
+          if (showCustomTagModal) { setShowCustomTagModal(false); setNewTagName(''); setNewTagPlaceholder(''); }
+        }
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      document.body.style.overflow = '';
+    };
+  }, [showEmailModal, showLinkModal, showCustomTagModal, alertConfig]);
 
   const handleTagMouseDown = (e: React.MouseEvent, tagId: string, tagX: number, tagY: number) => {
     // If clicking delete button, do not trigger drag
@@ -316,7 +352,7 @@ export default function Builder() {
   const executeSendEmail = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!clientEmail) {
-      alert("Please enter a client email address.");
+      showAlert("Please enter a client email address.", "warning", "Missing Email");
       return;
     }
     
@@ -329,9 +365,9 @@ export default function Builder() {
         if (sentCount >= limit) {
           const isOwner = currentUser?.email === OWNER_EMAIL;
           if (isOwner) {
-            alert(`You have reached the limit of ${limit} sent documents for your ${ownerPlan} plan. As the Owner, please change your plan on the Home page pricing grid to continue testing.`);
+            showAlert(`You have reached the limit of ${limit} sent documents for your ${ownerPlan} plan. As the Owner, please change your plan on the Home page pricing grid to continue testing.`, "warning", "Limit Reached");
           } else {
-            alert(`You have reached the limit of ${limit} sent documents for your ${ownerPlan} plan. Please upgrade to send more documents.`);
+            showAlert(`You have reached the limit of ${limit} sent documents for your ${ownerPlan} plan. Please upgrade to send more documents.`, "warning", "Limit Reached");
           }
           setIsSending(false);
           return;
@@ -388,14 +424,14 @@ export default function Builder() {
       setSendSuccess(true);
     } catch (err: any) {
       console.error(err);
-      alert("Failed to generate signature request: " + err.message);
+      showAlert("Failed to generate signature request: " + err.message, "error", "Error");
     } finally {
       setIsSending(false);
     }
   };
   const handleSaveChanges = async () => {
     if (tags.length === 0) {
-      alert("Please add at least one tag.");
+      showAlert("Please add at least one tag.", "warning", "No Tags");
       return;
     }
     
@@ -411,11 +447,16 @@ export default function Builder() {
         type: 'document'
       });
       
-      alert("Changes saved successfully!");
-      navigate('/dashboard');
+      setAlertConfig({
+        show: true,
+        title: "Saved",
+        message: "Changes saved successfully!",
+        type: "success",
+        onConfirm: () => navigate('/dashboard')
+      });
     } catch (err) {
       console.error(err);
-      alert("Failed to save changes.");
+      showAlert("Failed to save changes.", "error", "Error");
     } finally {
       setIsSaving(false);
     }
@@ -424,7 +465,7 @@ export default function Builder() {
   const executeGenerateLink = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!clientEmail) {
-      alert("Please enter a client email address.");
+      showAlert("Please enter a client email address.", "warning", "Missing Email");
       return;
     }
     
@@ -437,9 +478,9 @@ export default function Builder() {
         if (sentCount >= limit) {
           const isOwner = currentUser?.email === OWNER_EMAIL;
           if (isOwner) {
-            alert(`You have reached the limit of ${limit} sent documents for your ${ownerPlan} plan. As the Owner, please change your plan on the Home page pricing grid to continue testing.`);
+            showAlert(`You have reached the limit of ${limit} sent documents for your ${ownerPlan} plan. As the Owner, please change your plan on the Home page pricing grid to continue testing.`, "warning", "Limit Reached");
           } else {
-            alert(`You have reached the limit of ${limit} sent documents for your ${ownerPlan} plan. Please upgrade to send more documents.`);
+            showAlert(`You have reached the limit of ${limit} sent documents for your ${ownerPlan} plan. Please upgrade to send more documents.`, "warning", "Limit Reached");
           }
           setIsGeneratingLink(false);
           return;
@@ -504,7 +545,7 @@ export default function Builder() {
       setLinkSuccess(true);
     } catch (err: any) {
       console.error(err);
-      alert("Failed to generate signing link: " + err.message);
+      showAlert("Failed to generate signing link: " + err.message, "error", "Error");
     } finally {
       setIsGeneratingLink(false);
     }
@@ -522,7 +563,7 @@ export default function Builder() {
                   className="button-ghost" 
                   disabled={currentPage <= 1} 
                   onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
-                  style={{ padding: '4px 8px', height: '28px' }}
+                  style={{ padding: '4px 8px', height: '38px' }}
                 >
                   Prev
                 </button>
@@ -531,7 +572,7 @@ export default function Builder() {
                   className="button-ghost" 
                   disabled={currentPage >= totalPages} 
                   onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
-                  style={{ padding: '4px 8px', height: '28px' }}
+                  style={{ padding: '4px 8px', height: '38px' }}
                 >
                   Next
                 </button>
@@ -543,37 +584,39 @@ export default function Builder() {
           <p className="caption mute" style={{ marginBottom: '12px', lineHeight: '1.5' }}>Click or drag fields to place them on the document.</p>
           
           <div className="tag-tools" style={{ flex: 1, overflowY: 'auto', paddingRight: '4px' }}>
-            <div className="draggable-tag" draggable onDragStart={(e) => handleDragStart(e, 'signature')} onClick={() => addTagDirectly('signature')} title="Click or drag to add to document" style={{ cursor: 'pointer' }}>🖊️ Signature Field</div>
-            <div className="draggable-tag" draggable onDragStart={(e) => handleDragStart(e, 'name')} onClick={() => addTagDirectly('name')} title="Click or drag to add to document" style={{ cursor: 'pointer' }}>👤 Full Name</div>
-            <div className="draggable-tag" draggable onDragStart={(e) => handleDragStart(e, 'date')} onClick={() => addTagDirectly('date')} title="Click or drag to add to document" style={{ cursor: 'pointer' }}>📅 Date</div>
-            <div className="draggable-tag" draggable onDragStart={(e) => handleDragStart(e, 'email')} onClick={() => addTagDirectly('email')} title="Click or drag to add to document" style={{ cursor: 'pointer' }}>✉️ Email Address</div>
-            <div className="draggable-tag" draggable onDragStart={(e) => handleDragStart(e, 'checkbox')} onClick={() => addTagDirectly('checkbox')} title="Click or drag to add to document" style={{ cursor: 'pointer' }}>☑️ Checkbox</div>
-            <div className="draggable-tag" draggable onDragStart={(e) => handleDragStart(e, 'initials')} onClick={() => addTagDirectly('initials')} title="Click or drag to add to document" style={{ cursor: 'pointer' }}>✍️ Initials</div>
-            <div className="draggable-tag" draggable onDragStart={(e) => handleDragStart(e, 'phone')} onClick={() => addTagDirectly('phone')} title="Click or drag to add to document" style={{ cursor: 'pointer' }}>📱 Phone Number</div>
-            <div className="draggable-tag" draggable onDragStart={(e) => handleDragStart(e, 'company')} onClick={() => addTagDirectly('company')} title="Click or drag to add to document" style={{ cursor: 'pointer' }}>🏢 Company Name</div>
+            <button type="button" className="draggable-tag" draggable onDragStart={(e) => handleDragStart(e, 'signature')} onClick={() => addTagDirectly('signature')} title="Click or drag to add to document" style={{ cursor: 'pointer', display: 'block', width: '100%', textAlign: 'left', font: 'inherit', color: 'inherit', height: '38px' }}>🖊️ Signature Field</button>
+            <button type="button" className="draggable-tag" draggable onDragStart={(e) => handleDragStart(e, 'name')} onClick={() => addTagDirectly('name')} title="Click or drag to add to document" style={{ cursor: 'pointer', display: 'block', width: '100%', textAlign: 'left', font: 'inherit', color: 'inherit', height: '38px' }}>👤 Full Name</button>
+            <button type="button" className="draggable-tag" draggable onDragStart={(e) => handleDragStart(e, 'date')} onClick={() => addTagDirectly('date')} title="Click or drag to add to document" style={{ cursor: 'pointer', display: 'block', width: '100%', textAlign: 'left', font: 'inherit', color: 'inherit', height: '38px' }}>📅 Date</button>
+            <button type="button" className="draggable-tag" draggable onDragStart={(e) => handleDragStart(e, 'email')} onClick={() => addTagDirectly('email')} title="Click or drag to add to document" style={{ cursor: 'pointer', display: 'block', width: '100%', textAlign: 'left', font: 'inherit', color: 'inherit', height: '38px' }}>✉️ Email Address</button>
+            <button type="button" className="draggable-tag" draggable onDragStart={(e) => handleDragStart(e, 'checkbox')} onClick={() => addTagDirectly('checkbox')} title="Click or drag to add to document" style={{ cursor: 'pointer', display: 'block', width: '100%', textAlign: 'left', font: 'inherit', color: 'inherit', height: '38px' }}>☑️ Checkbox</button>
+            <button type="button" className="draggable-tag" draggable onDragStart={(e) => handleDragStart(e, 'initials')} onClick={() => addTagDirectly('initials')} title="Click or drag to add to document" style={{ cursor: 'pointer', display: 'block', width: '100%', textAlign: 'left', font: 'inherit', color: 'inherit', height: '38px' }}>✍️ Initials</button>
+            <button type="button" className="draggable-tag" draggable onDragStart={(e) => handleDragStart(e, 'phone')} onClick={() => addTagDirectly('phone')} title="Click or drag to add to document" style={{ cursor: 'pointer', display: 'block', width: '100%', textAlign: 'left', font: 'inherit', color: 'inherit', height: '38px' }}>📱 Phone Number</button>
+            <button type="button" className="draggable-tag" draggable onDragStart={(e) => handleDragStart(e, 'company')} onClick={() => addTagDirectly('company')} title="Click or drag to add to document" style={{ cursor: 'pointer', display: 'block', width: '100%', textAlign: 'left', font: 'inherit', color: 'inherit', height: '38px' }}>🏢 Company Name</button>
             
             {ownerPlan !== 'Free' && (
               <>
-                <div 
+                <button 
+                  type="button"
                   className="draggable-tag" 
                   draggable 
                   onDragStart={(e) => handleDragStart(e, 'logo')} 
                   onClick={() => addTagDirectly('logo')}
                   title="Click or drag to add to document"
-                  style={{ borderColor: 'rgba(255, 128, 31, 0.4)', background: 'rgba(255, 128, 31, 0.05)', color: 'var(--accent-orange)', cursor: 'pointer' }}
+                  style={{ borderColor: 'rgba(255, 128, 31, 0.4)', background: 'rgba(255, 128, 31, 0.05)', color: 'var(--accent-orange)', cursor: 'pointer', display: 'block', width: '100%', textAlign: 'left', font: 'inherit', height: '38px' }}
                 >
                   🖼️ Agency Logo
-                </div>
-                <div 
+                </button>
+                <button 
+                  type="button"
                   className="draggable-tag" 
                   draggable 
                   onDragStart={(e) => handleDragStart(e, 'branding_email')} 
                   onClick={() => addTagDirectly('branding_email')}
                   title="Click or drag to add to document"
-                  style={{ borderColor: 'rgba(255, 128, 31, 0.4)', background: 'rgba(255, 128, 31, 0.05)', color: 'var(--accent-orange)', cursor: 'pointer' }}
+                  style={{ borderColor: 'rgba(255, 128, 31, 0.4)', background: 'rgba(255, 128, 31, 0.05)', color: 'var(--accent-orange)', cursor: 'pointer', display: 'block', width: '100%', textAlign: 'left', font: 'inherit', height: '38px' }}
                 >
                   ✉️ Agency Email
-                </div>
+                </button>
               </>
             )}
 
@@ -581,47 +624,50 @@ export default function Builder() {
               <>
                 <div className="builder-sidebar-divider" />
                 <div className="builder-section-label">🎨 PDF Editor Tools</div>
-                <div 
+                <button 
+                  type="button"
                   className="draggable-tag" 
                   draggable 
                   onDragStart={(e) => handleDragStart(e, 'whiteout')} 
                   onClick={() => addTagDirectly('whiteout')}
                   title="Click or drag to add to document"
-                  style={{ borderColor: 'rgba(59, 158, 255, 0.4)', background: 'rgba(59, 158, 255, 0.05)', color: 'var(--accent-blue)', cursor: 'pointer' }}
+                  style={{ borderColor: 'rgba(59, 158, 255, 0.4)', background: 'rgba(59, 158, 255, 0.05)', color: 'var(--accent-blue)', cursor: 'pointer', display: 'block', width: '100%', textAlign: 'left', font: 'inherit', height: '38px' }}
                 >
                   ⬜ Eraser Block
-                </div>
-                <div 
+                </button>
+                <button 
+                  type="button"
                   className="draggable-tag" 
                   draggable 
                   onDragStart={(e) => handleDragStart(e, 'text_overlay:Double click to edit:14:Arial:false:false')} 
                   onClick={() => addTagDirectly('text_overlay:Double click to edit:14:Arial:false:false')}
                   title="Click or drag to add to document"
-                  style={{ borderColor: 'rgba(59, 158, 255, 0.4)', background: 'rgba(59, 158, 255, 0.05)', color: 'var(--accent-blue)', cursor: 'pointer' }}
+                  style={{ borderColor: 'rgba(59, 158, 255, 0.4)', background: 'rgba(59, 158, 255, 0.05)', color: 'var(--accent-blue)', cursor: 'pointer', display: 'block', width: '100%', textAlign: 'left', font: 'inherit', height: '38px' }}
                 >
                   ✍️ Text Block
-                </div>
+                </button>
                 
                 <div className="builder-sidebar-divider" />
                 <div className="builder-section-label">🏷️ Custom Smart Tags</div>
                 
                 {customTools.map((t, idx) => (
-                  <div 
+                  <button 
+                    type="button"
                     key={idx}
                     className="draggable-tag"
                     draggable
                     onDragStart={(e) => handleDragStart(e, `custom_tag:${t.name}:${t.placeholder}`)}
                     onClick={() => addTagDirectly(`custom_tag:${t.name}:${t.placeholder}`)}
                     title="Click or drag to add to document"
-                    style={{ borderColor: 'rgba(17, 255, 153, 0.4)', background: 'rgba(17, 255, 153, 0.03)', color: 'var(--accent-green)', cursor: 'pointer' }}
+                    style={{ borderColor: 'rgba(17, 255, 153, 0.4)', background: 'rgba(17, 255, 153, 0.03)', color: 'var(--accent-green)', cursor: 'pointer', display: 'block', width: '100%', textAlign: 'left', font: 'inherit', height: '38px' }}
                   >
                     🏷️ {t.name}
-                  </div>
+                  </button>
                 ))}
 
                 <button 
                   className="button-ghost w-full" 
-                  style={{ height: '36px', fontSize: '12px', border: '1px dashed rgba(17, 255, 153, 0.3)', color: 'var(--accent-green)', background: 'rgba(17, 255, 153, 0.02)', marginTop: '8px' }}
+                  style={{ height: '38px', fontSize: '12px', border: '1px dashed rgba(17, 255, 153, 0.3)', color: 'var(--accent-green)', background: 'rgba(17, 255, 153, 0.02)', marginTop: '8px' }}
                   onClick={() => {
                     setNewTagName('');
                     setNewTagPlaceholder('');
@@ -633,7 +679,7 @@ export default function Builder() {
               </>
             )}
 
-            {ownerPlan === 'Agency' && (
+            {ownerPlan === 'Agency' && signerGroups.length > 0 && (
               <>
                 <div className="builder-sidebar-divider" />
                 <div className="builder-section-label">👥 Signer Groups</div>
@@ -656,11 +702,12 @@ export default function Builder() {
                     <div style={{ display: 'flex', gap: '6px' }}>
                       <input 
                         type="text" 
+                        id="new-group-input"
                         value={newGroupInput}
                         onChange={(e) => setNewGroupInput(e.target.value)}
                         placeholder="Group name (e.g. Buyer)"
                         className="input-text w-full"
-                        style={{ height: '32px', fontSize: '12px', background: 'rgba(255,255,255,0.03)' }}
+                        style={{ height: '38px', fontSize: '12px', background: 'rgba(255,255,255,0.03)' }}
                         onKeyDown={(e) => {
                           if (e.key === 'Enter' && newGroupInput.trim()) {
                             const name = newGroupInput.trim();
@@ -673,7 +720,7 @@ export default function Builder() {
                       />
                       <button 
                         className="button-ghost"
-                        style={{ height: '32px', padding: '0 8px', fontSize: '12px' }}
+                        style={{ height: '38px', padding: '0 8px', fontSize: '12px' }}
                         onClick={() => {
                           if (newGroupInput.trim()) {
                             const name = newGroupInput.trim();
@@ -738,11 +785,12 @@ export default function Builder() {
                     return (
                       <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                          <span className="caption mute">Text Content</span>
+                          <label htmlFor="property-text-content" className="caption mute">Text Content</label>
                           <input 
                             type="text" 
+                            id="property-text-content"
                             className="input-text w-full"
-                            style={{ height: '32px', fontSize: '13px', background: 'rgba(255,255,255,0.03)', color: 'var(--ink)' }}
+                            style={{ height: '38px', fontSize: '13px', background: 'rgba(255,255,255,0.03)', color: 'var(--ink)' }}
                             value={content}
                             onChange={(e) => updateTextOverlay({ content: e.target.value })}
                             placeholder="Type overlay text..."
@@ -750,10 +798,11 @@ export default function Builder() {
                         </div>
                         
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                          <span className="caption mute">Font Family</span>
+                          <label htmlFor="property-font-family" className="caption mute">Font Family</label>
                           <select 
+                            id="property-font-family"
                             style={{ 
-                              height: '32px', 
+                              height: '38px', 
                               fontSize: '13px', 
                               background: 'var(--surface-card)', 
                               color: 'var(--ink)',
@@ -841,7 +890,7 @@ export default function Builder() {
 
                         <button 
                           className="button-ghost w-full" 
-                          style={{ borderColor: 'rgba(255, 32, 71, 0.2)', color: 'var(--accent-red)', height: '32px', fontSize: '12px', marginTop: '4px' }}
+                          style={{ borderColor: 'rgba(255, 32, 71, 0.2)', color: 'var(--accent-red)', height: '38px', fontSize: '12px', marginTop: '4px' }}
                           onClick={() => {
                             removeTag(selectedTagId);
                             setSelectedTagId(null);
@@ -904,10 +953,11 @@ export default function Builder() {
                   if (!selectedTag) return null;
                   return (
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', marginTop: '16px', paddingTop: '16px', borderTop: '1px solid var(--hairline)' }}>
-                      <span className="caption mute" style={{ fontSize: '11px' }}>Assigned Signer Group</span>
+                      <label htmlFor="property-signer-group" className="caption mute" style={{ fontSize: '11px' }}>Assigned Signer Group</label>
                       <select 
+                        id="property-signer-group"
                         style={{ 
-                          height: '32px', 
+                          height: '38px', 
                           fontSize: '13px', 
                           background: 'var(--surface-card)', 
                           color: 'var(--ink)',
@@ -959,7 +1009,7 @@ export default function Builder() {
                 className="button-primary w-full" 
                 onClick={() => {
                   if (tags.length === 0) {
-                    alert("Please add at least one tag.");
+                    showAlert("Please add at least one tag.", "warning", "No Tags");
                     return;
                   }
                   setShowLinkModal(true);
@@ -973,7 +1023,7 @@ export default function Builder() {
                   className="button-primary w-full" 
                   onClick={() => {
                     if (tags.length === 0) {
-                      alert("Please add at least one tag.");
+                      showAlert("Please add at least one tag.", "warning", "No Tags");
                       return;
                     }
                     setShowEmailModal(true);
@@ -985,7 +1035,7 @@ export default function Builder() {
                   className="button-outline w-full" 
                   onClick={() => {
                     if (tags.length === 0) {
-                      alert("Please add at least one tag.");
+                      showAlert("Please add at least one tag.", "warning", "No Tags");
                       return;
                     }
                     setShowLinkModal(true);
@@ -1202,6 +1252,9 @@ export default function Builder() {
         <div className="modal-overlay" style={{ background: 'rgba(0,0,0,0.85)', backdropFilter: 'blur(12px)', zIndex: 9999 }} onClick={() => setShowEmailModal(false)}>
           <div
             className="modal-card"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="email-modal-title"
             style={{
               maxWidth: '560px',
               padding: '32px',
@@ -1215,6 +1268,7 @@ export default function Builder() {
               onClick={() => setShowEmailModal(false)}
               style={{ position: 'absolute', top: '20px', right: '20px', color: 'var(--mute)', display: 'flex', alignItems: 'center', justifyContent: 'center', width: '32px', height: '32px', borderRadius: '50%', background: 'rgba(255,255,255,0.03)', border: '1px solid var(--hairline)' }}
               className="button-ghost"
+              aria-label="Close modal"
             >
               <X size={16} />
             </button>
@@ -1224,7 +1278,7 @@ export default function Builder() {
                 <div style={{ background: 'rgba(17, 255, 153, 0.05)', width: '64px', height: '64px', borderRadius: '16px', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 24px', border: '1px solid rgba(17, 255, 153, 0.2)' }}>
                   <span style={{ fontSize: '28px' }}>🚀</span>
                 </div>
-                <h3 className="heading-md" style={{ fontSize: '22px', color: 'var(--accent-green)', letterSpacing: '-0.5px', marginBottom: '8px' }}>Signature Request Generated!</h3>
+                <h3 id="email-modal-title" className="heading-md" style={{ fontSize: '22px', color: 'var(--accent-green)', letterSpacing: '-0.5px', marginBottom: '8px' }}>Signature Request Generated!</h3>
                 <p className="body-sm mute mt-sm mb-lg" style={{ lineHeight: '1.5' }}>
                   The signature link for <strong>{clientEmail}</strong> was created. We attempted to open Gmail in a new tab. If it was blocked, select an option below to compose the message:
                 </p>
@@ -1286,7 +1340,7 @@ export default function Builder() {
               </div>
             ) : (
               <div>
-                <h3 className="heading-md" style={{ marginBottom: '4px', fontSize: '22px', letterSpacing: '-0.5px' }}>Send Signature Request</h3>
+                <h3 id="email-modal-title" className="heading-md" style={{ marginBottom: '4px', fontSize: '22px', letterSpacing: '-0.5px' }}>Send Signature Request</h3>
                 <p className="caption mute mb-lg">Draft a customized email notification containing a secure signing link for your client.</p>
 
                 {ownerPlan === 'Free' && (
@@ -1320,21 +1374,23 @@ export default function Builder() {
                 <form onSubmit={executeSendEmail} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
                   <div style={{ display: 'flex', gap: '16px' }}>
                     <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                      <label className="caption mute font-medium">Client Email Address</label>
+                      <label htmlFor="client-email" className="caption mute font-medium">Client Email Address</label>
                       <input
                         type="email"
+                        id="client-email"
                         required
                         className="text-input"
                         placeholder="client@company.com"
                         value={clientEmail}
                         onChange={(e) => setClientEmail(e.target.value)}
-                        style={{ background: 'rgba(255,255,255,0.02)', borderColor: 'rgba(255,255,255,0.08)' }}
+                        style={{ background: 'rgba(255,255,255,0.02)', borderColor: 'rgba(255,255,255,0.08)', height: '38px' }}
                       />
                     </div>
                     
                     <div style={{ width: '180px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                      <label className="caption mute font-medium">Select Template</label>
+                      <label htmlFor="selected-template" className="caption mute font-medium">Select Template</label>
                       <select
+                        id="selected-template"
                         value={selectedTemplate}
                         onChange={(e) => handleTemplateChange(e.target.value as any)}
                         className="text-input"
@@ -1344,7 +1400,8 @@ export default function Builder() {
                           color: 'var(--ink)', 
                           borderColor: 'rgba(255,255,255,0.08)', 
                           cursor: ownerPlan === 'Free' ? 'not-allowed' : 'pointer',
-                          opacity: ownerPlan === 'Free' ? 0.5 : 1
+                          opacity: ownerPlan === 'Free' ? 0.5 : 1,
+                          height: '38px'
                         }}
                       >
                         <option value="standard">Standard Request</option>
@@ -1356,9 +1413,10 @@ export default function Builder() {
                   </div>
 
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                    <label className="caption mute font-medium">Subject Line</label>
+                    <label htmlFor="email-subject" className="caption mute font-medium">Subject Line</label>
                     <input
                       type="text"
+                      id="email-subject"
                       required
                       className="text-input"
                       placeholder="Signature Request"
@@ -1369,14 +1427,16 @@ export default function Builder() {
                         background: 'rgba(255,255,255,0.02)', 
                         borderColor: 'rgba(255,255,255,0.08)',
                         cursor: ownerPlan === 'Free' ? 'not-allowed' : 'text',
-                        opacity: ownerPlan === 'Free' ? 0.5 : 1
+                        opacity: ownerPlan === 'Free' ? 0.5 : 1,
+                        height: '38px'
                       }}
                     />
                   </div>
 
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                    <label className="caption mute font-medium">Message Body</label>
+                    <label htmlFor="email-body" className="caption mute font-medium">Message Body</label>
                     <textarea
+                      id="email-body"
                       required
                       rows={5}
                       className="text-input"
@@ -1442,6 +1502,9 @@ export default function Builder() {
         <div className="modal-overlay" style={{ background: 'rgba(0,0,0,0.85)', backdropFilter: 'blur(12px)', zIndex: 9999 }} onClick={() => { setShowLinkModal(false); setLinkSuccess(false); }}>
           <div
             className="modal-card"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="link-modal-title"
             style={{
               maxWidth: '460px',
               padding: '32px',
@@ -1455,6 +1518,7 @@ export default function Builder() {
               onClick={() => { setShowLinkModal(false); setLinkSuccess(false); }}
               style={{ position: 'absolute', top: '20px', right: '20px', color: 'var(--mute)', display: 'flex', alignItems: 'center', justifyContent: 'center', width: '32px', height: '32px', borderRadius: '50%', background: 'rgba(255,255,255,0.03)', border: '1px solid var(--hairline)' }}
               className="button-ghost"
+              aria-label="Close modal"
             >
               <X size={16} />
             </button>
@@ -1464,7 +1528,7 @@ export default function Builder() {
                 <div style={{ background: 'rgba(17, 255, 153, 0.05)', width: '64px', height: '64px', borderRadius: '16px', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 24px', border: '1px solid rgba(17, 255, 153, 0.2)' }}>
                   <span style={{ fontSize: '28px' }}>🔗</span>
                 </div>
-                <h3 className="heading-md" style={{ fontSize: '22px', color: 'var(--accent-green)', letterSpacing: '-0.5px' }}>Link Generated!</h3>
+                <h3 id="link-modal-title" className="heading-md" style={{ fontSize: '22px', color: 'var(--accent-green)', letterSpacing: '-0.5px' }}>Link Generated!</h3>
                 <p className="caption mute mt-sm mb-lg">
                   The secure client signing link is ready. Copy it below to share it with your client.
                 </p>
@@ -1472,19 +1536,20 @@ export default function Builder() {
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', marginBottom: '24px', maxHeight: '300px', overflowY: 'auto', paddingRight: '8px' }}>
                   {generatedLinks.map((linkData, idx) => (
                     <div key={idx} style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                      <span className="caption font-medium" style={{ color: 'var(--ink)' }}>{linkData.name}</span>
+                      <label htmlFor={`link-input-${idx}`} className="caption font-medium" style={{ color: 'var(--ink)' }}>{linkData.name}</label>
                       <div style={{ display: 'flex', gap: '8px' }}>
                         <input
                           type="text"
+                          id={`link-input-${idx}`}
                           readOnly
                           className="text-input"
                           value={linkData.url}
-                          style={{ flex: 1, background: 'rgba(255,255,255,0.02)', borderColor: 'rgba(255,255,255,0.08)', fontSize: '13px' }}
+                          style={{ flex: 1, background: 'rgba(255,255,255,0.02)', borderColor: 'rgba(255,255,255,0.08)', fontSize: '13px', height: '38px' }}
                         />
                         <button
                           onClick={() => {
                             navigator.clipboard.writeText(linkData.url);
-                            alert(`${linkData.name} copied to clipboard!`);
+                            showAlert(`${linkData.name} copied to clipboard!`, "success", "Link Copied");
                           }}
                           className="button-primary"
                           style={{ height: '40px', padding: '0 16px', fontSize: '13px' }}
@@ -1512,20 +1577,21 @@ export default function Builder() {
               </div>
             ) : (
               <div>
-                <h3 className="heading-md" style={{ marginBottom: '4px', fontSize: '22px', letterSpacing: '-0.5px' }}>Generate Signing Link</h3>
+                <h3 id="link-modal-title" className="heading-md" style={{ marginBottom: '4px', fontSize: '22px', letterSpacing: '-0.5px' }}>Generate Signing Link</h3>
                 <p className="caption mute mb-lg">Generate a secure signing URL for your client to sign the document manually.</p>
 
                 <form onSubmit={executeGenerateLink} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                    <label className="caption mute font-medium">Client Email Address</label>
+                    <label htmlFor="link-client-email" className="caption mute font-medium">Client Email Address</label>
                     <input
                       type="email"
+                      id="link-client-email"
                       required
                       className="text-input"
                       placeholder="client@company.com"
                       value={clientEmail}
                       onChange={(e) => setClientEmail(e.target.value)}
-                      style={{ background: 'rgba(255,255,255,0.02)', borderColor: 'rgba(255,255,255,0.08)' }}
+                      style={{ background: 'rgba(255,255,255,0.02)', borderColor: 'rgba(255,255,255,0.08)', height: '38px' }}
                     />
                   </div>
 
@@ -1570,6 +1636,9 @@ export default function Builder() {
         <div className="modal-overlay" style={{ background: 'rgba(0,0,0,0.85)', backdropFilter: 'blur(12px)', zIndex: 9999 }} onClick={() => setShowCustomTagModal(false)}>
           <div
             className="modal-card"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="custom-tag-modal-title"
             style={{
               maxWidth: '420px',
               padding: '28px',
@@ -1583,17 +1652,18 @@ export default function Builder() {
               onClick={() => setShowCustomTagModal(false)}
               style={{ position: 'absolute', top: '20px', right: '20px', color: 'var(--mute)', display: 'flex', alignItems: 'center', justifyContent: 'center', width: '32px', height: '32px', borderRadius: '50%', background: 'rgba(255,255,255,0.03)', border: '1px solid var(--hairline)' }}
               className="button-ghost"
+              aria-label="Close modal"
             >
               <X size={16} />
             </button>
 
-            <h3 className="heading-md" style={{ marginBottom: '6px', fontSize: '20px', letterSpacing: '-0.5px' }}>🏷️ Create Custom Smart Tag</h3>
+            <h3 id="custom-tag-modal-title" className="heading-md" style={{ marginBottom: '6px', fontSize: '20px', letterSpacing: '-0.5px' }}>🏷️ Create Custom Smart Tag</h3>
             <p className="caption mute mb-lg">Define a reusable custom tag with a customized input label and placeholder for your recipients.</p>
 
             <form onSubmit={(e) => {
               e.preventDefault();
               if (!newTagName.trim()) {
-                alert("Please enter a tag name.");
+                showAlert("Please enter a tag name.", "warning", "Missing Name");
                 return;
               }
               const name = newTagName.trim();
@@ -1606,27 +1676,29 @@ export default function Builder() {
             }}>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', textAlign: 'left' }}>
-                  <label className="caption font-semibold mute">Tag Name / Input Label</label>
+                  <label htmlFor="custom-tag-name" className="caption font-semibold mute">Tag Name / Input Label</label>
                   <input
                     type="text"
+                    id="custom-tag-name"
                     required
                     placeholder="e.g. VAT Number"
                     value={newTagName}
                     onChange={(e) => setNewTagName(e.target.value)}
                     className="input-text w-full"
-                    style={{ background: 'rgba(255,255,255,0.02)', borderColor: 'rgba(255,255,255,0.08)', color: 'var(--ink)' }}
+                    style={{ background: 'rgba(255,255,255,0.02)', borderColor: 'rgba(255,255,255,0.08)', color: 'var(--ink)', height: '38px' }}
                   />
                 </div>
 
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', textAlign: 'left' }}>
-                  <label className="caption font-semibold mute">Input Placeholder</label>
+                  <label htmlFor="custom-tag-placeholder" className="caption font-semibold mute">Input Placeholder</label>
                   <input
                     type="text"
+                    id="custom-tag-placeholder"
                     placeholder="e.g. Enter your VAT ID"
                     value={newTagPlaceholder}
                     onChange={(e) => setNewTagPlaceholder(e.target.value)}
                     className="input-text w-full"
-                    style={{ background: 'rgba(255,255,255,0.02)', borderColor: 'rgba(255,255,255,0.08)', color: 'var(--ink)' }}
+                    style={{ background: 'rgba(255,255,255,0.02)', borderColor: 'rgba(255,255,255,0.08)', color: 'var(--ink)', height: '38px' }}
                   />
                 </div>
 
@@ -1649,6 +1721,37 @@ export default function Builder() {
                 </div>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {alertConfig && alertConfig.show && (
+        <div className="modal-overlay" style={{ background: 'rgba(0,0,0,0.85)', backdropFilter: 'blur(12px)', zIndex: 99999 }} onClick={() => setAlertConfig(null)}>
+          <div
+            className="modal-card" 
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="alert-dialog-title"
+            style={{ maxWidth: '400px', padding: '32px', textAlign: 'center', position: 'relative', background: 'rgba(10, 10, 12, 0.95)', border: '1px solid rgba(255, 255, 255, 0.08)' }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h3 id="alert-dialog-title" className="heading-md" style={{ marginBottom: '12px', color: alertConfig.type === 'error' ? 'var(--accent-red)' : alertConfig.type === 'success' ? 'var(--accent-green)' : 'var(--ink)' }}>{alertConfig.title}</h3>
+            <p className="body-sm mute" style={{ marginBottom: '24px', lineHeight: '1.6' }}>{alertConfig.message}</p>
+            <div style={{ display: 'flex', gap: '12px', justifyContent: 'center' }}>
+              {alertConfig.isConfirm && (
+                <button className="button-ghost" onClick={() => setAlertConfig(null)} style={{ height: '38px', padding: '0 16px' }}>Cancel</button>
+              )}
+              <button 
+                className="button-primary" 
+                onClick={() => {
+                  if (alertConfig.onConfirm) alertConfig.onConfirm();
+                  setAlertConfig(null);
+                }}
+                style={{ height: '38px', padding: '0 20px', background: alertConfig.type === 'error' ? 'var(--accent-red)' : undefined, color: alertConfig.type === 'error' ? 'white' : undefined }}
+              >
+                {alertConfig.isConfirm ? 'Confirm' : 'OK'}
+              </button>
+            </div>
           </div>
         </div>
       )}

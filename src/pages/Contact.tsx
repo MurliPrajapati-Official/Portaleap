@@ -47,7 +47,7 @@ export default function Contact() {
           </p>
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '36px' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))', gap: '36px' }}>
           {/* Contact Info */}
           <div>
             <h3 className="heading-sm mb-lg">Contact Information</h3>
@@ -100,8 +100,9 @@ export default function Contact() {
                 <h3 className="heading-sm mb-xs">Send us a message</h3>
                 
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                  <label className="caption mute font-medium">Your Name</label>
+                  <label htmlFor="contact-name" className="caption mute font-medium">Your Name</label>
                   <input 
+                    id="contact-name"
                     type="text" 
                     className="text-input" 
                     placeholder="Jane Doe" 
@@ -112,8 +113,9 @@ export default function Contact() {
                 </div>
                 
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                  <label className="caption mute font-medium">Email Address</label>
+                  <label htmlFor="contact-email" className="caption mute font-medium">Email Address</label>
                   <input 
+                    id="contact-email"
                     type="email" 
                     className="text-input" 
                     placeholder="jane@company.com" 
@@ -124,8 +126,9 @@ export default function Contact() {
                 </div>
                 
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                  <label className="caption mute font-medium">How can we help?</label>
+                  <label htmlFor="contact-message" className="caption mute font-medium">How can we help?</label>
                   <textarea 
+                    id="contact-message"
                     className="text-input" 
                     placeholder="Tell us about your inquiry..." 
                     style={{ minHeight: '120px', padding: '12px 14px', resize: 'vertical' }}

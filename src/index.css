@@ -72,7 +72,7 @@
   --ink: #fcfdff;
   --body: rgba(252, 253, 255, 0.86);
   --charcoal: rgba(252, 253, 255, 0.7);
-  --mute: #a1a4a5;
+  --mute: #c1c5c6;
   --ash: #888e90;
   --stone: #464a4d;
   --on-light: #000000;
@@ -170,7 +170,7 @@ body {
 .body-lg { font-size: 18px; line-height: 1.65; }
 .body-md { font-size: 16px; letter-spacing: -0.01em; line-height: 1.65; }
 .body-sm { font-size: 14px; line-height: 1.65; }
-.caption { font-size: 12px; line-height: 1.5; }
+.caption { font-size: 13px; line-height: 1.5; }
 
 .mute { color: var(--mute); }
 .text-center { text-align: center; }
@@ -444,7 +444,7 @@ button {
 }
 .feature-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
   gap: var(--xl);
   position: relative;
   z-index: 2;
@@ -890,6 +890,29 @@ button {
 }
 
 /* ========================================
+   TABLET RESPONSIVE BREAKPOINTS
+   ======================================== */
+
+@media (max-width: 1024px) {
+  /* Force 2-column grid on tablets so 4-card sections don't do 3+1 */
+  .feature-grid {
+    grid-template-columns: repeat(2, 1fr) !important;
+  }
+
+  /* Dashboard analytics cards: 2-column on tablet */
+  .dashboard-analytics-grid {
+    grid-template-columns: repeat(2, 1fr) !important;
+  }
+
+  /* Inline grids with 4 items should also go 2-col */
+  .why-choose-grid,
+  .testimonials-grid,
+  .stats-grid {
+    grid-template-columns: repeat(2, 1fr) !important;
+  }
+}
+
+/* ========================================
    MOBILE RESPONSIVE BREAKPOINTS
    ======================================== */
 
@@ -950,6 +973,51 @@ button {
   }
   .feature-card:hover {
     transform: none;
+  }
+
+  /* Dashboard analytics cards: single column on mobile */
+  .dashboard-analytics-grid {
+    grid-template-columns: 1fr !important;
+    gap: 12px !important;
+  }
+
+  /* Inline grids: single column on mobile */
+  .why-choose-grid,
+  .testimonials-grid,
+  .stats-grid {
+    grid-template-columns: 1fr !important;
+    gap: 16px !important;
+  }
+
+  /* Signing page mobile */
+  .client-signing-wrapper {
+    padding: 48px 12px !important;
+  }
+  .signing-header .display-xl {
+    font-size: clamp(22px, 7vw, 36px) !important;
+  }
+  .signing-header .subtitle {
+    font-size: 14px !important;
+  }
+
+  /* Dashboard content overflow prevention */
+  .dashboard-workspace-main {
+    overflow-x: hidden !important;
+    max-width: 100vw;
+  }
+
+  /* Responsive inline text */
+  .section-subtitle {
+    font-size: clamp(14px, 3.5vw, 18px) !important;
+  }
+
+  /* Chart card responsive */
+  .chart-card-responsive {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  .chart-card-responsive svg {
+    min-width: 400px;
   }
 
   /* Dashboard */
@@ -1061,6 +1129,16 @@ button {
   }
   .display-xl {
     font-size: clamp(22px, 8vw, 34px);
+  }
+
+  /* Signing page: tighter padding */
+  .client-signing-wrapper {
+    padding: 32px 8px !important;
+  }
+
+  /* Dashboard analytics: tighter */
+  .dashboard-analytics-grid {
+    gap: 8px !important;
   }
 }
 
@@ -1637,6 +1715,20 @@ button {
   .team-list-container, .activity-list-container {
     overflow-x: auto;
     padding-bottom: 12px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-delay: -1ms !important;
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    background-attachment: initial !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0s !important;
+    transition-delay: 0s !important;
   }
 }
 

@@ -37,6 +37,33 @@ export default function Signing() {
   const [isSubmitted, setIsSubmitted] = useState(false);
   const [showContactModal, setShowContactModal] = useState(false);
 
+  const [alertConfig, setAlertConfig] = useState<{ show: boolean; title: string; message: string; type: 'success' | 'error' | 'warning' | 'info'; onConfirm?: () => void; isConfirm?: boolean } | null>(null);
+
+  const showAlert = (message: string, type: 'success' | 'error' | 'warning' | 'info' = 'info', title = 'Notification') => {
+    setAlertConfig({ show: true, title, message, type });
+  };
+
+  useEffect(() => {
+    const isAnyModalOpen = showSignaturePad || (alertConfig && alertConfig.show);
+    if (isAnyModalOpen) {
+      window.document.body.style.overflow = 'hidden';
+    } else {
+      window.document.body.style.overflow = '';
+    }
+    
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if (showSignaturePad) setShowSignaturePad(false);
+        if (alertConfig?.show) setAlertConfig(null);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      window.document.body.style.overflow = '';
+    };
+  }, [showSignaturePad, alertConfig]);
+
   useEffect(() => {
     async function fetchData() {
       if (!token) {
@@ -121,7 +148,7 @@ export default function Signing() {
     if (!file) return;
 
     if (!file.type.startsWith('image/')) {
-      alert("Please upload a valid image file (PNG, JPG, or JPEG).");
+      showAlert("Please upload a valid image file (PNG, JPG, or JPEG).", "error", "Invalid File Type");
       return;
     }
 
@@ -142,7 +169,7 @@ export default function Signing() {
         setShowSignaturePad(false);
         setActiveTagId(null);
       } else {
-        alert("Please draw your signature first.");
+        showAlert("Please draw your signature first.", "warning", "Draw Signature");
       }
     } else {
       if (uploadedSigUrl) {
@@ -150,7 +177,7 @@ export default function Signing() {
         setShowSignaturePad(false);
         setActiveTagId(null);
       } else {
-        alert("Please upload a signature image first.");
+        showAlert("Please upload a signature image first.", "warning", "Upload Signature");
       }
     }
   };
@@ -158,15 +185,48 @@ export default function Signing() {
   const submitDocument = async () => {
     if (!document || !token) return;
 
+    // Identify all required visible tags (excluding watermarks, whiteout, branding logos, text overlays, etc.)
+    const requiredTags = tags.filter(t => 
+      t.type !== 'whiteout' && 
+      !t.type.startsWith('text_overlay') && 
+      t.type !== 'logo' && 
+      t.type !== 'branding_logo' && 
+      t.type !== 'branding_email'
+    );
+
+    // Verify all required tags have responses
+    const incompleteTags = requiredTags.filter(t => {
+      if (t.type === 'checkbox') return false; // Checkboxes can be checked or unchecked
+      const val = responses[t.id];
+      return !val || val.trim() === '';
+    });
+
+    if (incompleteTags.length > 0) {
+      const missingNames = Array.from(new Set(incompleteTags.map(t => {
+        if (t.type === 'signature') return 'Signature';
+        if (t.type === 'date') return 'Date';
+        if (t.type.startsWith('custom_tag:')) return t.type.split(':')[1] || 'Custom Field';
+        return t.type.charAt(0).toUpperCase() + t.type.slice(1);
+      })));
+      showAlert(`Please fill in all required fields before submitting: ${missingNames.join(', ')}`, 'warning', 'Incomplete Fields');
+      return;
+    }
+
     try {
-      // Build payload array
-      const payload = Object.keys(responses).map(key => ({
-        tag_id: key,
-        value: responses[key]
-      }));
+      // Build final payload array (ensuring checkboxes default to 'unchecked' if not interacted with)
+      const payload = tags.map(t => {
+        let val = responses[t.id] || '';
+        if (t.type === 'checkbox' && !val) {
+          val = 'unchecked';
+        }
+        return {
+          tag_id: t.id,
+          value: val
+        };
+      }).filter(p => p.value !== '');
 
       if (payload.length === 0) {
-        alert("Please complete the signature and smart fields before submitting.");
+        showAlert("Please complete the signature and smart fields before submitting.", "warning", "No responses");
         return;
       }
 
@@ -187,7 +247,7 @@ export default function Signing() {
       setIsSubmitted(true);
     } catch (err: any) {
       console.error("Signature submission failure:", err);
-      alert(`Failed to submit signature: ${err.message || String(err)}`);
+      showAlert(`Failed to submit signature: ${err.message || String(err)}`, "error", "Submission Error");
     }
   };
 
@@ -252,6 +312,8 @@ export default function Signing() {
           display: 'flex',
           justifyContent: 'space-between',
           alignItems: 'center',
+          flexWrap: 'wrap' as const,
+          gap: '12px',
           maxWidth: '100%',
           margin: '0 auto 20px',
           borderRadius: '0 0 var(--rounded-lg) var(--rounded-lg)'
@@ -311,6 +373,8 @@ export default function Signing() {
           display: 'flex',
           justifyContent: 'space-between',
           alignItems: 'center',
+          flexWrap: 'wrap' as const,
+          gap: '12px',
           maxWidth: '100%',
           margin: '0 auto 20px',
           borderRadius: '0 0 var(--rounded-lg) var(--rounded-lg)'
@@ -358,7 +422,7 @@ export default function Signing() {
             </button>
           </div>
         )}
-        <div className="email-mockup" id="client-document" style={{ position: 'relative', width: '100%', maxWidth: docDimensions.width, aspectRatio: `${docDimensions.width} / ${docDimensions.height}`, background: 'white', margin: '10px auto 40px', color: 'black', overflow: 'hidden', flexShrink: 0 }}>
+        <div className="email-mockup" id="client-document" style={{ position: 'relative', width: '100%', maxWidth: `min(100%, ${docDimensions.width}px)`, aspectRatio: `${docDimensions.width} / ${docDimensions.height}`, background: 'white', margin: '10px auto 40px', color: 'black', overflow: 'hidden', flexShrink: 0 }}>
           {document?.file_url ? (
 
             <PdfViewer 
@@ -489,21 +553,72 @@ export default function Signing() {
             } else if (tag.type === 'signature') {
               const hasSignature = !!responses[tag.id];
               return (
-                <div
+                <button
+                  type="button"
                   key={tag.id}
                   className="client-field-input signature-btn"
-                  style={{ left: pctLeft, top: pctTop, width: pctWidth, height: pctHeight }}
+                  style={{ 
+                    left: pctLeft, 
+                    top: pctTop, 
+                    width: pctWidth, 
+                    height: pctHeight,
+                    minWidth: '44px',
+                    minHeight: '44px',
+                    padding: 0,
+                    outline: 'none',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    fontFamily: 'inherit'
+                  }}
                   onClick={() => openSignaturePad(tag.id)}
+                  aria-label={`Signature field. ${hasSignature ? 'Signed' : 'Click to sign.'}`}
                 >
                   {hasSignature ? (
                     <img src={responses[tag.id]} alt="Signature" className="signed-img" />
                   ) : (
                     <span>Click to Sign</span>
                   )}
-                </div>
+                </button>
               );
             } else if (tag.type === 'checkbox') {
               const isChecked = responses[tag.id] === 'checked';
+              return (
+                <button 
+                  type="button"
+                  key={tag.id} 
+                  role="checkbox"
+                  aria-checked={isChecked}
+                  aria-label="Checkbox field"
+                  className="client-field-input" 
+                  style={{ 
+                    left: pctLeft, 
+                    top: pctTop, 
+                    width: pctWidth, 
+                    height: pctHeight,
+                    minWidth: '44px',
+                    minHeight: '44px',
+                    cursor: 'pointer',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    background: isChecked ? 'rgba(59, 158, 255, 0.08)' : 'rgba(0,0,0,0.03)',
+                    border: isChecked ? '1px solid var(--accent-blue)' : '1px dashed rgba(0,0,0,0.2)',
+                    borderRadius: '4px',
+                    color: 'var(--accent-blue)',
+                    transition: 'all 0.15s ease',
+                    outline: 'none'
+                  }}
+                  onClick={() => handleInputChange(tag.id, isChecked ? 'unchecked' : 'checked')}
+                >
+                  {isChecked && (
+                    <svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" strokeWidth="3.5" fill="none" strokeLinecap="round" strokeLinejoin="round" style={{ animation: 'spin 0.2s ease-out' }}>
+                      <polyline points="20 6 9 17 4 12" />
+                    </svg>
+                  )}
+                </button>
+              );
+            } else if (tag.type === 'date') {
               return (
                 <div 
                   key={tag.id} 
@@ -513,30 +628,14 @@ export default function Signing() {
                     top: pctTop, 
                     width: pctWidth, 
                     height: pctHeight,
-                    cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    background: isChecked ? 'rgba(59, 158, 255, 0.08)' : 'rgba(0,0,0,0.03)',
-                    border: isChecked ? '1px solid var(--accent-blue)' : '1px dashed rgba(0,0,0,0.2)',
-                    borderRadius: '4px',
-                    color: 'var(--accent-blue)',
-                    transition: 'all 0.15s ease'
+                    minWidth: '44px',
+                    minHeight: '44px',
+                    padding: '4px 6px' 
                   }}
-                  onClick={() => handleInputChange(tag.id, isChecked ? 'unchecked' : 'checked')}
                 >
-                  {isChecked && (
-                    <svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" strokeWidth="3.5" fill="none" strokeLinecap="round" strokeLinejoin="round" style={{ animation: 'spin 0.2s ease-out' }}>
-                      <polyline points="20 6 9 17 4 12" />
-                    </svg>
-                  )}
-                </div>
-              );
-            } else if (tag.type === 'date') {
-              return (
-                <div key={tag.id} className="client-field-input" style={{ left: pctLeft, top: pctTop, width: pctWidth, height: pctHeight, padding: '4px 6px' }}>
                   <input
                     type="date"
+                    aria-label="Date field"
                     onChange={(e) => handleInputChange(tag.id, e.target.value)}
                     style={{ border: 'none', background: 'transparent', outline: 'none', width: '100%', height: '100%', fontFamily: 'inherit', fontSize: '13px', cursor: 'pointer' }}
                   />
@@ -600,20 +699,45 @@ export default function Signing() {
               const label = parts[1] || 'Custom Field';
               const placeholder = parts[2] || `Enter ${label}...`;
               return (
-                <div key={tag.id} className="client-field-input" style={{ left: pctLeft, top: pctTop, width: pctWidth, height: pctHeight }}>
+                <div 
+                  key={tag.id} 
+                  className="client-field-input" 
+                  style={{ 
+                    left: pctLeft, 
+                    top: pctTop, 
+                    width: pctWidth, 
+                    height: pctHeight,
+                    minWidth: '44px',
+                    minHeight: '44px' 
+                  }}
+                >
                   <input
                     type="text"
                     placeholder={placeholder}
+                    aria-label={label}
                     onChange={(e) => handleInputChange(tag.id, e.target.value)}
                   />
                 </div>
               );
             } else {
+              const fieldLabel = tag.type.charAt(0).toUpperCase() + tag.type.slice(1);
               return (
-                <div key={tag.id} className="client-field-input" style={{ left: pctLeft, top: pctTop, width: pctWidth, height: pctHeight }}>
+                <div 
+                  key={tag.id} 
+                  className="client-field-input" 
+                  style={{ 
+                    left: pctLeft, 
+                    top: pctTop, 
+                    width: pctWidth, 
+                    height: pctHeight,
+                    minWidth: '44px',
+                    minHeight: '44px' 
+                  }}
+                >
                   <input
                     type="text"
-                    placeholder={tag.type.charAt(0).toUpperCase() + tag.type.slice(1)}
+                    placeholder={fieldLabel}
+                    aria-label={fieldLabel}
                     onChange={(e) => handleInputChange(tag.id, e.target.value)}
                   />
                 </div>
@@ -630,10 +754,15 @@ export default function Signing() {
 
       {showSignaturePad && (
         <div className="modal-overlay" style={{ background: 'rgba(0,0,0,0.85)', backdropFilter: 'blur(12px)', zIndex: 9999 }}>
-          <div className="modal-card" style={{ maxWidth: 500, padding: '32px', background: 'rgba(10, 10, 12, 0.95)', border: '1px solid rgba(255, 255, 255, 0.08)' }}>
-            
+          <div 
+            className="modal-card" 
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="signature-modal-title"
+            style={{ maxWidth: 'min(500px, calc(100vw - 32px))', padding: '32px', background: 'rgba(10, 10, 12, 0.95)', border: '1px solid rgba(255, 255, 255, 0.08)' }}
+          >
             {/* Modal Title */}
-            <h3 className="heading-md" style={{ marginBottom: '20px', letterSpacing: '-0.5px' }}>Provide Your Signature</h3>
+            <h3 id="signature-modal-title" className="heading-md" style={{ marginBottom: '20px', letterSpacing: '-0.5px' }}>Provide Your Signature</h3>
             
             {/* Glassmorphic Tabs Navigation */}
             <div style={{ display: 'flex', background: 'rgba(255, 255, 255, 0.03)', padding: '4px', borderRadius: '8px', border: '1px solid var(--hairline)', marginBottom: '20px' }}>
@@ -746,6 +875,37 @@ export default function Signing() {
         title="Contact Agency"
         description="Need to reach the agency regarding this contract? You can copy their contact address or compose an email using the options below."
       />
+
+      {alertConfig && alertConfig.show && (
+        <div className="modal-overlay" style={{ background: 'rgba(0,0,0,0.85)', backdropFilter: 'blur(12px)', zIndex: 99999 }} onClick={() => setAlertConfig(null)}>
+          <div 
+            className="modal-card" 
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="alert-dialog-title"
+            style={{ maxWidth: '400px', padding: '32px', background: 'rgba(10, 10, 12, 0.98)', border: '1px solid var(--hairline-strong)', position: 'relative' }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h3 id="alert-dialog-title" className="heading-md" style={{ marginBottom: '12px', color: alertConfig.type === 'error' ? 'var(--accent-red)' : alertConfig.type === 'success' ? 'var(--accent-green)' : 'var(--ink)' }}>{alertConfig.title}</h3>
+            <p className="body-sm mute" style={{ marginBottom: '24px', lineHeight: '1.6' }}>{alertConfig.message}</p>
+            <div style={{ display: 'flex', gap: '12px', justifyContent: 'flex-end' }}>
+              {alertConfig.isConfirm && (
+                <button className="button-ghost" onClick={() => setAlertConfig(null)} style={{ height: '38px', padding: '0 16px' }}>Cancel</button>
+              )}
+              <button 
+                className="button-primary" 
+                onClick={() => {
+                  if (alertConfig.onConfirm) alertConfig.onConfirm();
+                  setAlertConfig(null);
+                }}
+                style={{ height: '38px', padding: '0 20px', background: alertConfig.type === 'error' ? 'var(--accent-red)' : undefined, color: alertConfig.type === 'error' ? 'white' : undefined }}
+              >
+                Confirm
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </section>
   );
 }

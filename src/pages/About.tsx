@@ -115,7 +115,7 @@ export default function About() {
           </div>
 
           {/* Before → After */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '24px' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '24px' }}>
             <div className="feature-card" style={{ borderColor: 'rgba(255, 32, 71, 0.2)' }}>
               <p className="caption font-medium" style={{ color: 'var(--accent-red)', textTransform: 'uppercase', letterSpacing: '1px', marginBottom: '16px' }}>
                 ❌ Before OmniFlow

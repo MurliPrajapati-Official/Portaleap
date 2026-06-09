@@ -30,7 +30,7 @@ CREATE TABLE IF NOT EXISTS workspace_subscriptions (
   updated_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
 );
 
--- 4. Create Subscription Requests Table (For Manual UPI / PayPal status processing)
+-- 4. Create Subscription Requests Table (For Manual UPI status processing)
 CREATE TABLE IF NOT EXISTS subscription_requests (
   id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
   workspace_id UUID REFERENCES workspaces(id) ON DELETE CASCADE NOT NULL,
@@ -38,8 +38,8 @@ CREATE TABLE IF NOT EXISTS subscription_requests (
   user_email TEXT, -- Added to display requested account email in admin approvals dashboard
   payer_name TEXT, -- The name of the payer used in the transaction
   plan TEXT NOT NULL, -- 'Starter', 'Agency'
-  payment_method TEXT NOT NULL, -- 'UPI', 'PayPal'
-  transaction_id TEXT NOT NULL UNIQUE, -- UTR transaction ID or PayPal ID
+  payment_method TEXT NOT NULL, -- 'UPI'
+  transaction_id TEXT NOT NULL UNIQUE, -- UTR transaction ID
   status TEXT NOT NULL DEFAULT 'Pending', -- 'Pending', 'Approved', 'Rejected'
   rejection_reason TEXT, -- Detailed explanation if request is rejected
   created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
@@ -63,15 +63,52 @@ ALTER TABLE subscription_requests ENABLE ROW LEVEL SECURITY;
 ALTER TABLE system_admins ENABLE ROW LEVEL SECURITY;
 
 -- 7. RLS Policies for Workspaces
-CREATE POLICY "Public read workspaces" ON workspaces
-  FOR SELECT USING (true);
+
+-- Clean up any potential legacy/insecure policies for Phase B SaaS tables
+DROP POLICY IF EXISTS "Members can view workspaces" ON workspaces;
+DROP POLICY IF EXISTS "Owners can manage workspaces" ON workspaces;
+DROP POLICY IF EXISTS "Workspace members can view members list" ON workspace_members;
+DROP POLICY IF EXISTS "Workspace Admins/Owners can insert members" ON workspace_members;
+DROP POLICY IF EXISTS "Workspace Admins/Owners can update members" ON workspace_members;
+DROP POLICY IF EXISTS "Workspace Admins/Owners can delete members" ON workspace_members;
+DROP POLICY IF EXISTS "Workspace members can view subscriptions" ON workspace_subscriptions;
+DROP POLICY IF EXISTS "System admins can manage workspace subscriptions" ON workspace_subscriptions;
+DROP POLICY IF EXISTS "System admins can select system admins" ON system_admins;
+DROP POLICY IF EXISTS "Users can submit subscription requests" ON subscription_requests;
+DROP POLICY IF EXISTS "Users can view their own requests" ON subscription_requests;
+DROP POLICY IF EXISTS "Site owner can manage all subscription requests" ON subscription_requests;
+DROP POLICY IF EXISTS "Anyone can view workspaces" ON workspaces;
+DROP POLICY IF EXISTS "Public can view workspaces" ON workspaces;
+DROP POLICY IF EXISTS "Anyone can view members" ON workspace_members;
+DROP POLICY IF EXISTS "Public can view members" ON workspace_members;
+DROP POLICY IF EXISTS "Anyone can view subscriptions" ON workspace_subscriptions;
+DROP POLICY IF EXISTS "Public can view subscriptions" ON workspace_subscriptions;
+
+CREATE POLICY "Members can view workspaces" ON workspaces
+  FOR SELECT TO authenticated USING (
+    owner_id = auth.uid() OR
+    EXISTS (
+      SELECT 1 FROM workspace_members
+      WHERE workspace_members.workspace_id = workspaces.id
+      AND workspace_members.email = auth.jwt() ->> 'email'
+      AND workspace_members.status = 'Active'
+    )
+  );
 
 CREATE POLICY "Owners can manage workspaces" ON workspaces
   FOR ALL USING (auth.uid() = owner_id);
 
 -- 8. RLS Policies for Workspace Members (Loop-free and highly performant)
-CREATE POLICY "Members can view workspace members list" ON workspace_members
-  FOR SELECT TO authenticated USING (true);
+CREATE POLICY "Workspace members can view members list" ON workspace_members
+  FOR SELECT TO authenticated USING (
+    email = auth.jwt() ->> 'email' OR
+    workspace_id IN (
+      SELECT wm.workspace_id FROM workspace_members wm 
+      WHERE wm.email = auth.jwt() ->> 'email' AND wm.status = 'Active'
+    ) OR EXISTS (
+      SELECT 1 FROM workspaces WHERE workspaces.id = workspace_members.workspace_id AND workspaces.owner_id = auth.uid()
+    )
+  );
 
 CREATE POLICY "Workspace Admins/Owners can insert members" ON workspace_members
   FOR INSERT TO authenticated WITH CHECK (
@@ -101,8 +138,22 @@ CREATE POLICY "Workspace Admins/Owners can delete members" ON workspace_members
   );
 
 -- 9. RLS Policies for Workspace Subscriptions (Direct membership lookup)
-CREATE POLICY "Public read workspace subscriptions" ON workspace_subscriptions
-  FOR SELECT USING (true);
+CREATE POLICY "Workspace members can view subscriptions" ON workspace_subscriptions
+  FOR SELECT TO authenticated USING (
+    EXISTS (
+      SELECT 1 FROM workspaces
+      WHERE workspaces.id = workspace_subscriptions.workspace_id
+      AND (
+        workspaces.owner_id = auth.uid() OR
+        EXISTS (
+          SELECT 1 FROM workspace_members
+          WHERE workspace_members.workspace_id = workspaces.id
+          AND workspace_members.email = auth.jwt() ->> 'email'
+          AND workspace_members.status = 'Active'
+        )
+      )
+    )
+  );
 
 CREATE POLICY "System admins can manage workspace subscriptions" ON workspace_subscriptions
   FOR ALL USING (
@@ -113,8 +164,14 @@ CREATE POLICY "System admins can manage workspace subscriptions" ON workspace_su
   );
 
 -- 9b. RLS Policies for System Admins Table
-CREATE POLICY "Authenticated users can select system admins" ON system_admins
-  FOR SELECT TO authenticated USING (true);
+CREATE POLICY "System admins can select system admins" ON system_admins
+  FOR SELECT USING (
+    system_admins.email = auth.jwt() ->> 'email' OR
+    EXISTS (
+      SELECT 1 FROM system_admins sa
+      WHERE sa.email = auth.jwt() ->> 'email'
+    )
+  );
 
 -- 10. RLS Policies for Subscription Requests (Manual Approval Queue)
 CREATE POLICY "Users can submit subscription requests" ON subscription_requests
@@ -134,6 +191,7 @@ CREATE POLICY "Site owner can manage all subscription requests" ON subscription_
 
 -- 11. Update Documents RLS for Workspaces
 DROP POLICY IF EXISTS "Users can manage own documents" ON documents;
+DROP POLICY IF EXISTS "Workspace members can manage documents" ON documents;
 CREATE POLICY "Workspace members can manage documents" ON documents
   FOR ALL USING (
     EXISTS (
@@ -159,13 +217,22 @@ CREATE POLICY "Public can view Sent documents" ON documents
   USING (status != 'Draft');
 
 DROP POLICY IF EXISTS "Public can view recipients of Sent documents" ON recipients;
-CREATE POLICY "Public can view recipients of Sent documents" ON recipients 
-  FOR SELECT 
+DROP POLICY IF EXISTS "Workspace members can view recipients" ON recipients;
+CREATE POLICY "Workspace members can view recipients" ON recipients
+  FOR SELECT TO authenticated
   USING (
     EXISTS (
-      SELECT 1 FROM documents 
-      WHERE documents.id = recipients.document_id 
-      AND documents.status != 'Draft'
+      SELECT 1 FROM documents
+      WHERE documents.id = recipients.document_id
+      AND (
+        documents.owner_id = auth.uid() OR
+        EXISTS (
+          SELECT 1 FROM workspace_members 
+          WHERE workspace_members.workspace_id = documents.workspace_id 
+          AND workspace_members.email = auth.jwt() ->> 'email' 
+          AND workspace_members.status = 'Active'
+        )
+      )
     )
   );
 
@@ -219,9 +286,49 @@ CREATE TABLE IF NOT EXISTS activity_logs (
 -- Enable RLS
 ALTER TABLE activity_logs ENABLE ROW LEVEL SECURITY;
 
--- Public select and insert policies (recursion-free and simple)
-CREATE POLICY "Public read activity logs" ON activity_logs FOR SELECT USING (true);
-CREATE POLICY "Anyone can insert activity logs" ON activity_logs FOR INSERT WITH CHECK (true);
+-- Scoped policies for activity logs
+DROP POLICY IF EXISTS "Workspace members can view activity logs" ON activity_logs;
+DROP POLICY IF EXISTS "Workspace members can insert activity logs" ON activity_logs;
+DROP POLICY IF EXISTS "Anyone can view activity logs" ON activity_logs;
+DROP POLICY IF EXISTS "Anyone can insert activity logs" ON activity_logs;
+DROP POLICY IF EXISTS "Public can view activity logs" ON activity_logs;
+DROP POLICY IF EXISTS "Public can insert activity logs" ON activity_logs;
+
+CREATE POLICY "Workspace members can view activity logs" ON activity_logs
+  FOR SELECT TO authenticated
+  USING (
+    EXISTS (
+      SELECT 1 FROM workspaces 
+      WHERE workspaces.id = activity_logs.workspace_id 
+      AND (
+        workspaces.owner_id = auth.uid() OR 
+        EXISTS (
+          SELECT 1 FROM workspace_members 
+          WHERE workspace_members.workspace_id = workspaces.id 
+          AND workspace_members.email = auth.jwt() ->> 'email' 
+          AND workspace_members.status = 'Active'
+        )
+      )
+    )
+  );
+
+CREATE POLICY "Workspace members can insert activity logs" ON activity_logs
+  FOR INSERT TO authenticated
+  WITH CHECK (
+    EXISTS (
+      SELECT 1 FROM workspaces 
+      WHERE workspaces.id = activity_logs.workspace_id 
+      AND (
+        workspaces.owner_id = auth.uid() OR 
+        EXISTS (
+          SELECT 1 FROM workspace_members 
+          WHERE workspace_members.workspace_id = workspaces.id 
+          AND workspace_members.email = auth.jwt() ->> 'email' 
+          AND workspace_members.status = 'Active'
+        )
+      )
+    )
+  );
 
 -- Ensure user_email column exists on existing databases
 ALTER TABLE subscription_requests ADD COLUMN IF NOT EXISTS user_email TEXT;
@@ -240,7 +347,33 @@ CREATE TABLE IF NOT EXISTS banned_users (
 
 -- Enable RLS for banned_users
 ALTER TABLE banned_users ENABLE ROW LEVEL SECURITY;
-CREATE POLICY "Public read banned users" ON banned_users FOR SELECT USING (true);
-CREATE POLICY "Anyone can insert banned users" ON banned_users FOR INSERT WITH CHECK (true);
+
+-- Secure policies for banned users
+DROP POLICY IF EXISTS "Users can check if they are banned" ON banned_users;
+DROP POLICY IF EXISTS "System admins can view banned users" ON banned_users;
+DROP POLICY IF EXISTS "System admins can manage banned users" ON banned_users;
+DROP POLICY IF EXISTS "Anyone can read ban list" ON banned_users;
+DROP POLICY IF EXISTS "Anyone can ban users" ON banned_users;
+DROP POLICY IF EXISTS "Public can view banned users" ON banned_users;
+DROP POLICY IF EXISTS "Public can insert banned users" ON banned_users;
+
+CREATE POLICY "Users can check if they are banned" ON banned_users
+  FOR SELECT USING (email = auth.jwt() ->> 'email');
+
+CREATE POLICY "System admins can view banned users" ON banned_users
+  FOR SELECT USING (
+    EXISTS (
+      SELECT 1 FROM system_admins
+      WHERE system_admins.email = auth.jwt() ->> 'email'
+    )
+  );
+
+CREATE POLICY "System admins can manage banned users" ON banned_users
+  FOR ALL USING (
+    EXISTS (
+      SELECT 1 FROM system_admins
+      WHERE system_admins.email = auth.jwt() ->> 'email'
+    )
+  );
 
 ALTER TABLE subscription_requests ADD COLUMN IF NOT EXISTS billing_cycle TEXT;

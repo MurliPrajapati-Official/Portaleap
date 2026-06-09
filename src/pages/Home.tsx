@@ -212,7 +212,7 @@ export default function Home() {
         try {
           const ws = await db.getActiveWorkspace();
           if (ws) {
-            const req = await db.submitSubscriptionRequest(ws.id, plan as any, isAnnual ? 'Yearly' : 'Monthly', 'PayPal', 'OWNER-BYPASS-' + Date.now());
+            const req = await db.submitSubscriptionRequest(ws.id, plan as any, isAnnual ? 'Yearly' : 'Monthly', 'UPI', 'OWNER-BYPASS-' + Date.now());
             await db.approveSubscriptionRequest(req.id);
           }
         } catch (e) {}
@@ -1262,7 +1262,7 @@ export default function Home() {
             { q: 'How many documents can I send?', a: 'The Free plan allows 5 documents per month. Starter gives you 100 documents/month. Agency and above are unlimited. All plans include unlimited templates.' },
             { q: 'Do my clients need to create an account?', a: 'No — that\'s the whole point. Clients receive a secure link, open it in their browser, fill in their details, and sign. No downloads, no registration, no friction.' },
             { q: 'How does the 14-day refund guarantee work?', a: 'If you aren\'t completely satisfied with your paid plan, email our support within 14 days of upgrade. We will refund 100% of your payment immediately, no questions asked.' },
-            { q: 'What payment methods do you support?', a: 'We accept all major UPI applications and PayPal card payments through our PCI-compliant manual and automated channels. All data is fully protected.' },
+            { q: 'What payment methods do you support?', a: 'We accept all major UPI applications (Google Pay, PhonePe, Paytm, BHIM, etc.) for instant manual and automated activation. All payments are encrypted and protected.' },
             { q: 'Can I cancel or change my plan anytime?', a: 'Absolutely. You can change your plan, switch between monthly/yearly billing, or cancel subscription anytime from your profile settings page.' }
           ].map((faq, i) => (
             <div key={i} style={{

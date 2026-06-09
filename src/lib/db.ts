@@ -108,7 +108,7 @@ export interface SubscriptionRequest {
   payer_name?: string;
   plan: 'Starter' | 'Agency';
   billing_cycle: 'Monthly' | 'Yearly';
-  payment_method: 'UPI' | 'PayPal';
+  payment_method: 'UPI';
   transaction_id: string;
   status: 'Pending' | 'Approved' | 'Rejected';
   created_at: string;
@@ -664,7 +664,7 @@ class MockDatabase {
     return user ? user.email : 'ominiflowofficial@gmail.com';
   }
 
-  async submitSubscriptionRequest(workspaceId: string, plan: 'Starter' | 'Agency', billingCycle: 'Monthly' | 'Yearly', paymentMethod: 'UPI' | 'PayPal', transactionId: string, payerName?: string): Promise<SubscriptionRequest> {
+  async submitSubscriptionRequest(workspaceId: string, plan: 'Starter' | 'Agency', billingCycle: 'Monthly' | 'Yearly', paymentMethod: 'UPI', transactionId: string, payerName?: string): Promise<SubscriptionRequest> {
     const user = await this.getUser();
     const req: SubscriptionRequest = {
       id: this.genId('req'),
@@ -808,6 +808,15 @@ class SupabaseDatabase {
     if (!user) return null;
     
     return { id: user.id, name: user.email?.split('@')[0] || 'User', email: user.email!, role: user.email === OWNER_EMAIL ? 'owner' : 'member' };
+  }
+
+  async getAuthToken(): Promise<string | null> {
+    if (!supabase) {
+      const user = await this.getUser();
+      return user ? `mock_token:${user.email}` : null;
+    }
+    const { data: { session } } = await supabase.auth.getSession();
+    return session?.access_token || null;
   }
 
   // Workspaces support
@@ -976,7 +985,7 @@ class SupabaseDatabase {
   }
 
   // UPI Approval queue
-  async submitSubscriptionRequest(workspaceId: string, plan: 'Starter' | 'Agency', billingCycle: 'Monthly' | 'Yearly', paymentMethod: 'UPI' | 'PayPal', transactionId: string, payerName?: string): Promise<SubscriptionRequest> {
+  async submitSubscriptionRequest(workspaceId: string, plan: 'Starter' | 'Agency', billingCycle: 'Monthly' | 'Yearly', paymentMethod: 'UPI', transactionId: string, payerName?: string): Promise<SubscriptionRequest> {
     if (!supabase) return mockDb.submitSubscriptionRequest(workspaceId, plan, billingCycle, paymentMethod, transactionId, payerName);
     const user = await this.getUser();
     if (!user) throw new Error("User required");
@@ -1057,25 +1066,46 @@ class SupabaseDatabase {
   }
 
   async uploadPdf(file: File): Promise<string> {
-    const formData = new FormData();
-    formData.append('file', file);
+    const token = await this.getAuthToken();
     const user = await this.getUser();
     const plan = user ? await this.getUserPlan(user.id) : 'Free';
     
     try {
+      // 1. Get the signed upload URL from the Cloudflare Worker backend
       const response = await fetch(`${BACKEND_URL}/api/upload-pdf`, {
         method: 'POST',
         headers: {
+          'Content-Type': 'application/json',
+          'Authorization': token ? `Bearer ${token}` : '',
           'x-user-plan': plan
         },
-        body: formData
+        body: JSON.stringify({
+          filename: file.name,
+          fileSize: file.size
+        })
       });
+      
       if (!response.ok) {
         const err = await response.json();
         throw new Error(err.error || 'Upload failed');
       }
-      const data = await response.json();
-      return data.file_url;
+      
+      const { signedUrl, file_url } = await response.json();
+      
+      // 2. Perform direct upload to the signed URL using PUT binary request
+      const uploadRes = await fetch(signedUrl, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/pdf'
+        },
+        body: file
+      });
+      
+      if (!uploadRes.ok) {
+        throw new Error('Direct to storage upload failed.');
+      }
+      
+      return file_url;
     } catch (err: any) {
       console.warn("Secure backend upload failed, falling back to local URL:", err);
       // Fallback object URL so testing still functions if Node server is temporarily offline
@@ -1083,10 +1113,28 @@ class SupabaseDatabase {
     }
   }
 
-  async getSignedUrl(filePath: string): Promise<string> {
+  async getSignedUrl(filePath: string, recipientToken?: string): Promise<string> {
     if (!supabase) return filePath;
     try {
-      const response = await fetch(`${BACKEND_URL}/api/documents/signed-url?filePath=${encodeURIComponent(filePath)}`);
+      // Extract clean filename from URL if a full URL was supplied
+      let path = filePath;
+      if (filePath.includes('/uploads/')) {
+        path = filePath.substring(filePath.lastIndexOf('/uploads/') + 9);
+      } else if (filePath.includes('/object/public/documents/')) {
+        path = filePath.substring(filePath.lastIndexOf('/object/public/documents/') + 25);
+      }
+
+      const token = await this.getAuthToken();
+      let url = `${BACKEND_URL}/api/documents/signed-url?filePath=${encodeURIComponent(path)}`;
+      if (recipientToken) {
+        url += `&recipientToken=${encodeURIComponent(recipientToken)}`;
+      }
+
+      const response = await fetch(url, {
+        headers: {
+          'Authorization': token ? `Bearer ${token}` : ''
+        }
+      });
       if (!response.ok) throw new Error("Failed to get signed URL");
       const data = await response.json();
       return data.signedUrl;
@@ -1254,6 +1302,20 @@ class SupabaseDatabase {
   async saveResponses(tagResponses: { tag_id: string; value: string }[]): Promise<void> {
     if (!supabase) return mockDb.saveResponses(tagResponses);
     await supabase.from('responses').insert(tagResponses);
+  }
+
+  async submitSigning(docId: string, token: string, tagResponses: { tag_id: string; value: string }[]): Promise<void> {
+    if (!supabase) {
+      await mockDb.saveResponses(tagResponses);
+      await mockDb.updateDocumentStatus(docId, 'Signed');
+      return;
+    }
+    const { error } = await supabase.rpc('submit_signing_secure', {
+      token_val: token,
+      doc_id: docId,
+      responses_input: tagResponses
+    });
+    if (error) throw error;
   }
 
   async getResponses(documentId: string): Promise<Response[]> {
@@ -1492,17 +1554,6 @@ class SupabaseDatabase {
       const { data: ws, error } = await supabase.from('workspaces').select('id').eq('owner_id', userId).maybeSingle();
       if (error || !ws) {
         return mockDb.getUserPlan(userId);
-      }
-      
-      // Check if this workspace owner's email matches the OWNER_EMAIL developer bypass
-      const { data: ownerMember } = await supabase.from('workspace_members')
-        .select('email')
-        .eq('workspace_id', ws.id)
-        .eq('role', 'Owner')
-        .maybeSingle();
-        
-      if (ownerMember && ownerMember.email === OWNER_EMAIL) {
-        return 'Agency';
       }
 
       const sub = await this.getWorkspaceSubscription(ws.id);

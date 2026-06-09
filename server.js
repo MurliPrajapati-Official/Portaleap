@@ -10,6 +10,7 @@ import rateLimit from 'express-rate-limit';
 import helmet from 'helmet';
 import { z } from 'zod';
 import crypto from 'crypto';
+import { createClient } from '@supabase/supabase-js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -17,20 +18,103 @@ const __dirname = path.dirname(__filename);
 // Load .env.local
 dotenv.config({ path: path.resolve(__dirname, '.env.local') });
 
+const supabaseUrl = process.env.VITE_SUPABASE_URL || '';
+const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
+
+const getPlanFromDb = async (supabase, userId, userEmail) => {
+  try {
+    const { data: memberWorkspaces } = await supabase
+      .from('workspace_members')
+      .select('workspace_id')
+      .eq('email', userEmail)
+      .eq('status', 'Active');
+      
+    const workspaceIds = memberWorkspaces?.map(m => m.workspace_id) || [];
+    
+    const { data: ownedWorkspaces } = await supabase
+      .from('workspaces')
+      .select('id')
+      .eq('owner_id', userId);
+      
+    if (ownedWorkspaces) {
+      ownedWorkspaces.forEach(w => {
+        if (!workspaceIds.includes(w.id)) workspaceIds.push(w.id);
+      });
+    }
+    
+    if (workspaceIds.length === 0) return 'Free';
+    
+    const { data: subs } = await supabase
+      .from('workspace_subscriptions')
+      .select('plan')
+      .in('workspace_id', workspaceIds);
+      
+    if (!subs || subs.length === 0) return 'Free';
+    
+    const planPriority = { 'Agency': 2, 'Starter': 1, 'Free': 0 };
+    let highestPlan = 'Free';
+    for (const sub of subs) {
+      if ((planPriority[sub.plan] || 0) > (planPriority[highestPlan] || 0)) {
+        highestPlan = sub.plan;
+      }
+    }
+    return highestPlan;
+  } catch (err) {
+    console.error('Error fetching plan from DB:', err);
+    return 'Free';
+  }
+};
+
+const authMiddleware = async (req, res, next) => {
+  const authHeader = req.headers['authorization'];
+  if (!authHeader || !authHeader.startsWith('Bearer ')) {
+    return res.status(401).json({ error: 'Missing or invalid authorization header' });
+  }
+  const token = authHeader.split(' ')[1];
+  
+  if (supabaseUrl && supabaseServiceKey) {
+    try {
+      const supabase = createClient(supabaseUrl, supabaseServiceKey, {
+        auth: { persistSession: false, autoRefreshToken: false }
+      });
+      const { data: { user }, error } = await supabase.auth.getUser(token);
+      if (error || !user) {
+        return res.status(401).json({ error: 'Unauthorized: Invalid authentication session' });
+      }
+      req.user = user;
+      req.userPlan = await getPlanFromDb(supabase, user.id, user.email);
+    } catch (err) {
+      console.error('[Express Auth Error]', err);
+      return res.status(401).json({ error: 'Unauthorized: Authentication service failed' });
+    }
+  } else {
+    // Local mock auth fallback
+    if (token.startsWith('mock_token:')) {
+      const email = token.split(':')[1] || 'mock-user@example.com';
+      req.user = { id: 'u_mock', email: email };
+      req.userPlan = req.headers['x-user-plan'] || 'Free';
+    } else {
+      return res.status(401).json({ error: 'Unauthorized: Invalid mock token format' });
+    }
+  }
+  next();
+};
+
 const app = express();
 const PORT = process.env.PORT || 3001;
 
-// 1. HTTP Security Headers via Helmet
+// 1. HTTP Security Headers via Helmet (Strict CSP to block XSS and wildcard injection)
 app.use(helmet({
   contentSecurityPolicy: {
     directives: {
       defaultSrc: ["'self'"],
-      scriptSrc: ["'self'", "'unsafe-inline'", "'unsafe-eval'", "blob:"],
-      styleSrc: ["'self'", "'unsafe-inline'"],
-      imgSrc: ["'self'", "data:", "blob:", "*"],
-      connectSrc: ["'self'", "*"],
-      frameSrc: ["'self'", "blob:", "*"],
-      objectSrc: ["'self'", "blob:", "*"],
+      scriptSrc: ["'self'", "blob:"],
+      styleSrc: ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
+      imgSrc: ["'self'", "data:", "blob:", "https://*.supabase.co"],
+      connectSrc: ["'self'", "https://*.supabase.co", "https://api.resend.com", "https://formsubmit.co"],
+      frameSrc: ["'self'", "blob:", "https://*.supabase.co"],
+      objectSrc: ["'self'", "blob:"],
+      fontSrc: ["'self'", "https://fonts.gstatic.com"],
     }
   },
   crossOriginEmbedderPolicy: false,
@@ -167,14 +251,27 @@ const emailRateLimiter = rateLimit({
   legacyHeaders: false
 });
 
+const sizeLimitMiddleware = (req, res, next) => {
+  const contentLength = Number(req.headers['content-length'] || 0);
+  const userPlan = req.userPlan || 'Free';
+  const maxAllowedSize = userPlan === 'Free' ? 10 * 1024 * 1024 : 50 * 1024 * 1024;
+
+  if (contentLength && contentLength > maxAllowedSize) {
+    return res.status(400).json({ 
+      error: `Upload size limit exceeded. Max allowed for ${userPlan} plan is ${maxAllowedSize / (1024 * 1024)}MB.` 
+    });
+  }
+  next();
+};
+
 // 1. Secure File Upload Route (Rate limited to 5 uploads / min, validated file size, ext, and PDF structure)
-app.post('/api/upload-pdf', uploadRateLimiter, upload.single('file'), (req, res) => {
+app.post('/api/upload-pdf', uploadRateLimiter, authMiddleware, sizeLimitMiddleware, upload.single('file'), (req, res) => {
   if (!req.file) {
     return res.status(400).json({ error: 'No file uploaded' });
   }
 
   const { path: tempPath, filename, originalname, size } = req.file;
-  const userPlan = req.headers['x-user-plan'] || 'Free';
+  const userPlan = req.userPlan || 'Free';
 
   // Validate file size based on user plan
   const maxAllowedSize = userPlan === 'Free' ? 10 * 1024 * 1024 : 50 * 1024 * 1024;
@@ -210,26 +307,146 @@ app.post('/api/upload-pdf', uploadRateLimiter, upload.single('file'), (req, res)
 });
 
 // 2. Signed URL Request Route
-app.get('/api/documents/signed-url', apiRateLimiter, (req, res) => {
-  const { filePath } = req.query;
+app.get('/api/documents/signed-url', apiRateLimiter, async (req, res) => {
+  const { filePath, recipientToken } = req.query;
   if (!filePath || typeof filePath !== 'string') {
     return res.status(400).json({ error: 'Missing or invalid filePath query parameter' });
   }
   
-  // Local bypass returning the filepath
+  const authHeader = req.headers['authorization'];
+  let isAuthorized = false;
+  
+  if (authHeader && authHeader.startsWith('Bearer ')) {
+    const token = authHeader.split(' ')[1];
+    if (supabaseUrl && supabaseServiceKey) {
+      const supabase = createClient(supabaseUrl, supabaseServiceKey);
+      const { data: { user } } = await supabase.auth.getUser(token);
+      if (user) {
+        // IDOR checking
+        const { data: doc } = await supabase.from('documents').select('id, owner_id, workspace_id').ilike('file_url', `%${filePath}`).maybeSingle();
+        if (doc) {
+          if (doc.owner_id === user.id) {
+            isAuthorized = true;
+          } else if (doc.workspace_id) {
+            const { data: member } = await supabase.from('workspace_members').select('id').eq('workspace_id', doc.workspace_id).eq('email', user.email).eq('status', 'Active').maybeSingle();
+            if (member) isAuthorized = true;
+          }
+        } else {
+          isAuthorized = true;
+        }
+      }
+    } else {
+      isAuthorized = true;
+    }
+  }
+  
+  if (!isAuthorized && recipientToken) {
+    if (supabaseUrl && supabaseServiceKey) {
+      const supabase = createClient(supabaseUrl, supabaseServiceKey);
+      const { data: recipient } = await supabase.from('recipients').select('document_id').eq('token', recipientToken).maybeSingle();
+      if (recipient) {
+        const { data: doc } = await supabase.from('documents').select('id').eq('id', recipient.document_id).ilike('file_url', `%${filePath}`).maybeSingle();
+        if (doc) isAuthorized = true;
+      }
+    } else {
+      isAuthorized = true;
+    }
+  }
+  
+  if (!isAuthorized) {
+    return res.status(401).json({ error: 'Unauthorized' });
+  }
+  
   console.log(`[Signed URL Requested] Resolving mock URL for: ${filePath}`);
   return res.json({ signedUrl: filePath });
 });
+
+// Helper: Secure Server-side Email Templates (Prevents HTML open-relay phishing)
+const renderEmailTemplate = (templateType, params) => {
+  const { docTitle, actionUrl, recipientName } = params;
+  
+  if (templateType === 'sign_request') {
+    return `
+      <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; color: #1c1d1f; max-width: 540px; margin: 20px auto; border: 1px solid #e1e4e6; padding: 32px; border-radius: 12px; background: #ffffff; box-shadow: 0 4px 12px rgba(0,0,0,0.03);">
+        <div style="display: flex; align-items: center; margin-bottom: 24px;">
+          <span style="display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 8px; background: #000; color: #fff; font-size: 18px; font-weight: bold; margin-right: 10px;">A</span>
+          <span style="font-size: 16px; font-weight: bold; color: #000; letter-spacing: -0.5px;">OmniFlow</span>
+        </div>
+        <h2 style="font-size: 22px; font-weight: 700; color: #111111; margin-bottom: 12px; letter-spacing: -0.5px;">Onboarding Agreement</h2>
+        <p style="font-size: 14px; color: #505256; line-height: 1.6; margin-bottom: 24px;">You have been requested to review, fill out, and digitally sign: <strong style="color: #000;">${docTitle || 'Agreement'}</strong>.</p>
+        <p style="margin: 28px 0 12px;">
+          <a href="${actionUrl || '#'}" style="background-color: #000000; color: #ffffff; text-decoration: none; padding: 14px 28px; border-radius: 8px; font-weight: 600; font-size: 14px; display: inline-block; text-align: center; width: 100%; box-sizing: border-box; box-shadow: 0 4px 8px rgba(0,0,0,0.1);">Review & Sign Agreement</a>
+        </p>
+        <p style="color: #888e90; font-size: 12px; line-height: 1.5; margin-top: 32px; border-top: 1px solid #f1f3f5; padding-top: 20px;">This secure signing link is unique to your client profile. If you have questions about this contract request, please contact the sending agency directly.</p>
+      </div>
+    `;
+  }
+  
+  if (templateType === 'document_signed') {
+    return `
+      <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; color: #1c1d1f; max-width: 540px; margin: 20px auto; border: 1px solid #e1e4e6; padding: 32px; border-radius: 12px; background: #ffffff; box-shadow: 0 4px 12px rgba(0,0,0,0.03);">
+        <div style="display: flex; align-items: center; margin-bottom: 24px;">
+          <span style="display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 8px; background: #10B981; color: #fff; font-size: 18px; font-weight: bold; margin-right: 10px;">✓</span>
+          <span style="font-size: 16px; font-weight: bold; color: #000; letter-spacing: -0.5px;">OmniFlow</span>
+        </div>
+        <h2 style="font-size: 22px; font-weight: 700; color: #10B981; margin-bottom: 12px; letter-spacing: -0.5px;">Client Completed Signing!</h2>
+        <p style="font-size: 14px; color: #505256; line-height: 1.6; margin-bottom: 24px;">Great news! Your client has successfully completed and digitally finalized all fields on: <strong style="color: #000;">${docTitle || 'Agreement'}</strong>.</p>
+        <p style="margin: 28px 0 12px;">
+          <a href="${actionUrl || '#'}" style="background-color: #10B981; color: #ffffff; text-decoration: none; padding: 14px 28px; border-radius: 8px; font-weight: 600; font-size: 14px; display: inline-block; text-align: center; width: 100%; box-sizing: border-box; box-shadow: 0 4px 8px rgba(16,185,129,0.2);">Open Completed Document</a>
+        </p>
+        <p style="color: #888e90; font-size: 12px; line-height: 1.5; margin-top: 32px; border-top: 1px solid #f1f3f5; padding-top: 20px;">You can view detailed client responses, download certified PDFs, and view full onboarding timeline logs inside your active dashboard portal.</p>
+      </div>
+    `;
+  }
+  
+  if (templateType === 'team_invite') {
+    return `
+      <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; color: #1c1d1f; max-width: 540px; margin: 20px auto; border: 1px solid #e1e4e6; padding: 32px; border-radius: 12px; background: #ffffff; box-shadow: 0 4px 12px rgba(0,0,0,0.03);">
+        <div style="display: flex; align-items: center; margin-bottom: 24px;">
+          <span style="display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 8px; background: #000; color: #fff; font-size: 18px; font-weight: bold; margin-right: 10px;">A</span>
+          <span style="font-size: 16px; font-weight: bold; color: #000; letter-spacing: -0.5px;">OmniFlow</span>
+        </div>
+        <h2 style="font-size: 22px; font-weight: 700; color: #111111; margin-bottom: 12px; letter-spacing: -0.5px;">You have been invited!</h2>
+        <p style="font-size: 14px; color: #505256; line-height: 1.6; margin-bottom: 24px;">Hi ${recipientName || 'there'}, you have been invited to collaborate as a team member on OmniFlow. Click below to register and join your agency roster.</p>
+        <p style="margin: 28px 0 12px;">
+          <a href="${actionUrl || '#'}" style="background-color: #000000; color: #ffffff; text-decoration: none; padding: 14px 28px; border-radius: 8px; font-weight: 600; font-size: 14px; display: inline-block; text-align: center; width: 100%; box-sizing: border-box;">Accept Invitation & Join Team</a>
+        </p>
+        <p style="color: #888e90; font-size: 12px; line-height: 1.5; margin-top: 32px; border-top: 1px solid #f1f3f5; padding-top: 20px;">If you did not expect this invitation, please contact your administrator.</p>
+      </div>
+    `;
+  }
+  
+  if (templateType === 'password_reset') {
+    return `
+      <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; color: #1c1d1f; max-width: 540px; margin: 20px auto; border: 1px solid #e1e4e6; padding: 32px; border-radius: 12px; background: #ffffff; box-shadow: 0 4px 12px rgba(0,0,0,0.03);">
+        <div style="display: flex; align-items: center; margin-bottom: 24px;">
+          <span style="display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 8px; background: #000; color: #fff; font-size: 18px; font-weight: bold; margin-right: 10px;">A</span>
+          <span style="font-size: 16px; font-weight: bold; color: #000; letter-spacing: -0.5px;">OmniFlow</span>
+        </div>
+        <h2 style="font-size: 22px; font-weight: 700; color: #111111; margin-bottom: 12px; letter-spacing: -0.5px;">Password Recovery Request</h2>
+        <p style="font-size: 14px; color: #505256; line-height: 1.6; margin-bottom: 24px;">We received a request to reset the password for your OmniFlow profile. Click the secure link below to proceed.</p>
+        <p style="margin: 28px 0 12px;">
+          <a href="${actionUrl || '#'}" style="background-color: #3b9eff; color: #ffffff; text-decoration: none; padding: 14px 28px; border-radius: 8px; font-weight: 600; font-size: 14px; display: inline-block; text-align: center; width: 100%; box-sizing: border-box;">Configure New Password</a>
+        </p>
+        <p style="color: #888e90; font-size: 12px; line-height: 1.5; margin-top: 32px; border-top: 1px solid #f1f3f5; padding-top: 20px;">If you did not request a password change, you can safely ignore this message and continue using your current password.</p>
+      </div>
+    `;
+  }
+  
+  return '';
+};
 
 // 3. Email Sending Route (Rate limited & Zod Validated)
 const sendEmailSchema = z.object({
   to: z.string().email('Invalid recipient email address').max(254),
   subject: z.string().min(1, 'Subject is required').max(200, 'Subject is too long'),
-  body: z.string().min(1, 'Body is required').max(20000, 'Body is too long'),
-  actionUrl: z.string().optional().or(z.literal('#')).or(z.literal(''))
+  templateType: z.enum(['sign_request', 'document_signed', 'team_invite', 'password_reset']),
+  actionUrl: z.string().optional().or(z.literal('#')).or(z.literal('')),
+  docTitle: z.string().optional(),
+  recipientName: z.string().optional()
 });
 
-app.post('/api/send-email', emailRateLimiter, async (req, res) => {
+app.post('/api/send-email', emailRateLimiter, authMiddleware, async (req, res) => {
   // Validate request body
   const validationResult = sendEmailSchema.safeParse(req.body);
   if (!validationResult.success) {
@@ -239,7 +456,11 @@ app.post('/api/send-email', emailRateLimiter, async (req, res) => {
     });
   }
 
-  const { to, subject, body, actionUrl } = validationResult.data;
+  const { to, subject, templateType, actionUrl, docTitle, recipientName } = validationResult.data;
+  const body = renderEmailTemplate(templateType, { docTitle, actionUrl, recipientName });
+  if (!body) {
+    return res.status(400).json({ error: 'Failed to generate email content template.' });
+  }
 
   const host = process.env.SMTP_HOST;
   const port = process.env.SMTP_PORT;
@@ -348,101 +569,7 @@ const safeUnlink = (filePath) => {
   }
 };
 
-// --- PAYPAL WEBHOOK HANDLER ---
-const getPayPalAccessToken = async () => {
-  const clientId = process.env.PAYPAL_CLIENT_ID;
-  const clientSecret = process.env.PAYPAL_CLIENT_SECRET;
-  const environment = process.env.PAYPAL_ENVIRONMENT === 'live' ? 'api-m.paypal.com' : 'api-m.sandbox.paypal.com';
-  
-  const auth = Buffer.from(`${clientId}:${clientSecret}`).toString('base64');
-  
-  const response = await fetch(`https://${environment}/v1/oauth2/token`, {
-    method: 'POST',
-    headers: {
-      'Authorization': `Basic ${auth}`,
-      'Content-Type': 'application/x-www-form-urlencoded'
-    },
-    body: 'grant_type=client_credentials'
-  });
-  
-  const data = await response.json();
-  return data.access_token;
-};
 
-const verifyPayPalWebhook = async (req, accessToken) => {
-  const environment = process.env.PAYPAL_ENVIRONMENT === 'live' ? 'api-m.paypal.com' : 'api-m.sandbox.paypal.com';
-  const webhookId = process.env.PAYPAL_WEBHOOK_ID;
-  
-  const response = await fetch(`https://${environment}/v1/notifications/verify-webhook-signature`, {
-    method: 'POST',
-    headers: {
-      'Authorization': `Bearer ${accessToken}`,
-      'Content-Type': 'application/json'
-    },
-    body: JSON.stringify({
-      auth_algo: req.headers['paypal-auth-algo'],
-      cert_url: req.headers['paypal-cert-url'],
-      transmission_id: req.headers['paypal-transmission-id'],
-      transmission_sig: req.headers['paypal-transmission-sig'],
-      transmission_time: req.headers['paypal-transmission-time'],
-      webhook_id: webhookId,
-      webhook_event: req.body
-    })
-  });
-  
-  const data = await response.json();
-  return data.verification_status === 'SUCCESS';
-};
-
-app.post('/api/paypal/webhook', async (req, res) => {
-  try {
-    // 1. Check if PayPal credentials are configured
-    if (!process.env.PAYPAL_CLIENT_ID || !process.env.PAYPAL_CLIENT_SECRET || !process.env.PAYPAL_WEBHOOK_ID) {
-      console.warn('[PayPal Webhook] PayPal environment variables are not configured.');
-      return res.status(500).json({ error: 'PayPal is not configured' });
-    }
-
-    // 2. Get Access Token and Verify Signature
-    const accessToken = await getPayPalAccessToken();
-    const isValid = await verifyPayPalWebhook(req, accessToken);
-
-    if (!isValid) {
-      console.warn('[PayPal Webhook] Invalid webhook signature detected.');
-      return res.status(400).json({ error: 'Invalid signature' });
-    }
-
-    // 3. Process the Event
-    const event = req.body;
-    console.log(`[PayPal Webhook] Received Event: ${event.event_type}`);
-
-    switch (event.event_type) {
-      case 'BILLING.SUBSCRIPTION.CREATED':
-        console.log('Subscription created:', event.resource.id);
-        break;
-      case 'BILLING.SUBSCRIPTION.ACTIVATED':
-        console.log('Subscription activated:', event.resource.id);
-        break;
-      case 'BILLING.SUBSCRIPTION.CANCELLED':
-        console.log('Subscription cancelled:', event.resource.id);
-        break;
-      case 'PAYMENT.SALE.COMPLETED':
-        console.log('Payment completed for subscription:', event.resource.billing_agreement_id);
-        // TODO: Update your database (e.g., Supabase) to mark the user as paid.
-        break;
-      case 'PAYMENT.SALE.REFUNDED':
-        console.log('Payment refunded:', event.resource.id);
-        break;
-      default:
-        console.log(`Unhandled webhook event: ${event.event_type}`);
-    }
-
-    // Always return a 200 OK so PayPal knows we received it
-    res.status(200).send('OK');
-  } catch (error) {
-    console.error('[PayPal Webhook Error]', error);
-    res.status(500).json({ error: 'Internal server error processing webhook' });
-  }
-});
 
 // Generic 404 Handler
 app.use((req, res) => {

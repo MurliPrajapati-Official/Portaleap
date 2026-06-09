@@ -44,56 +44,30 @@ export default function Viewer() {
         const tagList = await db.getTags(id);
         const respList = await db.getResponses(id);
 
+        // Get secure signed URL for the document file to render (private bucket storage)
+        if (doc.file_url) {
+          const tokenParam = searchParams.get('token') || '';
+          const signedFileUrl = await db.getSignedUrl(doc.file_url, tokenParam);
+          doc.file_url = signedFileUrl;
+        }
+
         setDocument(doc);
         setTags(tagList);
-        const urlPlan = searchParams.get('plan');
-        const urlEmail = searchParams.get('email');
-        const urlLogo = searchParams.get('logo');
-        const urlSig = searchParams.get('sig');
 
         let plan = 'Free';
         let finalEmail = '';
         let finalLogo = '';
 
-        const hasWhitelabelParams = !!(urlPlan || urlEmail || urlLogo || urlSig);
-
-        if (hasWhitelabelParams) {
-          if (!urlPlan || !urlSig) {
-            navigate('/404', { replace: true });
-            return;
-          }
-
-          const recs = await db.getRecipients(doc.id);
-          const token = recs && recs.length > 0 ? recs[0].token : '';
-          const computedSig = await generateSignature(token, urlPlan, urlEmail || '', urlLogo || '');
-          if (computedSig !== urlSig) {
-            // Cryptographic signature check failed! URL parameters have been tampered with.
-            navigate('/404', { replace: true });
-            return;
-          }
-
-          plan = urlPlan;
-          finalEmail = urlEmail || '';
-          if (urlLogo) {
-            if (urlLogo.startsWith('http') || urlLogo.startsWith('data:')) {
-              finalLogo = urlLogo;
-            } else if (supabase) {
-              const { data } = supabase.storage.from('documents').getPublicUrl(urlLogo);
-              finalLogo = data?.publicUrl || '';
-            } else {
-              finalLogo = urlLogo;
-            }
-          }
-        }
-
-        // Secure database backup fallback
-        if (plan === 'Free') {
-          const dbPlan = await db.getUserPlan(doc.owner_id);
-          if (dbPlan !== 'Free') {
-            plan = dbPlan;
-            const settings = await db.getBrandingSettings(doc.owner_id);
-            finalEmail = settings.email || await db.getUserEmail(doc.owner_id);
-            finalLogo = settings.logoUrl;
+        // Secure database resolution (avoids relying on easily forgeable query parameters)
+        const dbPlan = await db.getUserPlan(doc.owner_id);
+        if (dbPlan !== 'Free') {
+          plan = dbPlan;
+          const settings = await db.getBrandingSettings(doc.owner_id);
+          finalEmail = settings.email || await db.getUserEmail(doc.owner_id);
+          finalLogo = settings.logoUrl;
+          if (finalLogo && !finalLogo.startsWith('http') && !finalLogo.startsWith('data:') && supabase) {
+            const { data } = supabase.storage.from('documents').getPublicUrl(finalLogo);
+            finalLogo = data?.publicUrl || '';
           }
         }
 

@@ -1,5 +1,4 @@
 import React, { useState, useEffect } from 'react';
-import { PayPalScriptProvider } from '@paypal/react-paypal-js';
 import { BrowserRouter, Routes, Route, Link, useNavigate, useLocation } from 'react-router-dom';
 import Home from './pages/Home';
 import Dashboard from './pages/Dashboard';
@@ -690,37 +689,29 @@ function Layout({ children }: { children: React.ReactNode }) {
 }
 
 function App() {
-  const paypalOptions = {
-    clientId: import.meta.env.VITE_PAYPAL_CLIENT_ID || "test",
-    intent: "subscription",
-    vault: true,
-  };
-
   return (
-    <PayPalScriptProvider options={paypalOptions}>
-      <BrowserRouter>
-        <Layout>
-          <Routes>
-            <Route path="/" element={<Home />} />
-            <Route path="/dashboard" element={<Dashboard />} />
-            <Route path="/builder/:id" element={<Builder />} />
-            <Route path="/builder" element={<Builder />} />
-            <Route path="/sign" element={<Signing />} />
-            <Route path="/view/:id" element={<Viewer />} />
-            <Route path="/join" element={<Join />} />
-            <Route path="/about" element={<About />} />
-            <Route path="/privacy" element={<Privacy />} />
-            <Route path="/terms" element={<Terms />} />
-            <Route path="/faq" element={<Faq />} />
-            <Route path="/contact" element={<Contact />} />
-            <Route path="/cookies" element={<Cookies />} />
-            <Route path="/reset-password" element={<ResetPassword />} />
-            <Route path="/404" element={<NotFound />} />
-            <Route path="*" element={<NotFound />} />
-          </Routes>
-        </Layout>
-      </BrowserRouter>
-    </PayPalScriptProvider>
+    <BrowserRouter>
+      <Layout>
+        <Routes>
+          <Route path="/" element={<Home />} />
+          <Route path="/dashboard" element={<Dashboard />} />
+          <Route path="/builder/:id" element={<Builder />} />
+          <Route path="/builder" element={<Builder />} />
+          <Route path="/sign" element={<Signing />} />
+          <Route path="/view/:id" element={<Viewer />} />
+          <Route path="/join" element={<Join />} />
+          <Route path="/about" element={<About />} />
+          <Route path="/privacy" element={<Privacy />} />
+          <Route path="/terms" element={<Terms />} />
+          <Route path="/faq" element={<Faq />} />
+          <Route path="/contact" element={<Contact />} />
+          <Route path="/cookies" element={<Cookies />} />
+          <Route path="/reset-password" element={<ResetPassword />} />
+          <Route path="/404" element={<NotFound />} />
+          <Route path="*" element={<NotFound />} />
+        </Routes>
+      </Layout>
+    </BrowserRouter>
   );
 }
 

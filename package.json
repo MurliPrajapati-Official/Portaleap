@@ -12,7 +12,6 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@paypal/react-paypal-js": "^9.2.0",
     "@radix-ui/react-slot": "^1.2.4",
     "@supabase/supabase-js": "^2.106.2",
     "clsx": "^2.1.1",
@@ -23,7 +22,7 @@
     "framer-motion": "^12.40.0",
     "helmet": "^8.2.0",
     "html2canvas": "^1.4.1",
-    "jspdf": "^2.5.1",
+    "jspdf": "^2.5.2",
     "lucide-react": "^0.378.0",
     "multer": "^2.1.1",
     "nodemailer": "^8.0.9",
@@ -31,7 +30,7 @@
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "react-dropzone": "^15.0.0",
-    "react-router-dom": "^6.23.1",
+    "react-router-dom": "^6.28.0",
     "react-signature-canvas": "^1.0.6",
     "tailwind-merge": "^3.6.0",
     "zod": "^4.4.3"

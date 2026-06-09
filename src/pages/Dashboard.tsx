@@ -2097,10 +2097,10 @@ export default function Dashboard() {
                             <span className="body-sm font-semibold">Subscription Expiring Soon</span>
                           </div>
                           <p className="caption mute" style={{ lineHeight: '1.5' }}>
-                            Your {workspaceSub.plan} plan will expire in <strong>{days > 0 ? days : 0} days</strong>. Please renew your subscription via UPI or PayPal to avoid any interruption in your services and retain access to premium features.
+                            Your {workspaceSub.plan} plan will expire in <strong>{days > 0 ? days : 0} days</strong>. Please renew your subscription via UPI to avoid any interruption in your services and retain access to premium features.
                           </p>
                           <button onClick={() => navigate('/#pricing')} className="button-primary" style={{ alignSelf: 'flex-start', background: 'var(--accent-orange)', color: '#000', height: '32px', padding: '0 16px', fontSize: '12px', marginTop: '4px' }}>
-                            Renew via UPI / PayPal
+                            Renew via UPI
                           </button>
                         </div>
                       );

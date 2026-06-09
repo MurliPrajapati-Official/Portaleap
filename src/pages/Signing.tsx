@@ -56,6 +56,12 @@ export default function Signing() {
         return;
       }
 
+      // Get secure signed URL for the document file to render (private bucket storage)
+      if (doc.file_url) {
+        const signedFileUrl = await db.getSignedUrl(doc.file_url, token);
+        doc.file_url = signedFileUrl;
+      }
+
       setDocument(doc);
       
       db.getTags(doc.id).then(allTags => {
@@ -73,53 +79,21 @@ export default function Signing() {
           }
         });
       });
-      const urlPlan = searchParams.get('plan');
-      const urlEmail = searchParams.get('email');
-      const urlLogo = searchParams.get('logo');
-      const urlSig = searchParams.get('sig');
 
       let plan = 'Free';
       let finalEmail = '';
       let finalLogo = '';
 
-      const hasWhitelabelParams = !!(urlPlan || urlEmail || urlLogo || urlSig);
-
-      if (hasWhitelabelParams) {
-        if (!urlPlan || !urlSig) {
-          // If whitelabel parameters are present, they MUST include both plan and signature!
-          navigate('/404', { replace: true });
-          return;
-        }
-
-        const computedSig = await generateSignature(token, urlPlan, urlEmail || '', urlLogo || '');
-        if (computedSig !== urlSig) {
-          // Cryptographic signature check failed! URL parameters have been tampered with.
-          navigate('/404', { replace: true });
-          return;
-        }
-
-        plan = urlPlan;
-        finalEmail = urlEmail || '';
-        if (urlLogo) {
-          if (urlLogo.startsWith('http') || urlLogo.startsWith('data:')) {
-            finalLogo = urlLogo;
-          } else if (supabase) {
-            const { data } = supabase.storage.from('documents').getPublicUrl(urlLogo);
-            finalLogo = data?.publicUrl || '';
-          } else {
-            finalLogo = urlLogo;
-          }
-        }
-      }
-
-      // Secure database backup fallback
-      if (plan === 'Free') {
-        const dbPlan = await db.getUserPlan(doc.owner_id);
-        if (dbPlan !== 'Free') {
-          plan = dbPlan;
-          const settings = await db.getBrandingSettings(doc.owner_id);
-          finalEmail = settings.email || await db.getUserEmail(doc.owner_id);
-          finalLogo = settings.logoUrl;
+      // Secure database resolution (avoids relying on easily forgeable query parameters)
+      const dbPlan = await db.getUserPlan(doc.owner_id);
+      if (dbPlan !== 'Free') {
+        plan = dbPlan;
+        const settings = await db.getBrandingSettings(doc.owner_id);
+        finalEmail = settings.email || await db.getUserEmail(doc.owner_id);
+        finalLogo = settings.logoUrl;
+        if (finalLogo && !finalLogo.startsWith('http') && !finalLogo.startsWith('data:') && supabase) {
+          const { data } = supabase.storage.from('documents').getPublicUrl(finalLogo);
+          finalLogo = data?.publicUrl || '';
         }
       }
 
@@ -182,7 +156,7 @@ export default function Signing() {
   };
 
   const submitDocument = async () => {
-    if (!document) return;
+    if (!document || !token) return;
 
     try {
       // Build payload array
@@ -196,36 +170,17 @@ export default function Signing() {
         return;
       }
 
-      await db.saveResponses(payload);
+      // Submit responses and verify signature atomically using secure RPC function
+      await db.submitSigning(document.id, token, payload);
 
-      const allTags = await db.getTags(document.id);
-      const allResponses = await db.getResponses(document.id);
-      
-      const requiredTags = allTags.filter((t: Tag) => t.type !== 'whiteout' && !t.type.startsWith('text_overlay'));
-      const hasAllResponses = requiredTags.every((t: Tag) => allResponses.some((r: any) => r.tag_id === t.id));
-
-      if (hasAllResponses) {
-        await db.updateDocumentStatus(document.id, 'Signed');
-
-        // Log signing event
-        await db.addActivityLog({
-          event: `Document "${document.title}" was completely signed by all parties`,
-          type: 'signing',
-          workspace_id: document.workspace_id
-        });
-
+      // Verify updated document status to send notifications
+      const updatedDoc = await db.getDocument(document.id);
+      if (updatedDoc && updatedDoc.status === 'Signed') {
         // Trigger Resend transactional email notification to the owner
         const ownerEmail = OWNER_EMAIL;
         const baseUrl = window.location.origin;
         const viewUrl = `${baseUrl}/view/${document.id}`;
         emailService.sendDocumentSignedEmail(ownerEmail, document.title, viewUrl);
-      } else {
-        // Log that ONE party signed
-        await db.addActivityLog({
-          event: `A signer completed their portion of "${document.title}"`,
-          type: 'signing',
-          workspace_id: document.workspace_id
-        });
       }
 
       // Transition to gorgeous success lead-generation screen

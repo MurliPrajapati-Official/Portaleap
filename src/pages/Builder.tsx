@@ -313,7 +313,7 @@ export default function Builder() {
   }, [selectedTagId, tags, docDimensions]);
 
   const removeTag = (tagId: string) => {
-    setTags(tags.filter(t => t.id !== tagId));
+    setTags(prev => prev.filter(t => t.id !== tagId));
   };
 
   const EMAIL_TEMPLATES = {

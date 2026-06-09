@@ -153,7 +153,7 @@ app.use(cors({
     }
     return callback(new Error('Not allowed by CORS'));
   },
-  methods: ['GET', 'POST', 'OPTIONS'],
+  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
   credentials: true
 }));
 
@@ -283,7 +283,74 @@ const sizeLimitMiddleware = (req, res, next) => {
 };
 
 // 1. Secure File Upload Route (Rate limited to 5 uploads / min, validated file size, ext, and PDF structure)
-app.post('/api/upload-pdf', uploadRateLimiter, authMiddleware, sizeLimitMiddleware, upload.single('file'), (req, res) => {
+app.post('/api/upload-pdf', uploadRateLimiter, authMiddleware, sizeLimitMiddleware, upload.single('file'), async (req, res) => {
+  if (req.headers['content-type'] && req.headers['content-type'].includes('application/json')) {
+    try {
+      const { filename, fileSize } = req.body;
+      const user = req.user;
+
+      if (!filename || typeof filename !== 'string') {
+        return res.status(400).json({ error: 'Filename is required' });
+      }
+
+      const userPlan = req.userPlan || 'Free';
+
+      // Size limit verification
+      const maxAllowedSize = userPlan === 'Free' ? 10 * 1024 * 1024 : 50 * 1024 * 1024;
+      if (fileSize && fileSize > maxAllowedSize) {
+        return res.status(400).json({ 
+          error: `File size exceeds limit. Max allowed for ${userPlan} plan is ${maxAllowedSize / (1024 * 1024)}MB.` 
+        });
+      }
+
+      // Extension check
+      const ext = path.extname(filename).toLowerCase();
+      if (ext !== '.pdf') {
+        return res.status(400).json({ error: 'Invalid file extension. Only PDF files are allowed.' });
+      }
+
+      const secureFilename = `${crypto.randomUUID()}.pdf`;
+
+      // If Supabase keys are configured, create signed upload URL in Supabase
+      if (supabaseUrl && supabaseServiceKey) {
+        const supabase = createClient(supabaseUrl, supabaseServiceKey, {
+          auth: { persistSession: false, autoRefreshToken: false }
+        });
+        
+        const { data, error } = await supabase.storage.from('documents').createSignedUploadUrl(secureFilename);
+
+        if (error || !data) {
+          console.error('[Supabase Signed URL Error]', error);
+          return res.status(500).json({ error: 'Supabase storage signed URL generation failed.' });
+        }
+
+        const { data: { publicUrl } } = supabase.storage.from('documents').getPublicUrl(secureFilename);
+        console.log(`[Supabase Upload Signed URL Success] Generated: ${secureFilename}`);
+        return res.json({ 
+          success: true, 
+          signedUrl: data.signedUrl, 
+          file_url: publicUrl, 
+          filename: secureFilename 
+        });
+      }
+
+      // Safe local fallback (if testing locally without Supabase credentials)
+      console.log(`[Express Local Fallback] Generating local mock upload URL for: ${secureFilename}`);
+      const localUploadUrl = `http://localhost:${PORT}/api/mock-upload?filename=${secureFilename}`;
+      const localFileUrl = `http://localhost:${PORT}/uploads/${secureFilename}`;
+      return res.json({ 
+        success: true, 
+        signedUrl: localUploadUrl,
+        file_url: localFileUrl,
+        filename: secureFilename
+      });
+    } catch (err) {
+      console.error('[Express Upload Prepare Error]', err);
+      return res.status(500).json({ error: 'Internal server error occurred during upload preparation.' });
+    }
+  }
+
+  // Otherwise, traditional direct multipart upload
   if (!req.file) {
     return res.status(400).json({ error: 'No file uploaded' });
   }
@@ -321,6 +388,31 @@ app.post('/api/upload-pdf', uploadRateLimiter, authMiddleware, sizeLimitMiddlewa
     success: true, 
     file_url: fileUrl,
     filename: filename
+  });
+});
+
+app.put('/api/mock-upload', (req, res) => {
+  const { filename } = req.query;
+  if (!filename || typeof filename !== 'string' || !filename.endsWith('.pdf')) {
+    return res.status(400).json({ error: 'Invalid or missing filename' });
+  }
+  
+  // Safe filename validation (prevent path traversal)
+  const safeFilename = path.basename(filename);
+  const targetPath = path.join(uploadDir, safeFilename);
+  
+  const writeStream = fs.createWriteStream(targetPath);
+  
+  req.pipe(writeStream);
+  
+  writeStream.on('finish', () => {
+    console.log(`[Local Mock Upload Success] Saved to: ${targetPath}`);
+    res.json({ success: true, filename: safeFilename });
+  });
+  
+  writeStream.on('error', (err) => {
+    console.error('[Local Mock Upload Error]', err);
+    res.status(500).json({ error: 'Failed to write file to storage' });
   });
 });
 

@@ -1254,7 +1254,7 @@ export default function Builder() {
                         setShowSaveOptionsModal(false);
                         await handleSaveChanges();
                       }}
-                      className="button-outline w-full"
+                      className="w-full"
                       style={{
                         display: 'flex',
                         alignItems: 'center',
@@ -1266,7 +1266,10 @@ export default function Builder() {
                         textAlign: 'left',
                         height: 'auto',
                         cursor: 'pointer',
-                        transition: 'all 0.25s cubic-bezier(0.4, 0, 0.2, 1)'
+                        transition: 'all 0.25s cubic-bezier(0.4, 0, 0.2, 1)',
+                        whiteSpace: 'normal',
+                        justifyContent: 'flex-start',
+                        color: 'var(--ink)'
                       }}
                       onMouseEnter={(e) => {
                         e.currentTarget.style.background = 'rgba(255,255,255,0.03)';
@@ -1277,8 +1280,8 @@ export default function Builder() {
                         e.currentTarget.style.borderColor = 'var(--hairline-strong)';
                       }}
                     >
-                      <span style={{ fontSize: '24px' }}>💾</span>
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                      <span style={{ fontSize: '24px', flexShrink: 0 }}>💾</span>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', flex: 1, minWidth: 0 }}>
                         <span style={{ fontWeight: 600, color: 'var(--ink)', fontSize: '14px' }}>Save Changes</span>
                         <span style={{ fontSize: '11px', color: 'var(--mute)' }}>Apply changes to the active document and return to dashboard.</span>
                       </div>
@@ -1290,7 +1293,7 @@ export default function Builder() {
                         setShowSaveOptionsModal(false);
                         setShowLinkModal(true);
                       }}
-                      className="button-outline w-full"
+                      className="w-full"
                       style={{
                         display: 'flex',
                         alignItems: 'center',
@@ -1302,7 +1305,10 @@ export default function Builder() {
                         textAlign: 'left',
                         height: 'auto',
                         cursor: 'pointer',
-                        transition: 'all 0.25s cubic-bezier(0.4, 0, 0.2, 1)'
+                        transition: 'all 0.25s cubic-bezier(0.4, 0, 0.2, 1)',
+                        whiteSpace: 'normal',
+                        justifyContent: 'flex-start',
+                        color: 'var(--ink)'
                       }}
                       onMouseEnter={(e) => {
                         e.currentTarget.style.background = 'rgba(255,255,255,0.03)';
@@ -1313,8 +1319,8 @@ export default function Builder() {
                         e.currentTarget.style.borderColor = 'var(--hairline-strong)';
                       }}
                     >
-                      <span style={{ fontSize: '24px' }}>🔗</span>
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                      <span style={{ fontSize: '24px', flexShrink: 0 }}>🔗</span>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', flex: 1, minWidth: 0 }}>
                         <span style={{ fontWeight: 600, color: 'var(--ink)', fontSize: '14px' }}>Generate Additional Links</span>
                         <span style={{ fontSize: '11px', color: 'var(--mute)' }}>Create additional access URLs for new signer groups.</span>
                       </div>
@@ -1328,7 +1334,7 @@ export default function Builder() {
                         setShowSaveOptionsModal(false);
                         await handleSaveChanges();
                       }}
-                      className="button-outline w-full"
+                      className="w-full"
                       style={{
                         display: 'flex',
                         alignItems: 'center',
@@ -1340,7 +1346,10 @@ export default function Builder() {
                         textAlign: 'left',
                         height: 'auto',
                         cursor: 'pointer',
-                        transition: 'all 0.25s cubic-bezier(0.4, 0, 0.2, 1)'
+                        transition: 'all 0.25s cubic-bezier(0.4, 0, 0.2, 1)',
+                        whiteSpace: 'normal',
+                        justifyContent: 'flex-start',
+                        color: 'var(--ink)'
                       }}
                       onMouseEnter={(e) => {
                         e.currentTarget.style.background = 'rgba(255,255,255,0.03)';
@@ -1351,8 +1360,8 @@ export default function Builder() {
                         e.currentTarget.style.borderColor = 'var(--hairline-strong)';
                       }}
                     >
-                      <span style={{ fontSize: '24px' }}>📝</span>
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                      <span style={{ fontSize: '24px', flexShrink: 0 }}>📝</span>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', flex: 1, minWidth: 0 }}>
                         <span style={{ fontWeight: 600, color: 'var(--ink)', fontSize: '14px' }}>Save as Draft</span>
                         <span style={{ fontSize: '11px', color: 'var(--mute)' }}>Save tag positions and groups and return to dashboard. Keeps contract as a Draft.</span>
                       </div>
@@ -1368,7 +1377,7 @@ export default function Builder() {
                         setShowSaveOptionsModal(false);
                         setShowEmailModal(true);
                       }}
-                      className="button-outline w-full"
+                      className="w-full"
                       style={{
                         display: 'flex',
                         alignItems: 'center',
@@ -1381,7 +1390,10 @@ export default function Builder() {
                         height: 'auto',
                         cursor: ownerPlan === 'Free' ? 'not-allowed' : 'pointer',
                         opacity: ownerPlan === 'Free' ? 0.6 : 1,
-                        transition: 'all 0.25s cubic-bezier(0.4, 0, 0.2, 1)'
+                        transition: 'all 0.25s cubic-bezier(0.4, 0, 0.2, 1)',
+                        whiteSpace: 'normal',
+                        justifyContent: 'flex-start',
+                        color: 'var(--ink)'
                       }}
                       onMouseEnter={(e) => {
                         if (ownerPlan !== 'Free') {
@@ -1396,8 +1408,8 @@ export default function Builder() {
                         }
                       }}
                     >
-                      <span style={{ fontSize: '24px' }}>✉️</span>
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                      <span style={{ fontSize: '24px', flexShrink: 0 }}>✉️</span>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', flex: 1, minWidth: 0 }}>
                         <span style={{ fontWeight: 600, color: 'var(--ink)', fontSize: '14px' }}>Save & Send Email {ownerPlan === 'Free' && "🔒"}</span>
                         <span style={{ fontSize: '11px', color: 'var(--mute)' }}>Save workflow layout and draft custom signature invitation emails to client.</span>
                       </div>
@@ -1409,7 +1421,7 @@ export default function Builder() {
                         setShowSaveOptionsModal(false);
                         setShowLinkModal(true);
                       }}
-                      className="button-outline w-full"
+                      className="w-full"
                       style={{
                         display: 'flex',
                         alignItems: 'center',
@@ -1421,7 +1433,10 @@ export default function Builder() {
                         textAlign: 'left',
                         height: 'auto',
                         cursor: 'pointer',
-                        transition: 'all 0.25s cubic-bezier(0.4, 0, 0.2, 1)'
+                        transition: 'all 0.25s cubic-bezier(0.4, 0, 0.2, 1)',
+                        whiteSpace: 'normal',
+                        justifyContent: 'flex-start',
+                        color: 'var(--ink)'
                       }}
                       onMouseEnter={(e) => {
                         e.currentTarget.style.background = 'rgba(255,255,255,0.03)';
@@ -1432,8 +1447,8 @@ export default function Builder() {
                         e.currentTarget.style.borderColor = 'var(--hairline-strong)';
                       }}
                     >
-                      <span style={{ fontSize: '24px' }}>🔗</span>
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                      <span style={{ fontSize: '24px', flexShrink: 0 }}>🔗</span>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', flex: 1, minWidth: 0 }}>
                         <span style={{ fontWeight: 600, color: 'var(--ink)', fontSize: '14px' }}>Save & Generate Link</span>
                         <span style={{ fontSize: '11px', color: 'var(--mute)' }}>Save workflow layout and generate secure access URLs for signer groups.</span>
                       </div>

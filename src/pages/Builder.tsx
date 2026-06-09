@@ -86,8 +86,12 @@ export default function Builder() {
           }
           
           try {
-            const signedFileUrl = await db.getSignedUrl(doc.file_url);
-            setDocument({ ...doc, file_url: signedFileUrl });
+            if (doc.file_url) {
+              const signedFileUrl = await db.getSignedUrl(doc.file_url);
+              setDocument({ ...doc, file_url: signedFileUrl });
+            } else {
+              setDocument(doc);
+            }
           } catch (e) {
             console.error("Failed to get signed URL for builder document", e);
             setDocument(doc);

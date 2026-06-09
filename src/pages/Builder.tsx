@@ -84,7 +84,14 @@ export default function Builder() {
             });
             return;
           }
-          setDocument(doc);
+          
+          try {
+            const signedFileUrl = await db.getSignedUrl(doc.file_url);
+            setDocument({ ...doc, file_url: signedFileUrl });
+          } catch (e) {
+            console.error("Failed to get signed URL for builder document", e);
+            setDocument(doc);
+          }
           const plan = await db.getUserPlan(doc.owner_id);
           setOwnerPlan(plan);
 

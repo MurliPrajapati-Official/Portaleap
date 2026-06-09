@@ -114,14 +114,14 @@ function Layout({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (showAuthModal) {
-      document.body.style.overflow = 'hidden';
+      window.document.body.style.overflow = 'hidden';
       const handleKeyDown = (e: KeyboardEvent) => {
         if (e.key === 'Escape') setShowAuthModal(false);
       };
       window.addEventListener('keydown', handleKeyDown);
       return () => {
         window.removeEventListener('keydown', handleKeyDown);
-        document.body.style.overflow = '';
+        window.document.body.style.overflow = '';
       };
     }
   }, [showAuthModal]);

@@ -22,14 +22,14 @@ export default function Join() {
 
   useEffect(() => {
     if (alertConfig && alertConfig.show) {
-      document.body.style.overflow = 'hidden';
+      window.document.body.style.overflow = 'hidden';
       const handleKeyDown = (e: KeyboardEvent) => {
         if (e.key === 'Escape') setAlertConfig(null);
       };
       window.addEventListener('keydown', handleKeyDown);
       return () => {
         window.removeEventListener('keydown', handleKeyDown);
-        document.body.style.overflow = '';
+        window.document.body.style.overflow = '';
       };
     }
   }, [alertConfig]);

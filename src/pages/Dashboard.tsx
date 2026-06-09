@@ -162,9 +162,9 @@ export default function Dashboard() {
   useEffect(() => {
     const isAnyModalOpen = showInviteModal || showUpgradeModal || showCreateWorkspaceModal || multiLinkModal.show || (alertConfig && alertConfig.show);
     if (isAnyModalOpen) {
-      document.body.style.overflow = 'hidden';
+      window.document.body.style.overflow = 'hidden';
     } else {
-      document.body.style.overflow = '';
+      window.document.body.style.overflow = '';
     }
 
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -179,7 +179,7 @@ export default function Dashboard() {
     window.addEventListener('keydown', handleKeyDown);
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
-      document.body.style.overflow = '';
+      window.document.body.style.overflow = '';
     };
   }, [showInviteModal, showUpgradeModal, showCreateWorkspaceModal, multiLinkModal.show, alertConfig]);
 

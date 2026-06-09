@@ -132,8 +132,7 @@ CREATE POLICY "Owners can manage workspaces" ON workspaces
 CREATE POLICY "Workspace members can view members list" ON workspace_members
   FOR SELECT TO authenticated USING (
     email = auth.jwt() ->> 'email' OR
-    check_workspace_membership(workspace_id, auth.jwt() ->> 'email') OR
-    check_workspace_ownership(workspace_id, auth.uid())
+    check_workspace_membership(workspace_id, auth.jwt() ->> 'email')
   );
 
 CREATE POLICY "Workspace Admins/Owners can insert members" ON workspace_members

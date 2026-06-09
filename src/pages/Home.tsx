@@ -187,9 +187,9 @@ export default function Home() {
 
   useEffect(() => {
     if (showCheckout || (alertConfig && alertConfig.show)) {
-      document.body.style.overflow = 'hidden';
+      window.document.body.style.overflow = 'hidden';
     } else {
-      document.body.style.overflow = '';
+      window.document.body.style.overflow = '';
     }
     
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -204,7 +204,7 @@ export default function Home() {
     window.addEventListener('keydown', handleKeyDown);
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
-      document.body.style.overflow = '';
+      window.document.body.style.overflow = '';
     };
   }, [showCheckout, alertConfig]);
 

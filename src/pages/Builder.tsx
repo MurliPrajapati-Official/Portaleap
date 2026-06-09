@@ -119,9 +119,9 @@ export default function Builder() {
   useEffect(() => {
     const isAnyModalOpen = showEmailModal || showLinkModal || showCustomTagModal || (alertConfig && alertConfig.show);
     if (isAnyModalOpen) {
-      document.body.style.overflow = 'hidden';
+      window.document.body.style.overflow = 'hidden';
     } else {
-      document.body.style.overflow = '';
+      window.document.body.style.overflow = '';
     }
 
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -138,7 +138,7 @@ export default function Builder() {
     window.addEventListener('keydown', handleKeyDown);
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
-      document.body.style.overflow = '';
+      window.document.body.style.overflow = '';
     };
   }, [showEmailModal, showLinkModal, showCustomTagModal, alertConfig]);
 

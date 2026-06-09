@@ -89,7 +89,18 @@ const workerRateLimiter = (limit: number, windowMs: number) => {
   };
 };
 
+// Plan caching mechanism to avoid redundant database reads during high concurrency
+const planCache = new Map<string, { plan: string; expires: number }>();
+const PLAN_CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes cache TTL
+
 const getUserPlanFromDb = async (supabase: any, userId: string, userEmail: string): Promise<string> => {
+  const cacheKey = `${userId}:${userEmail}`;
+  const cached = planCache.get(cacheKey);
+  const now = Date.now();
+  if (cached && now < cached.expires) {
+    return cached.plan;
+  }
+
   try {
     const { data: memberWorkspaces } = await supabase
       .from('workspace_members')
@@ -110,14 +121,20 @@ const getUserPlanFromDb = async (supabase: any, userId: string, userEmail: strin
       });
     }
     
-    if (workspaceIds.length === 0) return 'Free';
+    if (workspaceIds.length === 0) {
+      planCache.set(cacheKey, { plan: 'Free', expires: now + PLAN_CACHE_TTL_MS });
+      return 'Free';
+    }
     
     const { data: subs } = await supabase
       .from('workspace_subscriptions')
       .select('plan')
       .in('workspace_id', workspaceIds);
       
-    if (!subs || subs.length === 0) return 'Free';
+    if (!subs || subs.length === 0) {
+      planCache.set(cacheKey, { plan: 'Free', expires: now + PLAN_CACHE_TTL_MS });
+      return 'Free';
+    }
     
     const planPriority: Record<string, number> = { 'Agency': 2, 'Starter': 1, 'Free': 0 };
     let highestPlan = 'Free';
@@ -126,6 +143,7 @@ const getUserPlanFromDb = async (supabase: any, userId: string, userEmail: strin
         highestPlan = sub.plan;
       }
     }
+    planCache.set(cacheKey, { plan: highestPlan, expires: now + PLAN_CACHE_TTL_MS });
     return highestPlan;
   } catch (err) {
     console.error('Error fetching plan from DB in worker:', err);

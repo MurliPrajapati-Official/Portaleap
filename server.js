@@ -21,7 +21,18 @@ dotenv.config({ path: path.resolve(__dirname, '.env.local') });
 const supabaseUrl = process.env.VITE_SUPABASE_URL || '';
 const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
 
+// Plan caching mechanism to avoid redundant database reads during high concurrency
+const planCache = new Map();
+const PLAN_CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes cache TTL
+
 const getPlanFromDb = async (supabase, userId, userEmail) => {
+  const cacheKey = `${userId}:${userEmail}`;
+  const cached = planCache.get(cacheKey);
+  const now = Date.now();
+  if (cached && now < cached.expires) {
+    return cached.plan;
+  }
+
   try {
     const { data: memberWorkspaces } = await supabase
       .from('workspace_members')
@@ -42,14 +53,20 @@ const getPlanFromDb = async (supabase, userId, userEmail) => {
       });
     }
     
-    if (workspaceIds.length === 0) return 'Free';
+    if (workspaceIds.length === 0) {
+      planCache.set(cacheKey, { plan: 'Free', expires: now + PLAN_CACHE_TTL_MS });
+      return 'Free';
+    }
     
     const { data: subs } = await supabase
       .from('workspace_subscriptions')
       .select('plan')
       .in('workspace_id', workspaceIds);
       
-    if (!subs || subs.length === 0) return 'Free';
+    if (!subs || subs.length === 0) {
+      planCache.set(cacheKey, { plan: 'Free', expires: now + PLAN_CACHE_TTL_MS });
+      return 'Free';
+    }
     
     const planPriority = { 'Agency': 2, 'Starter': 1, 'Free': 0 };
     let highestPlan = 'Free';
@@ -58,6 +75,7 @@ const getPlanFromDb = async (supabase, userId, userEmail) => {
         highestPlan = sub.plan;
       }
     }
+    planCache.set(cacheKey, { plan: highestPlan, expires: now + PLAN_CACHE_TTL_MS });
     return highestPlan;
   } catch (err) {
     console.error('Error fetching plan from DB:', err);

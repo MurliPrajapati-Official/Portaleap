@@ -62,7 +62,42 @@ ALTER TABLE workspace_subscriptions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE subscription_requests ENABLE ROW LEVEL SECURITY;
 ALTER TABLE system_admins ENABLE ROW LEVEL SECURITY;
 
--- 7. RLS Policies for Workspaces
+-- 7. Helper Security Definer Functions to prevent infinite recursion loop checks
+CREATE OR REPLACE FUNCTION public.check_workspace_membership(p_workspace_id uuid, p_email text)
+RETURNS boolean AS $$
+BEGIN
+  RETURN EXISTS (
+    SELECT 1 FROM public.workspace_members
+    WHERE workspace_id = p_workspace_id
+    AND email = p_email
+    AND status = 'Active'
+  );
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+
+CREATE OR REPLACE FUNCTION public.check_workspace_ownership(p_workspace_id uuid, p_user_id uuid)
+RETURNS boolean AS $$
+BEGIN
+  RETURN EXISTS (
+    SELECT 1 FROM public.workspaces
+    WHERE id = p_workspace_id
+    AND owner_id = p_user_id
+  );
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+
+CREATE OR REPLACE FUNCTION public.check_workspace_write_permission(p_workspace_id uuid, p_email text)
+RETURNS boolean AS $$
+BEGIN
+  RETURN EXISTS (
+    SELECT 1 FROM public.workspace_members
+    WHERE workspace_id = p_workspace_id
+    AND email = p_email
+    AND status = 'Active'
+    AND role IN ('Owner', 'Admin', 'Member')
+  );
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
 
 -- Clean up any potential legacy/insecure policies for Phase B SaaS tables
 DROP POLICY IF EXISTS "Members can view workspaces" ON workspaces;
@@ -87,12 +122,7 @@ DROP POLICY IF EXISTS "Public can view subscriptions" ON workspace_subscriptions
 CREATE POLICY "Members can view workspaces" ON workspaces
   FOR SELECT TO authenticated USING (
     owner_id = auth.uid() OR
-    EXISTS (
-      SELECT 1 FROM workspace_members
-      WHERE workspace_members.workspace_id = workspaces.id
-      AND workspace_members.email = auth.jwt() ->> 'email'
-      AND workspace_members.status = 'Active'
-    )
+    check_workspace_membership(id, auth.jwt() ->> 'email')
   );
 
 CREATE POLICY "Owners can manage workspaces" ON workspaces
@@ -102,57 +132,30 @@ CREATE POLICY "Owners can manage workspaces" ON workspaces
 CREATE POLICY "Workspace members can view members list" ON workspace_members
   FOR SELECT TO authenticated USING (
     email = auth.jwt() ->> 'email' OR
-    workspace_id IN (
-      SELECT wm.workspace_id FROM workspace_members wm 
-      WHERE wm.email = auth.jwt() ->> 'email' AND wm.status = 'Active'
-    ) OR EXISTS (
-      SELECT 1 FROM workspaces WHERE workspaces.id = workspace_members.workspace_id AND workspaces.owner_id = auth.uid()
-    )
+    check_workspace_membership(workspace_id, auth.jwt() ->> 'email') OR
+    check_workspace_ownership(workspace_id, auth.uid())
   );
 
 CREATE POLICY "Workspace Admins/Owners can insert members" ON workspace_members
   FOR INSERT TO authenticated WITH CHECK (
-    EXISTS (
-      SELECT 1 FROM workspaces 
-      WHERE workspaces.id = workspace_members.workspace_id 
-      AND workspaces.owner_id = auth.uid()
-    )
+    check_workspace_ownership(workspace_id, auth.uid())
   );
 
 CREATE POLICY "Workspace Admins/Owners can update members" ON workspace_members
   FOR UPDATE TO authenticated USING (
-    EXISTS (
-      SELECT 1 FROM workspaces 
-      WHERE workspaces.id = workspace_members.workspace_id 
-      AND workspaces.owner_id = auth.uid()
-    )
+    check_workspace_ownership(workspace_id, auth.uid())
   );
 
 CREATE POLICY "Workspace Admins/Owners can delete members" ON workspace_members
   FOR DELETE TO authenticated USING (
-    EXISTS (
-      SELECT 1 FROM workspaces 
-      WHERE workspaces.id = workspace_members.workspace_id 
-      AND workspaces.owner_id = auth.uid()
-    )
+    check_workspace_ownership(workspace_id, auth.uid())
   );
 
 -- 9. RLS Policies for Workspace Subscriptions (Direct membership lookup)
 CREATE POLICY "Workspace members can view subscriptions" ON workspace_subscriptions
   FOR SELECT TO authenticated USING (
-    EXISTS (
-      SELECT 1 FROM workspaces
-      WHERE workspaces.id = workspace_subscriptions.workspace_id
-      AND (
-        workspaces.owner_id = auth.uid() OR
-        EXISTS (
-          SELECT 1 FROM workspace_members
-          WHERE workspace_members.workspace_id = workspaces.id
-          AND workspace_members.email = auth.jwt() ->> 'email'
-          AND workspace_members.status = 'Active'
-        )
-      )
-    )
+    check_workspace_ownership(workspace_id, auth.uid()) OR
+    check_workspace_membership(workspace_id, auth.jwt() ->> 'email')
   );
 
 CREATE POLICY "System admins can manage workspace subscriptions" ON workspace_subscriptions
@@ -194,20 +197,8 @@ DROP POLICY IF EXISTS "Users can manage own documents" ON documents;
 DROP POLICY IF EXISTS "Workspace members can manage documents" ON documents;
 CREATE POLICY "Workspace members can manage documents" ON documents
   FOR ALL USING (
-    EXISTS (
-      SELECT 1 FROM workspaces 
-      WHERE workspaces.id = documents.workspace_id 
-      AND (
-        workspaces.owner_id = auth.uid() OR 
-        EXISTS (
-          SELECT 1 FROM workspace_members 
-          WHERE workspace_members.workspace_id = workspaces.id 
-          AND workspace_members.email = auth.jwt() ->> 'email' 
-          AND workspace_members.status = 'Active' 
-          AND workspace_members.role IN ('Owner', 'Admin', 'Member')
-        )
-      )
-    )
+    check_workspace_ownership(workspace_id, auth.uid()) OR
+    check_workspace_write_permission(workspace_id, auth.jwt() ->> 'email')
   );
 
 -- Recreate public select policies to allow anonymous clients to load sent agreements and sign them
@@ -226,12 +217,7 @@ CREATE POLICY "Workspace members can view recipients" ON recipients
       WHERE documents.id = recipients.document_id
       AND (
         documents.owner_id = auth.uid() OR
-        EXISTS (
-          SELECT 1 FROM workspace_members 
-          WHERE workspace_members.workspace_id = documents.workspace_id 
-          AND workspace_members.email = auth.jwt() ->> 'email' 
-          AND workspace_members.status = 'Active'
-        )
+        check_workspace_membership(documents.workspace_id, auth.jwt() ->> 'email')
       )
     )
   );

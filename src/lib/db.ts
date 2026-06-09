@@ -1550,6 +1550,12 @@ class SupabaseDatabase {
   async getUserPlan(userId: string): Promise<string> {
     if (!supabase) return mockDb.getUserPlan(userId);
     try {
+      // Owner email check: automatically grant 'Agency' plan override for the developer
+      const email = await this.getUserEmail(userId);
+      if (email === OWNER_EMAIL) {
+        return 'Agency';
+      }
+
       // Find workspace owned by user
       const { data: ws, error } = await supabase.from('workspaces').select('id').eq('owner_id', userId).maybeSingle();
       if (error || !ws) {

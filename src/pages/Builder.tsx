@@ -664,18 +664,60 @@ export default function Builder() {
                 <div className="builder-section-label">🏷️ Custom Smart Tags</div>
                 
                 {customTools.map((t, idx) => (
-                  <button 
-                    type="button"
-                    key={idx}
-                    className="draggable-tag"
-                    draggable
-                    onDragStart={(e) => handleDragStart(e, `custom_tag:${t.name}:${t.placeholder}`)}
-                    onClick={() => addTagDirectly(`custom_tag:${t.name}:${t.placeholder}`)}
-                    title="Click or drag to add to document"
-                    style={{ borderColor: 'rgba(17, 255, 153, 0.4)', background: 'rgba(17, 255, 153, 0.03)', color: 'var(--accent-green)', cursor: 'pointer', display: 'block', width: '100%', textAlign: 'left', font: 'inherit', height: '38px' }}
-                  >
-                    🏷️ {t.name}
-                  </button>
+                  <div key={idx} style={{ display: 'flex', gap: '6px', alignItems: 'center', width: '100%', marginBottom: '8px' }}>
+                    <button 
+                      type="button"
+                      className="draggable-tag"
+                      draggable
+                      onDragStart={(e) => handleDragStart(e, `custom_tag:${t.name}:${t.placeholder}`)}
+                      onClick={() => addTagDirectly(`custom_tag:${t.name}:${t.placeholder}`)}
+                      title="Click or drag to add to document"
+                      style={{ 
+                        borderColor: 'rgba(17, 255, 153, 0.4)', 
+                        background: 'rgba(17, 255, 153, 0.03)', 
+                        color: 'var(--accent-green)', 
+                        cursor: 'pointer', 
+                        flex: 1, 
+                        textAlign: 'left', 
+                        font: 'inherit', 
+                        height: '38px',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '6px',
+                        padding: '0 10px',
+                        borderRadius: '6px',
+                        margin: 0
+                      }}
+                    >
+                      🏷️ {t.name}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCustomTools(prev => prev.filter((_, i) => i !== idx));
+                      }}
+                      style={{ 
+                        color: 'var(--accent-red)', 
+                        cursor: 'pointer', 
+                        background: 'rgba(255, 32, 71, 0.02)', 
+                        border: '1px solid rgba(255, 32, 71, 0.15)', 
+                        display: 'flex', 
+                        alignItems: 'center', 
+                        justifyContent: 'center',
+                        borderRadius: '6px',
+                        height: '38px',
+                        width: '38px',
+                        transition: 'all 0.2s',
+                        flexShrink: 0
+                      }}
+                      onMouseEnter={(e) => e.currentTarget.style.background = 'rgba(255, 32, 71, 0.06)'}
+                      onMouseLeave={(e) => e.currentTarget.style.background = 'rgba(255, 32, 71, 0.02)'}
+                      title={`Delete ${t.name}`}
+                      aria-label={`Delete custom tag ${t.name}`}
+                    >
+                      <X size={14} />
+                    </button>
+                  </div>
                 ))}
 
                 <button 
@@ -764,9 +806,24 @@ export default function Builder() {
                   <span>📐 Field Properties</span>
                   <button 
                     onClick={() => setSelectedTagId(null)} 
-                    style={{ color: 'var(--mute)', fontSize: '11px', textDecoration: 'underline' }}
+                    style={{ 
+                      color: 'var(--mute)', 
+                      cursor: 'pointer', 
+                      background: 'none', 
+                      border: 'none',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      padding: '4px',
+                      borderRadius: '4px',
+                      transition: 'background 0.2s'
+                    }}
+                    onMouseEnter={(e) => e.currentTarget.style.background = 'rgba(255,255,255,0.05)'}
+                    onMouseLeave={(e) => e.currentTarget.style.background = 'none'}
+                    title="Close properties panel"
+                    aria-label="Close properties panel"
                   >
-                    Deselect
+                    <X size={14} />
                   </button>
                 </h4>
                 

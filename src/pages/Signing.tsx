@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
+import { X } from 'lucide-react';
 // @ts-ignore - Bypass missing default export typing in CommonJS package
 import SignatureCanvas from 'react-signature-canvas';
 import { db, Tag, Document } from '../lib/db';
@@ -759,8 +760,18 @@ export default function Signing() {
             role="dialog"
             aria-modal="true"
             aria-labelledby="signature-modal-title"
-            style={{ width: '100%', maxWidth: 'min(500px, calc(100vw - 24px))', padding: '24px', background: 'rgba(10, 10, 12, 0.95)', border: '1px solid rgba(255, 255, 255, 0.08)' }}
+            style={{ position: 'relative', width: '100%', maxWidth: 'min(500px, calc(100vw - 24px))', padding: '24px', background: 'rgba(10, 10, 12, 0.95)', border: '1px solid rgba(255, 255, 255, 0.08)' }}
           >
+            {/* Close Button */}
+            <button
+              onClick={() => { setShowSignaturePad(false); setActiveTagId(null); }}
+              style={{ position: 'absolute', top: '20px', right: '20px', color: 'var(--mute)', display: 'flex', alignItems: 'center', justifyContent: 'center', width: '32px', height: '32px', borderRadius: '50%', background: 'rgba(255,255,255,0.03)', border: '1px solid var(--hairline)', cursor: 'pointer' }}
+              className="button-ghost"
+              aria-label="Close modal"
+            >
+              <X size={16} />
+            </button>
+
             {/* Modal Title */}
             <h3 id="signature-modal-title" className="heading-md" style={{ marginBottom: '20px', letterSpacing: '-0.5px' }}>Provide Your Signature</h3>
             

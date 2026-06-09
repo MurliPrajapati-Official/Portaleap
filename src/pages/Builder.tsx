@@ -43,6 +43,7 @@ export default function Builder() {
   const [showLinkModal, setShowLinkModal] = useState(false);
   const [isGeneratingLink, setIsGeneratingLink] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  const [showSaveOptionsModal, setShowSaveOptionsModal] = useState(false);
   const [linkSuccess, setLinkSuccess] = useState(false);
   const [generatedLinks, setGeneratedLinks] = useState<{name: string, url: string}[]>([]);
 
@@ -117,7 +118,7 @@ export default function Builder() {
   }, [id, navigate]);
 
   useEffect(() => {
-    const isAnyModalOpen = showEmailModal || showLinkModal || showCustomTagModal || (alertConfig && alertConfig.show);
+    const isAnyModalOpen = showEmailModal || showLinkModal || showCustomTagModal || showSaveOptionsModal || (alertConfig && alertConfig.show);
     if (isAnyModalOpen) {
       window.document.body.style.overflow = 'hidden';
     } else {
@@ -132,6 +133,7 @@ export default function Builder() {
           if (showEmailModal) { setShowEmailModal(false); setSendSuccess(false); }
           if (showLinkModal) { setShowLinkModal(false); setLinkSuccess(false); }
           if (showCustomTagModal) { setShowCustomTagModal(false); setNewTagName(''); setNewTagPlaceholder(''); }
+          if (showSaveOptionsModal) { setShowSaveOptionsModal(false); }
         }
       }
     };
@@ -140,7 +142,7 @@ export default function Builder() {
       window.removeEventListener('keydown', handleKeyDown);
       window.document.body.style.overflow = '';
     };
-  }, [showEmailModal, showLinkModal, showCustomTagModal, alertConfig]);
+  }, [showEmailModal, showLinkModal, showCustomTagModal, showSaveOptionsModal, alertConfig]);
 
   const handleTagMouseDown = (e: React.MouseEvent, tagId: string, tagX: number, tagY: number) => {
     // If clicking delete button, do not trigger drag
@@ -987,64 +989,19 @@ export default function Builder() {
           </div>
 
           <div className="builder-actions" style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-            {document?.status === 'Sent' ? (
-              <>
-                <button 
-                  className="button-primary w-full" 
-                  onClick={handleSaveChanges}
-                  disabled={isSaving}
-                >
-                  {isSaving ? "Saving..." : "Save Changes"}
-                </button>
-                <button 
-                  className="button-outline w-full" 
-                  onClick={() => setShowLinkModal(true)}
-                  style={{ borderColor: 'var(--accent-orange)', color: 'var(--accent-orange)' }}
-                >
-                  Generate Additional Links
-                </button>
-              </>
-            ) : ownerPlan === 'Free' ? (
-              <button 
-                className="button-primary w-full" 
-                onClick={() => {
-                  if (tags.length === 0) {
-                    showAlert("Please add at least one tag.", "warning", "No Tags");
-                    return;
-                  }
-                  setShowLinkModal(true);
-                }}
-              >
-                Save & Generate Link
-              </button>
-            ) : (
-              <>
-                <button 
-                  className="button-primary w-full" 
-                  onClick={() => {
-                    if (tags.length === 0) {
-                      showAlert("Please add at least one tag.", "warning", "No Tags");
-                      return;
-                    }
-                    setShowEmailModal(true);
-                  }}
-                >
-                  Save & Send Email
-                </button>
-                <button 
-                  className="button-outline w-full" 
-                  onClick={() => {
-                    if (tags.length === 0) {
-                      showAlert("Please add at least one tag.", "warning", "No Tags");
-                      return;
-                    }
-                    setShowLinkModal(true);
-                  }}
-                >
-                  Save & Generate Link
-                </button>
-              </>
-            )}
+            <button 
+              className="button-primary w-full" 
+              onClick={() => {
+                if (tags.length === 0) {
+                  showAlert("Please add at least one tag.", "warning", "No Tags");
+                  return;
+                }
+                setShowSaveOptionsModal(true);
+              }}
+              disabled={isSaving}
+            >
+              {isSaving ? "Saving..." : "Save Workflow"}
+            </button>
             <button className="button-ghost w-full" style={{ border: '1px solid var(--hairline)' }} onClick={() => navigate('/dashboard')}>Cancel</button>
           </div>
         </div>
@@ -1247,6 +1204,244 @@ export default function Builder() {
           </div>
         </div>
       </div>
+
+      {showSaveOptionsModal && (
+        <div className="modal-overlay" style={{ background: 'rgba(0,0,0,0.85)', backdropFilter: 'blur(12px)', zIndex: 9999 }} onClick={() => setShowSaveOptionsModal(false)}>
+          <div
+            className="modal-card"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="save-modal-title"
+            style={{
+              maxWidth: '520px',
+              padding: '32px',
+              position: 'relative',
+              background: 'rgba(10, 10, 12, 0.96)',
+              border: '1px solid rgba(255, 255, 255, 0.08)'
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              onClick={() => setShowSaveOptionsModal(false)}
+              style={{ position: 'absolute', top: '20px', right: '20px', color: 'var(--mute)', display: 'flex', alignItems: 'center', justifyContent: 'center', width: '32px', height: '32px', borderRadius: '50%', background: 'rgba(255,255,255,0.03)', border: '1px solid var(--hairline)' }}
+              className="button-ghost"
+              aria-label="Close modal"
+            >
+              <X size={16} />
+            </button>
+
+            <div>
+              <h3 id="save-modal-title" className="heading-md" style={{ marginBottom: '6px', fontSize: '22px', letterSpacing: '-0.5px' }}>Save Document Workflow</h3>
+              <p className="caption mute mb-lg">Select how you would like to proceed with the current contract draft and configurations.</p>
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                {document?.status === 'Sent' ? (
+                  <>
+                    {/* Option: Save Changes */}
+                    <button
+                      onClick={async () => {
+                        setShowSaveOptionsModal(false);
+                        await handleSaveChanges();
+                      }}
+                      className="button-outline w-full"
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '16px',
+                        padding: '16px',
+                        borderRadius: '10px',
+                        border: '1px solid var(--hairline-strong)',
+                        background: 'rgba(255, 255, 255, 0.01)',
+                        textAlign: 'left',
+                        height: 'auto',
+                        cursor: 'pointer',
+                        transition: 'all 0.25s cubic-bezier(0.4, 0, 0.2, 1)'
+                      }}
+                      onMouseEnter={(e) => {
+                        e.currentTarget.style.background = 'rgba(255,255,255,0.03)';
+                        e.currentTarget.style.borderColor = 'var(--accent-green)';
+                      }}
+                      onMouseLeave={(e) => {
+                        e.currentTarget.style.background = 'rgba(255,255,255,0.01)';
+                        e.currentTarget.style.borderColor = 'var(--hairline-strong)';
+                      }}
+                    >
+                      <span style={{ fontSize: '24px' }}>💾</span>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                        <span style={{ fontWeight: 600, color: 'var(--ink)', fontSize: '14px' }}>Save Changes</span>
+                        <span style={{ fontSize: '11px', color: 'var(--mute)' }}>Apply changes to the active document and return to dashboard.</span>
+                      </div>
+                    </button>
+
+                    {/* Option: Generate Additional Links */}
+                    <button
+                      onClick={() => {
+                        setShowSaveOptionsModal(false);
+                        setShowLinkModal(true);
+                      }}
+                      className="button-outline w-full"
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '16px',
+                        padding: '16px',
+                        borderRadius: '10px',
+                        border: '1px solid var(--hairline-strong)',
+                        background: 'rgba(255, 255, 255, 0.01)',
+                        textAlign: 'left',
+                        height: 'auto',
+                        cursor: 'pointer',
+                        transition: 'all 0.25s cubic-bezier(0.4, 0, 0.2, 1)'
+                      }}
+                      onMouseEnter={(e) => {
+                        e.currentTarget.style.background = 'rgba(255,255,255,0.03)';
+                        e.currentTarget.style.borderColor = 'var(--accent-orange)';
+                      }}
+                      onMouseLeave={(e) => {
+                        e.currentTarget.style.background = 'rgba(255,255,255,0.01)';
+                        e.currentTarget.style.borderColor = 'var(--hairline-strong)';
+                      }}
+                    >
+                      <span style={{ fontSize: '24px' }}>🔗</span>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                        <span style={{ fontWeight: 600, color: 'var(--ink)', fontSize: '14px' }}>Generate Additional Links</span>
+                        <span style={{ fontSize: '11px', color: 'var(--mute)' }}>Create additional access URLs for new signer groups.</span>
+                      </div>
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    {/* Option: Save as Draft */}
+                    <button
+                      onClick={async () => {
+                        setShowSaveOptionsModal(false);
+                        await handleSaveChanges();
+                      }}
+                      className="button-outline w-full"
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '16px',
+                        padding: '16px',
+                        borderRadius: '10px',
+                        border: '1px solid var(--hairline-strong)',
+                        background: 'rgba(255, 255, 255, 0.01)',
+                        textAlign: 'left',
+                        height: 'auto',
+                        cursor: 'pointer',
+                        transition: 'all 0.25s cubic-bezier(0.4, 0, 0.2, 1)'
+                      }}
+                      onMouseEnter={(e) => {
+                        e.currentTarget.style.background = 'rgba(255,255,255,0.03)';
+                        e.currentTarget.style.borderColor = 'var(--accent-orange)';
+                      }}
+                      onMouseLeave={(e) => {
+                        e.currentTarget.style.background = 'rgba(255,255,255,0.01)';
+                        e.currentTarget.style.borderColor = 'var(--hairline-strong)';
+                      }}
+                    >
+                      <span style={{ fontSize: '24px' }}>📝</span>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                        <span style={{ fontWeight: 600, color: 'var(--ink)', fontSize: '14px' }}>Save as Draft</span>
+                        <span style={{ fontSize: '11px', color: 'var(--mute)' }}>Save tag positions and groups and return to dashboard. Keeps contract as a Draft.</span>
+                      </div>
+                    </button>
+
+                    {/* Option: Save & Send Email */}
+                    <button
+                      onClick={() => {
+                        if (ownerPlan === 'Free') {
+                          showAlert("Custom templates and email workflows are locked on the Free Plan. Switch to Starter or higher to unlock.", "warning", "Premium Feature");
+                          return;
+                        }
+                        setShowSaveOptionsModal(false);
+                        setShowEmailModal(true);
+                      }}
+                      className="button-outline w-full"
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '16px',
+                        padding: '16px',
+                        borderRadius: '10px',
+                        border: '1px solid var(--hairline-strong)',
+                        background: 'rgba(255, 255, 255, 0.01)',
+                        textAlign: 'left',
+                        height: 'auto',
+                        cursor: ownerPlan === 'Free' ? 'not-allowed' : 'pointer',
+                        opacity: ownerPlan === 'Free' ? 0.6 : 1,
+                        transition: 'all 0.25s cubic-bezier(0.4, 0, 0.2, 1)'
+                      }}
+                      onMouseEnter={(e) => {
+                        if (ownerPlan !== 'Free') {
+                          e.currentTarget.style.background = 'rgba(255,255,255,0.03)';
+                          e.currentTarget.style.borderColor = 'var(--accent-orange)';
+                        }
+                      }}
+                      onMouseLeave={(e) => {
+                        if (ownerPlan !== 'Free') {
+                          e.currentTarget.style.background = 'rgba(255, 255, 255, 0.01)';
+                          e.currentTarget.style.borderColor = 'var(--hairline-strong)';
+                        }
+                      }}
+                    >
+                      <span style={{ fontSize: '24px' }}>✉️</span>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                        <span style={{ fontWeight: 600, color: 'var(--ink)', fontSize: '14px' }}>Save & Send Email {ownerPlan === 'Free' && "🔒"}</span>
+                        <span style={{ fontSize: '11px', color: 'var(--mute)' }}>Save workflow layout and draft custom signature invitation emails to client.</span>
+                      </div>
+                    </button>
+
+                    {/* Option: Save & Generate Link */}
+                    <button
+                      onClick={() => {
+                        setShowSaveOptionsModal(false);
+                        setShowLinkModal(true);
+                      }}
+                      className="button-outline w-full"
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '16px',
+                        padding: '16px',
+                        borderRadius: '10px',
+                        border: '1px solid var(--hairline-strong)',
+                        background: 'rgba(255, 255, 255, 0.01)',
+                        textAlign: 'left',
+                        height: 'auto',
+                        cursor: 'pointer',
+                        transition: 'all 0.25s cubic-bezier(0.4, 0, 0.2, 1)'
+                      }}
+                      onMouseEnter={(e) => {
+                        e.currentTarget.style.background = 'rgba(255,255,255,0.03)';
+                        e.currentTarget.style.borderColor = 'var(--accent-orange)';
+                      }}
+                      onMouseLeave={(e) => {
+                        e.currentTarget.style.background = 'rgba(255,255,255,0.01)';
+                        e.currentTarget.style.borderColor = 'var(--hairline-strong)';
+                      }}
+                    >
+                      <span style={{ fontSize: '24px' }}>🔗</span>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                        <span style={{ fontWeight: 600, color: 'var(--ink)', fontSize: '14px' }}>Save & Generate Link</span>
+                        <span style={{ fontSize: '11px', color: 'var(--mute)' }}>Save workflow layout and generate secure access URLs for signer groups.</span>
+                      </div>
+                    </button>
+                  </>
+                )}
+              </div>
+
+              <button
+                onClick={() => setShowSaveOptionsModal(false)}
+                className="button-ghost w-full"
+                style={{ height: '40px', marginTop: '20px', border: '1px solid var(--hairline)' }}
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {showEmailModal && (
         <div className="modal-overlay" style={{ background: 'rgba(0,0,0,0.85)', backdropFilter: 'blur(12px)', zIndex: 9999 }} onClick={() => setShowEmailModal(false)}>

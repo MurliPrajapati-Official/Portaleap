@@ -679,7 +679,7 @@ export default function Builder() {
               </>
             )}
 
-            {ownerPlan === 'Agency' && signerGroups.length > 0 && (
+            {ownerPlan === 'Agency' && (
               <>
                 <div className="builder-sidebar-divider" />
                 <div className="builder-section-label">👥 Signer Groups</div>

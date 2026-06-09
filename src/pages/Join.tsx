@@ -20,10 +20,6 @@ export default function Join() {
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [alertConfig, setAlertConfig] = useState<{ show: boolean; title: string; message: string; type: 'success' | 'error' | 'warning' | 'info'; onConfirm?: () => void; isConfirm?: boolean } | null>(null);
 
-  const showAlert = (message: string, type: 'success' | 'error' | 'warning' | 'info' = 'info', title: string = 'Notice') => {
-    setAlertConfig({ show: true, title, message, type });
-  };
-
   useEffect(() => {
     if (alertConfig && alertConfig.show) {
       document.body.style.overflow = 'hidden';

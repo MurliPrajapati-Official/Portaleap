@@ -4,8 +4,8 @@ import { db, Tag, Document, Response } from '../lib/db';
 import { PdfViewer } from '../components/PdfViewer';
 import { ChevronLeft, Download, ShieldCheck } from 'lucide-react';
 import { supabase } from '../lib/supabase';
-import { generateSignature } from '../lib/utils';
 import { EmailContactModal } from '../components/EmailContactModal';
+
 
 export default function Viewer() {
   const { id } = useParams<{ id: string }>();

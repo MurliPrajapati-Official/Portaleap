@@ -6,8 +6,8 @@ import { db, Tag, Document } from '../lib/db';
 import { emailService } from '../lib/email';
 import { PdfViewer } from '../components/PdfViewer';
 import { OWNER_EMAIL, supabase } from '../lib/supabase';
-import { generateSignature } from '../lib/utils';
 import { EmailContactModal } from '../components/EmailContactModal';
+
 
 export default function Signing() {
   const [searchParams] = useSearchParams();

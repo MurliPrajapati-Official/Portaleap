@@ -759,7 +759,7 @@ export default function Signing() {
             role="dialog"
             aria-modal="true"
             aria-labelledby="signature-modal-title"
-            style={{ maxWidth: 'min(500px, calc(100vw - 32px))', padding: '32px', background: 'rgba(10, 10, 12, 0.95)', border: '1px solid rgba(255, 255, 255, 0.08)' }}
+            style={{ width: '100%', maxWidth: 'min(500px, calc(100vw - 24px))', padding: '24px', background: 'rgba(10, 10, 12, 0.95)', border: '1px solid rgba(255, 255, 255, 0.08)' }}
           >
             {/* Modal Title */}
             <h3 id="signature-modal-title" className="heading-md" style={{ marginBottom: '20px', letterSpacing: '-0.5px' }}>Provide Your Signature</h3>
@@ -858,12 +858,12 @@ export default function Signing() {
             )}
 
             {/* Modal Actions */}
-            <div style={{ display: 'flex', gap: '12px', marginTop: '24px', borderTop: '1px solid var(--divider-soft)', paddingTop: '16px' }}>
-              <button className="button-primary" style={{ flex: 1, height: '40px' }} onClick={acceptSignature}>Accept Signature</button>
+            <div style={{ display: 'flex', gap: '12px', marginTop: '24px', borderTop: '1px solid var(--divider-soft)', paddingTop: '16px', flexWrap: 'wrap' }}>
+              <button className="button-primary" style={{ flex: '1 1 100%', height: '40px' }} onClick={acceptSignature}>Accept Signature</button>
               {sigTab === 'draw' && (
-                <button className="button-ghost" style={{ height: '40px', padding: '0 16px' }} onClick={() => sigCanvas.current?.clear()}>Clear</button>
+                <button className="button-ghost" style={{ flex: '1 1 calc(50% - 6px)', height: '40px', padding: 0 }} onClick={() => sigCanvas.current?.clear()}>Clear</button>
               )}
-              <button className="button-outline" style={{ height: '40px', padding: '0 16px' }} onClick={() => setShowSignaturePad(false)}>Cancel</button>
+              <button className="button-outline" style={{ flex: sigTab === 'draw' ? '1 1 calc(50% - 6px)' : '1 1 100%', height: '40px', padding: 0 }} onClick={() => setShowSignaturePad(false)}>Cancel</button>
             </div>
           </div>
         </div>

@@ -1186,6 +1186,13 @@ button {
   margin-bottom: 16px;
 }
 
+.dashboard-table-scroll {
+  width: 100%;
+  overflow-x: auto !important;
+  -webkit-overflow-scrolling: touch;
+  margin-bottom: 16px;
+}
+
 @media (max-width: 768px) {
   .two-column-responsive-grid {
     grid-template-columns: 1fr !important;
@@ -1754,6 +1761,10 @@ button {
   white-space: nowrap;
 }
 
+.mobile-sidebar-close-btn {
+  display: none;
+}
+
 .mobile-hamburger-btn {
   display: none;
   background: transparent;
@@ -1875,6 +1886,36 @@ button {
   .dashboard-sidebar.mobile-open {
     transform: translateX(0);
   }
+
+  .dashboard-sidebar-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.7);
+    backdrop-filter: blur(8px);
+    z-index: 1999;
+  }
+
+  .mobile-sidebar-close-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid var(--hairline);
+    color: var(--mute);
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    cursor: pointer;
+    position: absolute;
+    right: 16px;
+    top: 20px;
+    z-index: 10;
+  }
+
+  .mobile-sidebar-close-btn:hover {
+    background: rgba(255, 255, 255, 0.08);
+    color: var(--ink);
+  }
   
   .mobile-hamburger-btn {
     display: flex;
@@ -1891,14 +1932,16 @@ button {
   }
 
   .dashboard-header-title h2 {
-    max-width: min(52vw, 330px);
+    max-width: min(40vw, 160px);
   }
 
   .dashboard-plan-usage {
     flex: 0 0 auto;
     min-width: 0 !important;
-    padding: 7px 9px !important;
-    gap: 6px !important;
+    padding: 0 !important;
+    background: transparent !important;
+    border: none !important;
+    gap: 0 !important;
   }
 
   .dashboard-plan-usage > div {

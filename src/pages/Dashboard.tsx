@@ -642,6 +642,14 @@ export default function Dashboard() {
           >
             {isSidebarCollapsed ? <ChevronRight size={16} /> : <ChevronLeft size={16} />}
           </button>
+
+          <button
+            className="mobile-sidebar-close-btn"
+            onClick={() => setIsMobileSidebarOpen(false)}
+            aria-label="Close navigation menu"
+          >
+            <X size={18} />
+          </button>
         </div>
 
         {/* Workspace Selector Section */}
@@ -1573,7 +1581,7 @@ export default function Dashboard() {
 
                   {/* SVG Chart */}
                   <div style={{ position: 'relative', width: '100%', height: `${height}px` }}>
-                    <svg viewBox={`0 0 ${width} ${height}`} width="100%" height="100%" preserveAspectRatio="none" style={{ overflow: 'visible' }}>
+                    <svg viewBox={`0 0 ${width} ${height}`} width="100%" height="100%" style={{ overflow: 'visible' }}>
                       
                       {/* Grid lines */}
                       <line x1="35" y1="30" x2="465" y2="30" stroke="rgba(255,255,255,0.03)" strokeWidth="1" strokeDasharray="3,3" />

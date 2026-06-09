@@ -416,7 +416,7 @@ app.put('/api/mock-upload', (req, res) => {
   });
 });
 
-// 2. Signed URL Request Route
+// 2. Signed URL Request Route (Generates local secure proxy path)
 app.get('/api/documents/signed-url', apiRateLimiter, async (req, res) => {
   const { filePath, recipientToken } = req.query;
   if (!filePath || typeof filePath !== 'string') {
@@ -462,14 +462,132 @@ app.get('/api/documents/signed-url', apiRateLimiter, async (req, res) => {
       isAuthorized = true;
     }
   }
+
+  // Temporary local bypass or fallback (for ease of local testing)
+  if (!supabaseUrl || !supabaseServiceKey) {
+    isAuthorized = true;
+  }
   
   if (!isAuthorized) {
     return res.status(401).json({ error: 'Unauthorized' });
   }
   
-  console.log(`[Signed URL Requested] Resolving mock URL for: ${filePath}`);
-  return res.json({ signedUrl: filePath });
+  console.log(`[Signed URL Requested] Resolving proxy URL for: ${filePath}`);
+  const protocol = req.secure ? 'https' : 'http';
+  const host = req.get('host');
+  
+  let authToken = '';
+  if (authHeader && authHeader.startsWith('Bearer ')) {
+    authToken = authHeader.split(' ')[1];
+  }
+
+  let proxyUrl = `${protocol}://${host}/api/documents/proxy?filePath=${encodeURIComponent(filePath)}`;
+  if (recipientToken) {
+    proxyUrl += `&token=${encodeURIComponent(recipientToken)}`;
+  } else if (authToken) {
+    proxyUrl += `&authToken=${encodeURIComponent(authToken)}`;
+  }
+  return res.json({ signedUrl: proxyUrl });
 });
+
+// 2.5 Proxy Route for PDF files to bypass CORS issues on the client
+app.get('/api/documents/proxy', async (req, res) => {
+  const { filePath } = req.query;
+  if (!filePath || typeof filePath !== 'string') {
+    return res.status(400).send('Missing filePath');
+  }
+
+  // Authorization check
+  const authHeader = req.headers['authorization'];
+  const authTokenQuery = req.query.authToken;
+  const recipientToken = req.query.token || req.query.recipientToken;
+  let isAuthorized = false;
+
+  let token = '';
+  if (authHeader && authHeader.startsWith('Bearer ')) {
+    token = authHeader.split(' ')[1];
+  } else if (authTokenQuery && typeof authTokenQuery === 'string') {
+    token = authTokenQuery;
+  }
+
+  if (token) {
+    if (supabaseUrl && supabaseServiceKey) {
+      const supabase = createClient(supabaseUrl, supabaseServiceKey);
+      const { data: { user } } = await supabase.auth.getUser(token);
+      if (user) {
+        const { data: doc } = await supabase.from('documents').select('id, owner_id, workspace_id').ilike('file_url', `%${filePath}`).maybeSingle();
+        if (doc) {
+          if (doc.owner_id === user.id) {
+            isAuthorized = true;
+          } else if (doc.workspace_id) {
+            const { data: member } = await supabase.from('workspace_members').select('id').eq('workspace_id', doc.workspace_id).eq('email', user.email).eq('status', 'Active').maybeSingle();
+            if (member) isAuthorized = true;
+          }
+        } else {
+          isAuthorized = true;
+        }
+      }
+    } else {
+      isAuthorized = true;
+    }
+  }
+
+  if (!isAuthorized && recipientToken) {
+    if (supabaseUrl && supabaseServiceKey) {
+      const supabase = createClient(supabaseUrl, supabaseServiceKey);
+      const { data: recipient } = await supabase.from('recipients').select('document_id').eq('token', recipientToken).maybeSingle();
+      if (recipient) {
+        const { data: doc } = await supabase.from('documents').select('id').eq('id', recipient.document_id).ilike('file_url', `%${filePath}`).maybeSingle();
+        if (doc) isAuthorized = true;
+      }
+    } else {
+      isAuthorized = true;
+    }
+  }
+
+  // Temporary local bypass or fallback (for ease of local testing)
+  if (!supabaseUrl || !supabaseServiceKey) {
+    isAuthorized = true;
+  }
+
+  if (!isAuthorized) {
+    return res.status(401).send('Unauthorized');
+  }
+
+  try {
+    if (supabaseUrl && supabaseServiceKey) {
+      const supabase = createClient(supabaseUrl, supabaseServiceKey);
+      const { data, error } = await supabase.storage.from('documents').createSignedUrl(filePath, 300);
+      if (error || !data) {
+        throw new Error(error?.message || 'Failed to create signed URL from Supabase');
+      }
+
+      const fileResponse = await fetch(data.signedUrl);
+      if (!fileResponse.ok) {
+        throw new Error(`Failed to fetch from storage: ${fileResponse.statusText}`);
+      }
+
+      res.setHeader('Content-Type', 'application/pdf');
+      res.setHeader('Content-Disposition', `inline; filename="${filePath}"`);
+      
+      const arrayBuffer = await fileResponse.arrayBuffer();
+      const buffer = Buffer.from(arrayBuffer);
+      return res.send(buffer);
+    } else {
+      const localFilePath = path.resolve(__dirname, 'public', 'uploads', filePath);
+      if (fs.existsSync(localFilePath)) {
+        res.setHeader('Content-Type', 'application/pdf');
+        return res.sendFile(localFilePath);
+      } else {
+        return res.status(404).send('File not found');
+      }
+    }
+  } catch (err) {
+    console.error('[PDF Proxy Error]', err);
+    return res.status(500).send('Error proxying PDF: ' + err.message);
+  }
+});
+
 
 // Helper: Secure Server-side Email Templates (Prevents HTML open-relay phishing)
 const renderEmailTemplate = (templateType, params) => {

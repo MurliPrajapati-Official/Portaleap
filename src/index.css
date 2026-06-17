@@ -2447,6 +2447,10 @@ button {
   }
 }
 
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
     transition-duration: 0s !important;
     transition-delay: 0s !important;
   }
@@ -2581,6 +2585,7 @@ button {
   line-height: 1;
   background: linear-gradient(135deg, #fcfdff 30%, rgba(252, 253, 255, 0.4) 100%);
   -webkit-background-clip: text;
+  background-clip: text;
   -webkit-text-fill-color: transparent;
   margin-bottom: var(--xs);
 }

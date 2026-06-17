@@ -260,48 +260,100 @@ export default function Dashboard() {
   };
 
   const loadData = useCallback(async () => {
-    const user = await db.getUser();
-    setCurrentUser(user);
-    if (!user) return;
+    try {
+      const user = await db.getUser();
+      setCurrentUser(user);
+      if (!user) return;
 
-    // Load workspaces
-    const wsList = await db.getWorkspaces();
-    setWorkspaces(wsList);
-    const active = await db.getActiveWorkspace();
-    setActiveWorkspace(active);
+      // Load workspaces
+      const wsList = await db.getWorkspaces();
+      setWorkspaces(wsList);
+      const active = await db.getActiveWorkspace();
+      setActiveWorkspace(active);
 
-    if (active) {
-      const plan = await db.getUserPlan(user.id);
-      setCurrentPlan(plan);
+      if (active) {
+        const plan = await db.getUserPlan(user.id);
+        setCurrentPlan(plan);
 
-      const subObj = await db.getWorkspaceSubscription(active.id);
-      setWorkspaceSub(subObj);
+        const subObj = await db.getWorkspaceSubscription(active.id);
+        setWorkspaceSub(subObj);
 
-      const settings = await db.getBrandingSettings(user.id);
-      setBrandingLogo(settings.logoUrl || '');
-      setBrandingEmail(settings.email || '');
+        const settings = await db.getBrandingSettings(user.id);
+        setBrandingLogo(settings.logoUrl || '');
+        setBrandingEmail(settings.email || '');
 
+        const myReqs = await db.getMySubscriptionRequests();
+        setMyRequests(myReqs);
+      }
+    } catch (err) {
+      console.error("Dashboard metadata load error:", err);
+    }
+  }, []);
+
+  // Tab-specific loaders
+  const loadDocuments = useCallback(async () => {
+    try {
       const docsList = await db.getDocuments();
       setDocs(docsList);
+    } catch (err) {
+      console.error("Failed to load documents:", err);
+    }
+  }, []);
 
+  const loadTemplates = useCallback(async () => {
+    try {
       const templatesList = await db.getTemplates();
       setTemplates(templatesList);
+    } catch (err) {
+      console.error("Failed to load templates:", err);
+    }
+  }, []);
 
+  const loadTeamMembers = useCallback(async () => {
+    try {
       const teamList = await db.getTeamMembers();
       setTeamMembers(teamList);
+    } catch (err) {
+      console.error("Failed to load team roster:", err);
+    }
+  }, []);
 
+  const loadActivityLogs = useCallback(async () => {
+    try {
       const logsList = await db.getActivityLogs();
       setActivities(logsList);
+    } catch (err) {
+      console.error("Failed to load activity logs:", err);
+    }
+  }, []);
 
-      const myReqs = await db.getMySubscriptionRequests();
-      setMyRequests(myReqs);
-
-      if (user.email === OWNER_EMAIL) {
+  const loadPendingRequests = useCallback(async () => {
+    try {
+      if (currentUser?.email === OWNER_EMAIL) {
         const reqs = await db.getPendingSubscriptionRequests();
         setPendingRequests(reqs);
       }
+    } catch (err) {
+      console.error("Failed to load manual approvals:", err);
     }
-  }, []);
+  }, [currentUser]);
+
+  // Load active tab data on demand
+  useEffect(() => {
+    if (!activeWorkspace) return;
+    if (activeTab === 'documents') {
+      loadDocuments();
+    } else if (activeTab === 'templates') {
+      loadTemplates();
+    } else if (activeTab === 'team') {
+      loadTeamMembers();
+    } else if (activeTab === 'activity') {
+      loadActivityLogs();
+      loadDocuments(); // Needed for analytics metrics
+    } else if (activeTab === 'approvals') {
+      loadPendingRequests();
+    }
+  }, [activeTab, activeWorkspace, loadDocuments, loadTemplates, loadTeamMembers, loadActivityLogs, loadPendingRequests]);
 
   useEffect(() => {
     loadData();
@@ -313,20 +365,34 @@ export default function Dashboard() {
     window.addEventListener('workspace-switched', handleSwitch);
     window.addEventListener('plan-updated', handleSwitch);
 
-    // Setup visual status polling loop on localhost
+    // Setup conditional visual status polling loop on localhost
     const intervalId = setInterval(async () => {
-      const freshDocs = await db.getDocuments();
-      setDocs(freshDocs);
+      if (!activeWorkspace) return;
 
-      const user = await db.getUser();
-      if (user) {
-        const myReqs = await db.getMySubscriptionRequests();
-        setMyRequests(myReqs);
-
-        if (user.email === OWNER_EMAIL) {
-          const reqs = await db.getPendingSubscriptionRequests();
-          setPendingRequests(reqs);
+      try {
+        // Only poll documents if we are viewing documents or activity analytics
+        if (activeTab === 'documents' || activeTab === 'activity') {
+          const freshDocs = await db.getDocuments();
+          setDocs(freshDocs);
         }
+
+        const user = await db.getUser();
+        if (user) {
+          // Only poll subscription requests if there's a pending one
+          const hasPendingUpgrade = myRequests.some((r: any) => r.status === 'Pending');
+          if (hasPendingUpgrade) {
+            const myReqs = await db.getMySubscriptionRequests();
+            setMyRequests(myReqs);
+          }
+
+          // Only poll approvals queue if we are on approvals tab and current user is owner
+          if (activeTab === 'approvals' && user.email === OWNER_EMAIL) {
+            const reqs = await db.getPendingSubscriptionRequests();
+            setPendingRequests(reqs);
+          }
+        }
+      } catch (err) {
+        console.error("Dashboard background polling error:", err);
       }
     }, 4000);
 
@@ -335,7 +401,7 @@ export default function Dashboard() {
       window.removeEventListener('plan-updated', handleSwitch);
       clearInterval(intervalId);
     };
-  }, [loadData]);
+  }, [loadData, activeTab, activeWorkspace, myRequests]);
 
   useEffect(() => {
     const tab = searchParams.get('tab');

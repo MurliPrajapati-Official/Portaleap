@@ -118,6 +118,11 @@
   padding: 0;
 }
 
+html, body {
+  max-width: 100%;
+  overflow-x: hidden;
+}
+
 body {
   background-color: var(--canvas);
   color: var(--body);
@@ -820,14 +825,14 @@ button {
 .mobile-drawer {
   position: fixed;
   top: 0;
-  right: 0;
+  left: 0;
   width: min(320px, 85vw);
   height: 100vh;
   height: 100dvh;
   background: var(--surface-card);
-  border-left: 1px solid var(--hairline-strong);
+  border-right: 1px solid var(--hairline-strong);
   z-index: 200;
-  transform: translateX(100%);
+  transform: translateX(-100%);
   transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
   display: flex;
   flex-direction: column;

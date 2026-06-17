@@ -19,7 +19,7 @@ import Features from './pages/Features';
 import HowItWorks from './pages/HowItWorks';
 import { supabase, OWNER_EMAIL } from './lib/supabase';
 import { db } from './lib/db';
-import { X, Mail, Lock, Eye, EyeOff, AlertCircle, CheckCircle2, Menu, LayoutDashboard, Info, Shield, ScrollText, CreditCard, Sparkles, Layers, HelpCircle, MessageSquare } from 'lucide-react';
+import { X, Mail, Lock, Eye, EyeOff, AlertCircle, CheckCircle2, Menu, LayoutDashboard, Info, Shield, ScrollText, CreditCard, Sparkles, Layers, HelpCircle, MessageSquare, Home as HomeIcon } from 'lucide-react';
 
 function Layout({ children }: { children: React.ReactNode }) {
   const [isLoggedIn, setIsLoggedIn] = useState(false);
@@ -315,9 +315,11 @@ function Layout({ children }: { children: React.ReactNode }) {
             </Link>
           </div>
           <div className="nav-center" id="nav-links">
+            <Link to="/" className="nav-link">Home</Link>
             <Link to="/features" className="nav-link">Features</Link>
             <Link to="/how-it-works" className="nav-link">How it Works</Link>
             <Link to="/#pricing" className="nav-link">Pricing</Link>
+            <Link to="/about" className="nav-link">About</Link>
             <Link to="/faq" className="nav-link">FAQ</Link>
             <Link to="/contact" className="nav-link">Contact</Link>
             {isLoggedIn && (
@@ -412,6 +414,7 @@ function Layout({ children }: { children: React.ReactNode }) {
         <div className="mobile-drawer-nav">
           {/* Product */}
           <p className="caption font-semibold" style={{ padding: '12px 20px 4px', color: 'var(--mute)', fontSize: '10px', textTransform: 'uppercase', letterSpacing: '0.8px' }}>Product</p>
+          <Link to="/" onClick={closeMobileMenu}><HomeIcon size={16} /> Home</Link>
           <Link to="/features" onClick={closeMobileMenu}><Layers size={16} /> Features</Link>
           <Link to="/how-it-works" onClick={closeMobileMenu}><Sparkles size={16} /> How it Works</Link>
           <Link to="/#pricing" onClick={closeMobileMenu}><CreditCard size={16} /> Pricing</Link>

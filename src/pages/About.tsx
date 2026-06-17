@@ -27,7 +27,7 @@ export default function About() {
 
       {/* Founder & Customer Pain Section */}
       <div className="section-padding" style={{ paddingTop: 0 }}>
-        <div style={{ maxWidth: '800px', margin: '0 auto', position: 'relative', zIndex: 2 }}>
+        <div style={{ maxWidth: '1000px', margin: '0 auto', position: 'relative', zIndex: 2 }}>
           <div style={{
             background: 'var(--surface-card)',
             border: '1px solid var(--hairline-strong)',
@@ -96,7 +96,7 @@ export default function About() {
 
       {/* The Problem Section */}
       <div className="section-padding" style={{ paddingTop: '32px' }}>
-        <div style={{ maxWidth: '800px', margin: '0 auto', textAlign: 'center' }}>
+        <div style={{ maxWidth: '1000px', margin: '0 auto', textAlign: 'center' }}>
           <div style={{ marginBottom: '48px' }}>
             <span className="badge-pill" style={{ background: 'rgba(255, 32, 71, 0.1)', color: 'var(--accent-red)', border: '1px solid rgba(255, 32, 71, 0.2)' }}>The Core Problem</span>
             <h2 className="display-xl" style={{ fontSize: 'clamp(26px, 4vw, 42px)', marginBottom: '16px', lineHeight: '1.25' }}>
@@ -118,7 +118,7 @@ export default function About() {
           </h2>
         </div>
 
-        <div className="feature-grid" style={{ maxWidth: '900px', margin: '0 auto' }}>
+        <div className="feature-grid" style={{ maxWidth: '1100px', margin: '0 auto' }}>
           {[
             {
               icon: <RefreshCw size={24} />,
@@ -168,7 +168,7 @@ export default function About() {
           border: '1px solid var(--hairline-strong)',
           borderRadius: 'var(--rounded-lg)',
           padding: '48px 32px',
-          maxWidth: '640px',
+          maxWidth: '760px',
           margin: '0 auto',
           position: 'relative',
           overflow: 'hidden'

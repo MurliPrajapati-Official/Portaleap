@@ -14,7 +14,7 @@ app.use('/*', cors({
     credentials: true,
 }));
 // Route: Root Ping
-app.get('/', (c) => c.text('OmniFlow Serverless Cloudflare Worker API is active!'));
+app.get('/', (c) => c.text('Portaleap Serverless Cloudflare Worker API is active!'));
 // Route 1: Secure File Upload to Supabase Storage
 app.post('/api/upload-pdf', async (c) => {
     try {
@@ -129,7 +129,7 @@ app.post('/api/send-email', async (c) => {
                     'Authorization': `Bearer ${resendApiKey}`
                 },
                 body: JSON.stringify({
-                    from: c.env.SENDER_EMAIL || 'OmniFlow Official <ominiflowofficial@gmail.com>',
+                    from: c.env.SENDER_EMAIL || 'Portaleap Official <portaleapofficial@gmail.com>',
                     to: [to],
                     subject: subject,
                     html: body
@@ -147,7 +147,7 @@ app.post('/api/send-email', async (c) => {
         try {
             const payload = {
                 _subject: subject,
-                message: "This is a signature/notification email from OmniFlow running on Cloudflare Workers.",
+                message: "This is a signature/notification email from Portaleap running on Cloudflare Workers.",
                 email_body: body.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim(), // Strip HTML
                 _honey: ""
             };

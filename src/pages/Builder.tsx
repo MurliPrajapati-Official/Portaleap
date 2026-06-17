@@ -35,7 +35,7 @@ export default function Builder() {
 
   // Custom Tags and Overlays
   const [customTools, setCustomTools] = useState<{ name: string; placeholder: string }[]>([]);
-  const [showCustomTagModal, setShowCustomTagModal] = useState(false);
+  const [showCustomTagFormInline, setShowCustomTagFormInline] = useState(false);
   const [newTagName, setNewTagName] = useState('');
   const [newTagPlaceholder, setNewTagPlaceholder] = useState('');
 
@@ -129,7 +129,7 @@ export default function Builder() {
   }, [id, navigate]);
 
   useEffect(() => {
-    const isAnyModalOpen = showEmailModal || showLinkModal || showCustomTagModal || showSaveOptionsModal || (alertConfig && alertConfig.show);
+    const isAnyModalOpen = showEmailModal || showLinkModal || showSaveOptionsModal || (alertConfig && alertConfig.show);
     if (isAnyModalOpen) {
       window.document.body.style.overflow = 'hidden';
     } else {
@@ -143,7 +143,6 @@ export default function Builder() {
         } else {
           if (showEmailModal) { setShowEmailModal(false); setSendSuccess(false); }
           if (showLinkModal) { setShowLinkModal(false); setLinkSuccess(false); }
-          if (showCustomTagModal) { setShowCustomTagModal(false); setNewTagName(''); setNewTagPlaceholder(''); }
           if (showSaveOptionsModal) { setShowSaveOptionsModal(false); }
         }
       }
@@ -153,7 +152,7 @@ export default function Builder() {
       window.removeEventListener('keydown', handleKeyDown);
       window.document.body.style.overflow = '';
     };
-  }, [showEmailModal, showLinkModal, showCustomTagModal, showSaveOptionsModal, alertConfig]);
+  }, [showEmailModal, showLinkModal, showSaveOptionsModal, alertConfig]);
 
   const handleTagMouseDown = (e: React.MouseEvent, tagId: string, tagX: number, tagY: number) => {
     // If clicking delete button, do not trigger drag
@@ -720,49 +719,124 @@ export default function Builder() {
                   </div>
                 ))}
 
-                <button 
-                  className="button-ghost w-full" 
-                  style={{ height: '38px', fontSize: '12px', border: '1px dashed rgba(17, 255, 153, 0.3)', color: 'var(--accent-green)', background: 'rgba(17, 255, 153, 0.02)', marginTop: '8px' }}
-                  onClick={() => {
-                    setNewTagName('');
-                    setNewTagPlaceholder('');
-                    setShowCustomTagModal(true);
-                  }}
-                >
-                  ➕ Create Custom Tag
-                </button>
+                {showCustomTagFormInline ? (
+                  <div style={{
+                    background: 'rgba(17, 255, 153, 0.02)',
+                    border: '1px dashed rgba(17, 255, 153, 0.3)',
+                    borderRadius: '8px',
+                    padding: '12px',
+                    marginTop: '8px',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '10px'
+                  }}>
+                    <span style={{ fontSize: '11px', fontWeight: 600, color: 'var(--accent-green)' }}>➕ Create Custom Tag</span>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                      <label htmlFor="custom-tag-name-inline" className="caption mute" style={{ fontSize: '11px' }}>Tag Name / Input Label</label>
+                      <input
+                        type="text"
+                        id="custom-tag-name-inline"
+                        placeholder="e.g. VAT Number"
+                        value={newTagName}
+                        onChange={(e) => setNewTagName(e.target.value)}
+                        className="input-text w-full"
+                        style={{ background: 'rgba(255,255,255,0.02)', borderColor: 'rgba(255,255,255,0.08)', color: 'var(--ink)', height: '32px', fontSize: '12px', border: '1px solid var(--hairline-strong)', borderRadius: '6px', padding: '0 8px' }}
+                      />
+                    </div>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                      <label htmlFor="custom-tag-placeholder-inline" className="caption mute" style={{ fontSize: '11px' }}>Input Placeholder</label>
+                      <input
+                        type="text"
+                        id="custom-tag-placeholder-inline"
+                        placeholder="e.g. Enter your VAT ID"
+                        value={newTagPlaceholder}
+                        onChange={(e) => setNewTagPlaceholder(e.target.value)}
+                        className="input-text w-full"
+                        style={{ background: 'rgba(255,255,255,0.02)', borderColor: 'rgba(255,255,255,0.08)', color: 'var(--ink)', height: '32px', fontSize: '12px', border: '1px solid var(--hairline-strong)', borderRadius: '6px', padding: '0 8px' }}
+                      />
+                    </div>
+                    <div style={{ display: 'flex', gap: '8px', marginTop: '4px' }}>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (!newTagName.trim()) {
+                            showAlert("Please enter a tag name.", "warning", "Missing Name");
+                            return;
+                          }
+                          const name = newTagName.trim();
+                          const placeholder = newTagPlaceholder.trim() || `Enter ${name}...`;
+                          setCustomTools(prev => [...prev, { name, placeholder }]);
+                          setShowCustomTagFormInline(false);
+                          setNewTagName('');
+                          setNewTagPlaceholder('');
+                        }}
+                        className="button-primary"
+                        style={{ flex: 1, height: '30px', fontSize: '11px', background: 'var(--accent-green)', color: 'black', fontWeight: 600 }}
+                      >
+                        Save Tag
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShowCustomTagFormInline(false);
+                          setNewTagName('');
+                          setNewTagPlaceholder('');
+                        }}
+                        className="button-ghost"
+                        style={{ height: '30px', fontSize: '11px', padding: '0 10px' }}
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <button 
+                    className="button-ghost w-full" 
+                    style={{ height: '38px', fontSize: '12px', border: '1px dashed rgba(17, 255, 153, 0.3)', color: 'var(--accent-green)', background: 'rgba(17, 255, 153, 0.02)', marginTop: '8px' }}
+                    onClick={() => {
+                      setNewTagName('');
+                      setNewTagPlaceholder('');
+                      setShowCustomTagFormInline(true);
+                    }}
+                  >
+                    ➕ Create Custom Tag
+                  </button>
+                )}
               </>
             )}
 
             {ownerPlan === 'Agency' && (
-              <>
-                <div className="builder-sidebar-divider" />
-                <div className="builder-section-label">👥 Signer Groups</div>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                  {signerGroups.map(g => (
-                    <div key={g.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'var(--surface-elevated)', padding: '6px 10px', borderRadius: '6px', border: '1px solid var(--hairline)', fontSize: '12px' }}>
-                      <span style={{ color: 'var(--ink)' }}>{g.name}</span>
-                      <button 
-                        onClick={() => {
-                          setSignerGroups(prev => prev.filter(pg => pg.id !== g.id));
-                          setTags(prev => prev.map(t => t.group_id === g.id ? { ...t, group_id: undefined } : t));
-                        }}
-                        style={{ color: 'var(--accent-red)', cursor: 'pointer', background: 'none', border: 'none' }}
-                      >
-                        <X size={14} />
-                      </button>
-                    </div>
-                  ))}
-                  {signerGroups.length < 5 && (
-                    <div style={{ display: 'flex', gap: '6px' }}>
-                      <input 
-                        type="text" 
-                        id="new-group-input"
-                        value={newGroupInput}
-                        onChange={(e) => setNewGroupInput(e.target.value)}
-                        placeholder="Group name (e.g. Buyer)"
-                        className="input-text w-full"
-                        style={{ height: '38px', fontSize: '12px', background: 'rgba(255,255,255,0.03)' }}
+               <>
+                 <div className="builder-sidebar-divider" />
+                 <div className="builder-section-label">👥 Signer Groups</div>
+                 <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                   {signerGroups.map(g => (
+                     <div key={g.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'var(--surface-elevated)', padding: '6px 10px', borderRadius: '6px', border: '1px solid var(--hairline)', fontSize: '12px' }}>
+                       <span style={{ color: 'var(--ink)' }}>{g.name}</span>
+                       <button 
+                         onClick={() => {
+                           setSignerGroups(prev => prev.filter(pg => pg.id !== g.id));
+                           setTags(prev => prev.map(t => t.group_id === g.id ? { ...t, group_id: undefined } : t));
+                         }}
+                         style={{ color: 'var(--accent-red)', cursor: 'pointer', background: 'none', border: 'none' }}
+                         title={`Delete group ${g.name}`}
+                         aria-label={`Delete group ${g.name}`}
+                       >
+                         <X size={14} />
+                       </button>
+                     </div>
+                   ))}
+                   {signerGroups.length < 5 && (
+                     <div style={{ display: 'flex', gap: '6px' }}>
+                       <label htmlFor="new-group-input" style={{ position: 'absolute', width: '1px', height: '1px', padding: 0, margin: '-1px', overflow: 'hidden', clip: 'rect(0, 0, 0, 0)', border: 0 }}>New Signer Group Name</label>
+                       <input 
+                         type="text" 
+                         id="new-group-input"
+                         value={newGroupInput}
+                         onChange={(e) => setNewGroupInput(e.target.value)}
+                         placeholder="Group name (e.g. Buyer)"
+                         className="input-text w-full"
+                         style={{ height: '38px', fontSize: '12px', background: 'rgba(255,255,255,0.03)' }}
                         onKeyDown={(e) => {
                           if (e.key === 'Enter' && newGroupInput.trim()) {
                             const name = newGroupInput.trim();
@@ -1249,8 +1323,10 @@ export default function Builder() {
                       );
                     }
                   })()}
-                  <div 
+                  <button 
                     className="delete-btn" 
+                    title="Delete field"
+                    aria-label="Delete field"
                     onMouseDown={(e) => {
                       e.stopPropagation();
                     }}
@@ -1262,10 +1338,10 @@ export default function Builder() {
                         setSelectedTagId(null);
                       }
                     }} 
-                    style={{ zIndex: 11 }}
+                    style={{ zIndex: 11, border: 'none', background: 'var(--accent-red)', padding: 0 }}
                   >
                     <X size={10} />
-                  </div>
+                  </button>
                 </div>
               );
             })}
@@ -1910,98 +1986,7 @@ export default function Builder() {
         </div>
       )}
 
-      {showCustomTagModal && (
-        <div className="modal-overlay" style={{ background: 'rgba(0,0,0,0.85)', backdropFilter: 'blur(12px)', zIndex: 9999 }} onClick={() => setShowCustomTagModal(false)}>
-          <div
-            className="modal-card"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="custom-tag-modal-title"
-            style={{
-              maxWidth: '420px',
-              padding: '28px',
-              position: 'relative',
-              background: 'rgba(10, 10, 12, 0.96)',
-              border: '1px solid rgba(255, 255, 255, 0.08)'
-            }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <button
-              onClick={() => setShowCustomTagModal(false)}
-              style={{ position: 'absolute', top: '20px', right: '20px', color: 'var(--mute)', display: 'flex', alignItems: 'center', justifyContent: 'center', width: '32px', height: '32px', borderRadius: '50%', background: 'rgba(255,255,255,0.03)', border: '1px solid var(--hairline)' }}
-              className="button-ghost"
-              aria-label="Close modal"
-            >
-              <X size={16} />
-            </button>
 
-            <h3 id="custom-tag-modal-title" className="heading-md" style={{ marginBottom: '6px', fontSize: '20px', letterSpacing: '-0.5px' }}>🏷️ Create Custom Smart Tag</h3>
-            <p className="caption mute mb-lg">Define a reusable custom tag with a customized input label and placeholder for your recipients.</p>
-
-            <form onSubmit={(e) => {
-              e.preventDefault();
-              if (!newTagName.trim()) {
-                showAlert("Please enter a tag name.", "warning", "Missing Name");
-                return;
-              }
-              const name = newTagName.trim();
-              const placeholder = newTagPlaceholder.trim() || `Enter ${name}...`;
-              
-              setCustomTools(prev => [...prev, { name, placeholder }]);
-              setShowCustomTagModal(false);
-              setNewTagName('');
-              setNewTagPlaceholder('');
-            }}>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', textAlign: 'left' }}>
-                  <label htmlFor="custom-tag-name" className="caption font-semibold mute">Tag Name / Input Label</label>
-                  <input
-                    type="text"
-                    id="custom-tag-name"
-                    required
-                    placeholder="e.g. VAT Number"
-                    value={newTagName}
-                    onChange={(e) => setNewTagName(e.target.value)}
-                    className="input-text w-full"
-                    style={{ background: 'rgba(255,255,255,0.02)', borderColor: 'rgba(255,255,255,0.08)', color: 'var(--ink)', height: '38px' }}
-                  />
-                </div>
-
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', textAlign: 'left' }}>
-                  <label htmlFor="custom-tag-placeholder" className="caption font-semibold mute">Input Placeholder</label>
-                  <input
-                    type="text"
-                    id="custom-tag-placeholder"
-                    placeholder="e.g. Enter your VAT ID"
-                    value={newTagPlaceholder}
-                    onChange={(e) => setNewTagPlaceholder(e.target.value)}
-                    className="input-text w-full"
-                    style={{ background: 'rgba(255,255,255,0.02)', borderColor: 'rgba(255,255,255,0.08)', color: 'var(--ink)', height: '38px' }}
-                  />
-                </div>
-
-                <div style={{ display: 'flex', gap: '12px', marginTop: '8px' }}>
-                  <button
-                    type="submit"
-                    className="button-primary"
-                    style={{ flex: 1, height: '40px', background: 'var(--accent-green)', color: 'black', fontWeight: 600 }}
-                  >
-                    Save Tag Tool
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => { setShowCustomTagModal(false); setNewTagName(''); setNewTagPlaceholder(''); }}
-                    className="button-outline"
-                    style={{ height: '40px', padding: '0 20px' }}
-                  >
-                    Cancel
-                  </button>
-                </div>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
 
       {alertConfig && alertConfig.show && (
         <div className="modal-overlay" style={{ background: 'rgba(0,0,0,0.85)', backdropFilter: 'blur(12px)', zIndex: 99999 }} onClick={() => setAlertConfig(null)}>

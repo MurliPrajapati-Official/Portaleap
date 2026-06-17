@@ -74,7 +74,7 @@ export default function Contact() {
                 <div>
                   <h4 className="body-md font-medium mb-xs">Office Address</h4>
                   <p className="caption mute">
-                    OmniFlow Inc.<br />
+                    Portaleap Inc.<br />
                     123 Innovation Drive, Suite 400<br />
                     San Francisco, CA 94105<br />
                     United States

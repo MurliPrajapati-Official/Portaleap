@@ -54,7 +54,7 @@ export default function Dashboard() {
 
   // Sidebar collapsible and responsive drawer states
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState<boolean>(() => {
-    return localStorage.getItem('omniflow_sidebar_collapsed') === 'true';
+    return localStorage.getItem('portaleap_sidebar_collapsed') === 'true';
   });
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState<boolean>(false);
   
@@ -75,7 +75,7 @@ export default function Dashboard() {
   const toggleSidebar = () => {
     setIsSidebarCollapsed(prev => {
       const next = !prev;
-      localStorage.setItem('omniflow_sidebar_collapsed', String(next));
+      localStorage.setItem('portaleap_sidebar_collapsed', String(next));
       return next;
     });
   };
@@ -87,7 +87,7 @@ export default function Dashboard() {
       localStorage.removeItem('mock_is_logged_in');
       localStorage.removeItem('mock_user_email');
     }
-    localStorage.removeItem('omniflow_active_workspace_id');
+    localStorage.removeItem('portaleap_active_workspace_id');
     navigate('/');
     window.location.reload();
   };
@@ -160,7 +160,7 @@ export default function Dashboard() {
   const [createWorkspaceError, setCreateWorkspaceError] = useState<string | null>(null);
 
   useEffect(() => {
-    const isAnyModalOpen = showInviteModal || showUpgradeModal || showCreateWorkspaceModal || multiLinkModal.show || (alertConfig && alertConfig.show);
+    const isAnyModalOpen = showUpgradeModal || showCreateWorkspaceModal || multiLinkModal.show || (alertConfig && alertConfig.show);
     if (isAnyModalOpen) {
       window.document.body.style.overflow = 'hidden';
     } else {
@@ -169,7 +169,6 @@ export default function Dashboard() {
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        if (showInviteModal) { setShowInviteModal(false); setInviteStep('form'); }
         if (showUpgradeModal) setShowUpgradeModal(false);
         if (showCreateWorkspaceModal) { setShowCreateWorkspaceModal(false); setNewWorkspaceName(''); setCreateWorkspaceError(null); }
         if (multiLinkModal.show) setMultiLinkModal({ show: false, links: [] });
@@ -181,7 +180,7 @@ export default function Dashboard() {
       window.removeEventListener('keydown', handleKeyDown);
       window.document.body.style.overflow = '';
     };
-  }, [showInviteModal, showUpgradeModal, showCreateWorkspaceModal, multiLinkModal.show, alertConfig]);
+  }, [showUpgradeModal, showCreateWorkspaceModal, multiLinkModal.show, alertConfig]);
 
   const handlePasswordChange = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -628,7 +627,7 @@ export default function Dashboard() {
         {/* Header */}
         <div className="sidebar-header">
           <div className="sidebar-brand" style={{ cursor: 'pointer' }} onClick={() => navigate('/')} title="Go to Website Home">
-            <img src="/lib/logo.png" alt="OmniFlow" className="sidebar-logo-img" />
+            <img src="/lib/logo.png" alt="Portaleap" className="sidebar-logo-img" />
             <div className="sidebar-avatar-fallback">
               <img src="/lib/logo.png" alt="Favicon" style={{ width: '22px', height: '22px', objectFit: 'contain' }} />
             </div>
@@ -846,7 +845,7 @@ export default function Dashboard() {
           <div className="dashboard-plan-usage" style={{
             background: 'rgba(255, 255, 255, 0.01)',
             border: '1px solid var(--hairline)',
-            borderRadius: '10px',
+            borderRadius: 'var(--rounded-md)',
             padding: '8px 14px',
             display: 'flex',
             alignItems: 'center',
@@ -878,7 +877,7 @@ export default function Dashboard() {
               color: currentPlan === 'Free' ? 'var(--mute)' : currentPlan === 'Starter' ? 'var(--accent-blue)' : 'var(--accent-orange)',
               border: `1px solid ${currentPlan === 'Free' ? 'var(--hairline)' : currentPlan === 'Starter' ? 'rgba(59, 158, 255, 0.25)' : 'rgba(255, 128, 31, 0.3)'}`,
               padding: '2px 6px',
-              borderRadius: '6px',
+              borderRadius: 'var(--rounded-sm)',
               fontSize: '9px',
               textTransform: 'uppercase',
               fontWeight: 'bold',
@@ -908,7 +907,7 @@ export default function Dashboard() {
                   <div key={req.id} className="dashboard-status-banner" style={{
                     background: 'rgba(255, 128, 31, 0.04)',
                     border: '1px solid rgba(255, 128, 31, 0.2)',
-                    borderRadius: '8px',
+                    borderRadius: 'var(--rounded-md)',
                     padding: '14px 18px',
                     marginBottom: '24px',
                     display: 'flex',
@@ -936,7 +935,7 @@ export default function Dashboard() {
                           padding: '6px 12px',
                           color: 'var(--ink)',
                           height: 'auto',
-                          borderRadius: '6px'
+                          borderRadius: 'var(--rounded-sm)'
                         }}
                       >
                         Has it been over 24 hours? Contact Support
@@ -950,7 +949,7 @@ export default function Dashboard() {
                   <div key={req.id} className="dashboard-status-banner dashboard-status-banner-actions" style={{
                     background: 'rgba(255, 32, 71, 0.04)',
                     border: '1px solid rgba(255, 32, 71, 0.2)',
-                    borderRadius: '8px',
+                    borderRadius: 'var(--rounded-md)',
                     padding: '14px 18px',
                     marginBottom: '24px',
                     display: 'flex',
@@ -969,7 +968,7 @@ export default function Dashboard() {
                           Your request to upgrade to the <strong>{req.plan}</strong> tier was rejected.
                         </p>
                         {req.rejection_reason && (
-                          <p className="caption" style={{ margin: '6px 0 0', color: 'var(--ink)', background: 'rgba(255, 32, 71, 0.08)', padding: '6px 10px', borderRadius: '4px', borderLeft: '3px solid var(--accent-red)' }}>
+                          <p className="caption" style={{ margin: '6px 0 0', color: 'var(--ink)', background: 'rgba(255, 32, 71, 0.08)', padding: '6px 10px', borderRadius: 'var(--rounded-xs)', borderLeft: '3px solid var(--accent-red)' }}>
                             <strong>Reason for rejection:</strong> {req.rejection_reason}
                           </p>
                         )}
@@ -991,7 +990,7 @@ export default function Dashboard() {
                         color: 'var(--ink)',
                         borderColor: 'var(--hairline-strong)',
                         background: 'transparent',
-                        borderRadius: '6px',
+                        borderRadius: 'var(--rounded-sm)',
                         flexShrink: 0,
                         cursor: 'pointer'
                       }}
@@ -1111,6 +1110,7 @@ export default function Dashboard() {
                       style={{ height: '38px', width: '38px', padding: 0, color: 'var(--accent-red)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
                       onClick={(e) => { e.stopPropagation(); handleDeleteDoc(doc.id); }}
                       title="Delete Document"
+                      aria-label="Delete Document"
                     >
                       <Trash2 size={14} />
                     </button>
@@ -1189,7 +1189,7 @@ export default function Dashboard() {
         </div>
       )}
 
-      <div className="dashboard-section-toolbar">
+      <div className="dashboard-section-toolbar" style={{ marginBottom: showInviteModal ? '16px' : '0' }}>
         <div>
           <h3 className="heading-sm">Agency Roster</h3>
           {currentPlan !== 'Free' && (
@@ -1204,7 +1204,8 @@ export default function Dashboard() {
             if (currentPlan === 'Free') {
               setShowUpgradeModal(true);
             } else {
-              setShowInviteModal(true);
+              setShowInviteModal(prev => !prev);
+              setInviteStep('form');
             }
           }} 
           style={{ 
@@ -1219,9 +1220,182 @@ export default function Dashboard() {
             cursor: 'pointer'
           }}
         >
-          <UserPlus size={14} /> Invite Colleague
+          <UserPlus size={14} /> {showInviteModal ? "Close Panel" : "Invite Colleague"}
         </button>
       </div>
+
+      {showInviteModal && (
+        <div style={{
+          background: 'var(--surface-card)',
+          border: '1px solid var(--hairline-strong)',
+          borderRadius: 'var(--rounded-lg)',
+          padding: '24px',
+          marginBottom: '24px',
+          animation: 'fadeIn 0.25s ease-out'
+        }}>
+          {inviteStep === 'form' ? (
+            <form onSubmit={handleInviteSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '16px', maxWidth: '440px' }}>
+              <div>
+                <h4 className="body-md font-semibold" style={{ color: 'var(--ink)', margin: 0 }}>Invite Colleague</h4>
+                <p className="caption mute" style={{ marginTop: '2px' }}>Add members to your team to collaborate on document onboarding flows.</p>
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                <label htmlFor="invite-email" className="caption mute font-medium">Email Address</label>
+                <input
+                  type="email"
+                  id="invite-email"
+                  className="text-input"
+                  placeholder="elena@portaleap.com"
+                  value={inviteEmail}
+                  onChange={(e) => setInviteEmail(e.target.value)}
+                  required
+                  style={{ background: 'rgba(255,255,255,0.02)', borderColor: 'rgba(255,255,255,0.08)', height: '38px' }}
+                />
+              </div>
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                <label htmlFor="invite-role" className="caption mute font-medium">Roster Role</label>
+                <select
+                  id="invite-role"
+                  value={inviteRole}
+                  onChange={(e) => setInviteRole(e.target.value as any)}
+                  className="text-input"
+                  style={{ background: 'rgba(10,10,12,0.95)', color: 'var(--ink)', borderColor: 'rgba(255,255,255,0.08)', cursor: 'pointer', height: '38px' }}
+                >
+                  <option value="Member">Member (Edit & Send)</option>
+                  <option value="Viewer">Viewer (Read-Only Audit)</option>
+                  <option value="Admin">Admin (Full Control)</option>
+                </select>
+              </div>
+
+              <div style={{ display: 'flex', gap: '12px', marginTop: '8px' }}>
+                <button
+                  type="submit"
+                  className="button-primary"
+                  style={{ height: '38px', flex: 1 }}
+                >
+                  Send Roster Invitation
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { setShowInviteModal(false); setInviteStep('form'); }}
+                  className="button-ghost"
+                  style={{ height: '38px', flex: 1 }}
+                >
+                  Cancel
+                </button>
+              </div>
+            </form>
+          ) : (
+            lastInviteData && (
+              <div style={{ animation: 'fadeIn 0.2s ease-out' }}>
+                <h3 className="heading-sm" style={{ marginBottom: '8px', fontSize: '20px', letterSpacing: '-0.5px', color: 'var(--accent-green)' }}>
+                  ✓ Invitation Created & Emailed
+                </h3>
+                <p className="caption mute mb-lg">An invitation email has been simulated and sent. You can also share the direct registration link below.</p>
+
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginBottom: '20px', maxWidth: '540px' }}>
+                  <label htmlFor="direct-invite-link" className="caption mute font-medium">Direct Invite Link</label>
+                  <div style={{ display: 'flex', gap: '8px' }}>
+                    <input
+                      type="text"
+                      id="direct-invite-link"
+                      readOnly
+                      className="text-input"
+                      value={lastInviteData.url}
+                      style={{ flex: 1, background: 'rgba(255,255,255,0.02)', borderColor: 'rgba(255,255,255,0.08)', fontSize: '12px', height: '38px' }}
+                    />
+                    <button
+                      onClick={() => {
+                        navigator.clipboard.writeText(lastInviteData.url);
+                        showAlert("Invitation link copied!", "success", "Copied");
+                      }}
+                      className="button-primary"
+                      style={{ height: '38px', padding: '0 16px', fontSize: '13px' }}
+                    >
+                      Copy
+                    </button>
+                  </div>
+                </div>
+
+                <div style={{
+                  background: 'rgba(255,255,255,0.02)',
+                  border: '1px solid var(--hairline-strong)',
+                  borderRadius: '8px 8px 0 0',
+                  padding: '12px 16px',
+                  fontSize: '12px',
+                  borderBottom: 'none',
+                  maxWidth: '540px'
+                }}>
+                  <div style={{ display: 'flex', marginBottom: '4px' }}>
+                    <span style={{ color: 'var(--mute)', width: '60px' }}>From:</span>
+                    <span style={{ color: 'var(--ink)' }}>portaleapofficial@gmail.com</span>
+                  </div>
+                  <div style={{ display: 'flex', marginBottom: '4px' }}>
+                    <span style={{ color: 'var(--mute)', width: '60px' }}>To:</span>
+                    <span style={{ color: 'var(--ink)' }}>{lastInviteData.email}</span>
+                  </div>
+                  <div style={{ display: 'flex' }}>
+                    <span style={{ color: 'var(--mute)', width: '60px' }}>Subject:</span>
+                    <span style={{ color: 'var(--ink)', fontWeight: 500 }}>👥 Join Your Team on Portaleap</span>
+                  </div>
+                </div>
+
+                <div style={{
+                  background: '#ffffff',
+                  color: '#1c1d1f',
+                  borderRadius: '0 0 8px 8px',
+                  padding: '24px',
+                  border: '1px solid #e1e4e6',
+                  fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+                  maxWidth: '540px'
+                }}>
+                  <div style={{ display: 'flex', alignItems: 'center', marginBottom: '16px' }}>
+                    <img src="/lib/logo.png" alt="Portaleap" style={{ maxWidth: '140px', height: 'auto', objectFit: 'contain' }} />
+                  </div>
+                  <h4 style={{ fontSize: '18px', fontWeight: '700', color: '#111111', margin: '0 0 10px 0' }}>You have been invited!</h4>
+                  <p style={{ fontSize: '13px', color: '#505256', lineHeight: '1.5', margin: '0 0 18px 0' }}>
+                    Hi {lastInviteData.name}, you have been invited to collaborate as a team member on Portaleap. Click below to register and join your agency roster.
+                  </p>
+                  <div style={{ margin: '20px 0' }}>
+                    <a 
+                      href={lastInviteData.url} 
+                      target="_blank" 
+                      rel="noopener noreferrer" 
+                      style={{ 
+                        backgroundColor: '#000000', 
+                        color: '#ffffff', 
+                        textDecoration: 'none', 
+                        padding: '10px 20px', 
+                        borderRadius: '6px', 
+                        fontWeight: '600', 
+                        fontSize: '13px', 
+                        display: 'inline-block', 
+                        textAlign: 'center', 
+                        width: '100%', 
+                        boxSizing: 'border-box' 
+                      }}
+                    >
+                      Accept Invitation & Join Team
+                    </a>
+                  </div>
+                  <p style={{ color: '#888e90', fontSize: '11px', lineHeight: '1.4', margin: '20px 0 0 0', borderTop: '1px solid #f1f3f5', paddingTop: '12px' }}>
+                    If you did not expect this invitation, please contact your administrator.
+                  </p>
+                </div>
+
+                <button
+                  className="button-ghost mt-lg"
+                  onClick={() => { setShowInviteModal(false); setInviteStep('form'); }}
+                  style={{ height: '38px', width: '100%', maxWidth: '540px' }}
+                >
+                  Close Preview
+                </button>
+              </div>
+            )
+          )}
+        </div>
+      )}
 
       <div className="scrollable-wrapper dashboard-table-scroll" style={{ background: 'var(--surface-card)', borderRadius: 'var(--rounded-lg)', border: '1px solid var(--hairline)', opacity: currentPlan === 'Free' ? 0.65 : 1 }}>
         <table className="dashboard-data-table" style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
@@ -1792,7 +1966,7 @@ export default function Dashboard() {
 
           <h4 className="heading-md" style={{ fontSize: '20px', marginBottom: '8px' }}>Custom Branding is Locked</h4>
           <p className="body-sm mute" style={{ lineHeight: '1.6', marginBottom: '24px' }}>
-            Upgrade your account to <strong>Starter</strong>, <strong>Agency</strong>, or <strong>Business</strong> to unlock custom branding. Upload your business logo, display your contact email to signees, and remove the OmniFlow watermark from documents.
+            Upgrade your account to <strong>Starter</strong>, <strong>Agency</strong>, or <strong>Business</strong> to unlock custom branding. Upload your business logo, display your contact email to signees, and remove the Portaleap watermark from documents.
           </p>
 
           <button
@@ -1979,7 +2153,7 @@ export default function Dashboard() {
                   </span>
                 ) : (
                   <span className="caption mute" style={{ fontSize: '11px' }}>
-                    Contact: {currentUser?.email || 'ominiflowofficial@gmail.com'}
+                    Contact: {currentUser?.email || 'portaleapofficial@gmail.com'}
                   </span>
                 )}
               </div>
@@ -2321,189 +2495,7 @@ export default function Dashboard() {
         </div>
       )}
 
-{/* SIMULATED TEAM INVITATION MODAL */}
-{
-  showInviteModal && (
-    <div className="modal-overlay" style={{ background: 'rgba(0,0,0,0.85)', backdropFilter: 'blur(12px)', zIndex: 9999 }} onClick={() => { setShowInviteModal(false); setInviteStep('form'); }}>
-      <div
-        className="modal-card"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="invite-modal-title"
-        style={{
-          maxWidth: inviteStep === 'sent' ? '540px' : '420px',
-          padding: '32px',
-          position: 'relative',
-          background: 'rgba(10, 10, 12, 0.96)',
-          border: '1px solid rgba(255, 255, 255, 0.08)',
-          transition: 'all 0.3s'
-        }}
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* Close Button */}
-        <button
-          onClick={() => { setShowInviteModal(false); setInviteStep('form'); }}
-          style={{ position: 'absolute', top: '20px', right: '20px', color: 'var(--mute)', display: 'flex', alignItems: 'center', justifyContent: 'center', width: '32px', height: '32px', borderRadius: '50%', background: 'rgba(255,255,255,0.03)', border: '1px solid var(--hairline)' }}
-          className="button-ghost"
-          aria-label="Close modal"
-        >
-          <X size={16} />
-        </button>
 
-        {inviteStep === 'form' ? (
-          <>
-            <h3 id="invite-modal-title" className="heading-md" style={{ marginBottom: '8px', fontSize: '22px', letterSpacing: '-0.5px' }}>Invite Colleague</h3>
-            <p className="caption mute mb-lg">Add members to your team to collaborate on document onboarding flows.</p>
-
-            <form onSubmit={handleInviteSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                <label htmlFor="invite-email" className="caption mute font-medium">Email Address</label>
-                <input
-                  type="email"
-                  id="invite-email"
-                  className="text-input"
-                  placeholder="elena@omniflow.com"
-                  value={inviteEmail}
-                  onChange={(e) => setInviteEmail(e.target.value)}
-                  required
-                  style={{ background: 'rgba(255,255,255,0.02)', borderColor: 'rgba(255,255,255,0.08)', height: '38px' }}
-                />
-              </div>
-
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                <label htmlFor="invite-role" className="caption mute font-medium">Roster Role</label>
-                <select
-                  id="invite-role"
-                  value={inviteRole}
-                  onChange={(e) => setInviteRole(e.target.value as any)}
-                  className="text-input"
-                  style={{ background: 'rgba(10,10,12,0.95)', color: 'var(--ink)', borderColor: 'rgba(255,255,255,0.08)', cursor: 'pointer', height: '38px' }}
-                >
-                  <option value="Member">Member (Edit & Send)</option>
-                  <option value="Viewer">Viewer (Read-Only Audit)</option>
-                  <option value="Admin">Admin (Full Control)</option>
-                </select>
-              </div>
-
-              <button
-                type="submit"
-                className="button-primary w-full"
-                style={{ height: '40px', marginTop: '8px' }}
-              >
-                Send Roster Invitation
-              </button>
-            </form>
-          </>
-        ) : (
-          lastInviteData && (
-            <div style={{ animation: 'fadeIn 0.2s ease-out' }}>
-              <h3 className="heading-md" style={{ marginBottom: '8px', fontSize: '20px', letterSpacing: '-0.5px', color: 'var(--accent-green)' }}>
-                ✓ Invitation Created & Emailed
-              </h3>
-              <p className="caption mute mb-lg">An invitation email has been simulated and sent. You can also share the direct registration link below.</p>
-
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginBottom: '20px' }}>
-                <label htmlFor="direct-invite-link" className="caption mute font-medium">Direct Invite Link</label>
-                <div style={{ display: 'flex', gap: '8px' }}>
-                  <input
-                    type="text"
-                    id="direct-invite-link"
-                    readOnly
-                    className="text-input"
-                    value={lastInviteData.url}
-                    style={{ flex: 1, background: 'rgba(255,255,255,0.02)', borderColor: 'rgba(255,255,255,0.08)', fontSize: '12px', height: '38px' }}
-                  />
-                  <button
-                    onClick={() => {
-                      navigator.clipboard.writeText(lastInviteData.url);
-                      showAlert("Invitation link copied!", "success", "Copied");
-                    }}
-                    className="button-primary"
-                    style={{ height: '38px', padding: '0 16px', fontSize: '13px' }}
-                  >
-                    Copy
-                  </button>
-                </div>
-              </div>
-
-              <div style={{
-                background: 'rgba(255,255,255,0.02)',
-                border: '1px solid var(--hairline-strong)',
-                borderRadius: '8px 8px 0 0',
-                padding: '12px 16px',
-                fontSize: '12px',
-                borderBottom: 'none'
-              }}>
-                <div style={{ display: 'flex', marginBottom: '4px' }}>
-                  <span style={{ color: 'var(--mute)', width: '60px' }}>From:</span>
-                  <span style={{ color: 'var(--ink)' }}>ominiflowofficial@gmail.com</span>
-                </div>
-                <div style={{ display: 'flex', marginBottom: '4px' }}>
-                  <span style={{ color: 'var(--mute)', width: '60px' }}>To:</span>
-                  <span style={{ color: 'var(--ink)' }}>{lastInviteData.email}</span>
-                </div>
-                <div style={{ display: 'flex' }}>
-                  <span style={{ color: 'var(--mute)', width: '60px' }}>Subject:</span>
-                  <span style={{ color: 'var(--ink)', fontWeight: 500 }}>👥 Join Your Team on OmniFlow</span>
-                </div>
-              </div>
-
-              <div style={{
-                background: '#ffffff',
-                color: '#1c1d1f',
-                borderRadius: '0 0 8px 8px',
-                padding: '24px',
-                border: '1px solid #e1e4e6',
-                fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif'
-              }}>
-                <div style={{ display: 'flex', alignItems: 'center', marginBottom: '16px' }}>
-                  <img src="/lib/logo.png" alt="OmniFlow" style={{ maxWidth: '140px', height: 'auto', objectFit: 'contain' }} />
-                </div>
-                <h4 style={{ fontSize: '18px', fontWeight: '700', color: '#111111', margin: '0 0 10px 0' }}>You have been invited!</h4>
-                <p style={{ fontSize: '13px', color: '#505256', lineHeight: '1.5', margin: '0 0 18px 0' }}>
-                  Hi {lastInviteData.name}, you have been invited to collaborate as a team member on OmniFlow. Click below to register and join your agency roster.
-                </p>
-                <div style={{ margin: '20px 0' }}>
-                  <a 
-                    href={lastInviteData.url} 
-                    target="_blank" 
-                    rel="noopener noreferrer" 
-                    style={{ 
-                      backgroundColor: '#000000', 
-                      color: '#ffffff', 
-                      textDecoration: 'none', 
-                      padding: '10px 20px', 
-                      borderRadius: '6px', 
-                      fontWeight: '600', 
-                      fontSize: '13px', 
-                      display: 'inline-block', 
-                      textAlign: 'center', 
-                      width: '100%', 
-                      boxSizing: 'border-box' 
-                    }}
-                  >
-                    Accept Invitation & Join Team
-                  </a>
-                </div>
-                <p style={{ color: '#888e90', fontSize: '11px', lineHeight: '1.4', margin: '20px 0 0 0', borderTop: '1px solid #f1f3f5', paddingTop: '12px' }}>
-                  If you did not expect this invitation, please contact your administrator.
-                </p>
-              </div>
-
-              <button
-                className="button-ghost w-full mt-lg"
-                onClick={() => { setShowInviteModal(false); setInviteStep('form'); }}
-                style={{ height: '38px' }}
-              >
-                Close Preview
-              </button>
-            </div>
-          )
-        )}
-      </div>
-    </div>
-  )
-}
 
 {/* SIMULATED UPGRADE MODAL */}
 {

@@ -362,7 +362,7 @@ export default function Signing() {
           </div>
         </div>
       ) : (
-        /* Free & Starter plans show standard OmniFlow logo & text */
+        /* Free & Starter plans show standard Portaleap logo & text */
         <div style={{
           background: 'rgba(10, 10, 12, 0.6)',
           backdropFilter: 'blur(16px)',
@@ -383,13 +383,13 @@ export default function Signing() {
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             <img 
               src="/lib/logo.png" 
-              alt="OmniFlow Logo" 
+              alt="Portaleap Logo" 
               style={{ maxWidth: '130px', height: 'auto', objectFit: 'contain', filter: 'invert(1)' }} 
             />
-            <span style={{ fontSize: '14px', fontWeight: 'bold', color: '#fff', letterSpacing: '-0.3px' }}>OmniFlow</span>
+            <span style={{ fontSize: '14px', fontWeight: 'bold', color: '#fff', letterSpacing: '-0.3px' }}>Portaleap</span>
           </div>
           <span className="caption mute" style={{ fontSize: '11px', color: 'var(--mute)' }}>
-            Powered by OmniFlow (Free Tier)
+            Powered by Portaleap (Free Tier)
           </span>
         </div>
       )}
@@ -547,7 +547,7 @@ export default function Signing() {
                       {branding.email}
                     </button>
                   ) : (
-                    <span>ominiflowofficial@gmail.com</span>
+                    <span>portaleapofficial@gmail.com</span>
                   )}
                 </div>
               );
@@ -882,7 +882,7 @@ export default function Signing() {
       <EmailContactModal
         isOpen={showContactModal}
         onClose={() => setShowContactModal(false)}
-        email={branding.email || 'ominiflowofficial@gmail.com'}
+        email={branding.email || 'portaleapofficial@gmail.com'}
         title="Contact Agency"
         description="Need to reach the agency regarding this contract? You can copy their contact address or compose an email using the options below."
       />

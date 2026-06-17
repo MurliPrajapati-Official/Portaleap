@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { CreditCard, Shield, Sparkles, CheckCircle2, X, Upload, Tag, Send, Lock, Zap, Palette, BarChart3, ChevronDown, Users, Building2, Briefcase, UserCheck, AlertCircle } from 'lucide-react';
+import { CreditCard, Shield, Sparkles, CheckCircle2, X, Lock, Zap, ChevronDown, Users, AlertCircle } from 'lucide-react';
 
 import { db } from '../lib/db';
 import { OWNER_EMAIL, UPI_ID } from '../lib/supabase';
@@ -233,9 +233,9 @@ export default function Home() {
     const isOwner = user?.email === OWNER_EMAIL;
 
     if (plan === 'Free' || isOwner) {
-      localStorage.setItem('omniflow_plan', plan);
+      localStorage.setItem('portaleap_plan', plan);
       if (user) {
-        localStorage.setItem('omniflow_plan_' + user.id, plan);
+        localStorage.setItem('portaleap_plan_' + user.id, plan);
         // Also upgrade default/active workspace subscription
         try {
           const ws = await db.getActiveWorkspace();
@@ -369,21 +369,21 @@ export default function Home() {
         <div className="glow-red"></div>
         <div className="hero-content">
           <span className="badge-pill animate-slide-up">v1.0 Now Live</span>
-          <h1 className="display-xxl animate-slide-up delay-1">Client workflows<br />reimagined.</h1>
-          <p className="subtitle animate-slide-up delay-2" style={{ maxWidth: '580px', margin: '0 auto' }}>
-            The easiest client onboarding and document workflow platform for modern agencies and freelancers. Close clients faster with zero friction.
+          <h1 className="display-xxl animate-slide-up delay-1" style={{ fontSize: 'clamp(38px, 6vw, 64px)', lineHeight: 1.1 }}>Stop using 5 tools<br />to manage 1 client.</h1>
+          <p className="subtitle animate-slide-up delay-2" style={{ maxWidth: '640px', margin: '20px auto 0', lineHeight: 1.5 }}>
+            Onboard clients, collect information, sign agreements, track progress, and manage everything from one secure portal.
           </p>
           <div className="hero-actions animate-slide-up delay-3">
             <button className="button-primary" onClick={() => navigate('/dashboard')}>
-              Start building workflows
+              Start building portals
             </button>
             <button className="button-ghost" onClick={() => {
-              const element = document.getElementById('features');
+              const element = document.getElementById('pillars');
               if (element) {
                 element.scrollIntoView({ behavior: 'smooth', block: 'start' });
               }
             }}>
-              Explore platform features
+              Explore portal pillars
             </button>
           </div>
         </div>
@@ -428,7 +428,7 @@ export default function Home() {
                 fontFamily: 'var(--font-mono)',
                 letterSpacing: '0.2px'
               }}>
-                omniflow.co/demo/interactive_sandbox
+                portaleap.co/demo/interactive_sandbox
               </div>
               <div style={{ width: '52px' }} /> {/* Spacing spacer */}
             </div>
@@ -711,7 +711,7 @@ export default function Home() {
                           <div style={{ width: '28px', height: '28px', borderRadius: '6px', background: 'linear-gradient(135deg, var(--accent-orange) 0%, #ff5e3a 100%)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#000', fontWeight: 'bold', fontSize: '11px' }}>ND</div>
                           <div style={{ textAlign: 'left' }}>
                             <h4 style={{ fontSize: '12px', color: '#000', margin: 0, fontWeight: 'bold' }}>Nexus Design Portal</h4>
-                            <span style={{ fontSize: '9px', color: '#666' }}>Support: ominiflowofficial@gmail.com</span>
+                            <span style={{ fontSize: '9px', color: '#666' }}>Support: portaleapofficial@gmail.com</span>
                           </div>
                         </div>
                         <span style={{ fontSize: '9px', color: '#11ff99', fontWeight: 'bold', background: 'rgba(17, 255, 153, 0.1)', border: '1px solid #11ff99', padding: '2px 8px', borderRadius: '4px' }}>SSL SECURED</span>
@@ -861,25 +861,211 @@ export default function Home() {
         </div>
       </div>
 
-      <div id="features" className="section-padding">
-        <div className="glow-blue"></div>
-        <div style={{ textAlign: 'center', marginBottom: '48px', position: 'relative', zIndex: 2 }}>
-          <span className="badge-pill" style={{ background: 'rgba(59, 158, 255, 0.1)', color: 'var(--accent-blue)', border: '1px solid rgba(59, 158, 255, 0.2)' }}>Core Features</span>
-          <h2 className="display-xl" style={{ marginBottom: '12px' }}>Everything you need.</h2>
-          <p className="subtitle mute section-subtitle" style={{ maxWidth: '520px', margin: '0 auto' }}>Built for speed, security, and simplicity — so you can focus on your clients.</p>
+      {/* Old Way vs New Way */}
+      <div className="section-padding" style={{ position: 'relative', overflow: 'hidden' }}>
+        <div style={{ maxWidth: '960px', margin: '0 auto', textAlign: 'center', zIndex: 2, position: 'relative' }}>
+          <span className="badge-pill" style={{ background: 'rgba(255, 32, 71, 0.1)', color: 'var(--accent-red)', border: '1px solid rgba(255, 32, 71, 0.2)' }}>The Reality</span>
+          <h2 className="display-xl" style={{ marginBottom: '16px' }}>Old Way vs. New Way</h2>
+          <p className="subtitle mute" style={{ maxWidth: '560px', margin: '0 auto 48px' }}>
+            Managing client work shouldn't mean switching between 5 different tools.
+          </p>
+
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '32px', textAlign: 'left' }}>
+            {/* Old Way */}
+            <div style={{
+              background: 'rgba(255, 32, 71, 0.02)',
+              border: '1px solid rgba(255, 32, 71, 0.15)',
+              borderRadius: 'var(--rounded-lg)',
+              padding: '36px',
+              position: 'relative',
+              boxShadow: '0 20px 40px rgba(0,0,0,0.3)'
+            }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '24px' }}>
+                <div style={{ width: '40px', height: '40px', borderRadius: '50%', background: 'rgba(255, 32, 71, 0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--accent-red)' }}>
+                  <X size={20} />
+                </div>
+                <h3 className="heading-sm" style={{ color: 'var(--accent-red)', margin: 0 }}>The Scattered Way</h3>
+              </div>
+              
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                {[
+                  { label: "Intake Forms", desc: "Forms to collect initial client information." },
+                  { label: "Endless Emails", desc: "Chasing clients for answers and missing details." },
+                  { label: "Shared Folders", desc: "Scattered files, PDFs, and lost links." },
+                  { label: "Chat Apps", desc: "WhatsApp updates that get lost in the noise." },
+                  { label: "Contracts", desc: "Separate tools for agreement signatures." },
+                  { label: "Spreadsheets", desc: "Manual client tracking and follow-up lists." }
+                ].map((item, i) => (
+                  <div key={i} style={{ display: 'flex', gap: '12px' }}>
+                    <AlertCircle size={16} style={{ color: 'var(--accent-red)', flexShrink: 0, marginTop: '2px' }} />
+                    <div>
+                      <p style={{ margin: 0, fontWeight: 600, fontSize: '14px', color: 'var(--ink)' }}>{item.label}</p>
+                      <p style={{ margin: 0, fontSize: '12px', color: 'var(--mute)' }}>{item.desc}</p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+              
+              <div style={{ borderTop: '1px solid rgba(255, 32, 71, 0.1)', marginTop: '24px', paddingTop: '16px' }}>
+                <span style={{ fontSize: '13px', color: 'var(--accent-red)', fontWeight: 600 }}>Result: Chaos and client frustration</span>
+              </div>
+            </div>
+
+            {/* New Way */}
+            <div style={{
+              background: 'rgba(17, 255, 153, 0.02)',
+              border: '1px solid rgba(17, 255, 153, 0.15)',
+              borderRadius: 'var(--rounded-lg)',
+              padding: '36px',
+              position: 'relative',
+              boxShadow: '0 0 30px rgba(17, 255, 153, 0.03)'
+            }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '24px' }}>
+                <div style={{ width: '40px', height: '40px', borderRadius: '50%', background: 'rgba(17, 255, 153, 0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--accent-green)' }}>
+                  <CheckCircle2 size={20} />
+                </div>
+                <h3 className="heading-sm" style={{ color: 'var(--accent-green)', margin: 0 }}>One Portal</h3>
+              </div>
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+                <div style={{ display: 'flex', gap: '16px', background: 'rgba(255,255,255,0.02)', border: '1px solid var(--hairline)', padding: '16px', borderRadius: '8px' }}>
+                  <Users size={20} style={{ color: 'var(--accent-green)', flexShrink: 0 }} />
+                  <div>
+                    <p style={{ margin: 0, fontWeight: 600, fontSize: '14px', color: 'var(--ink)' }}>Everything Organized</p>
+                    <p style={{ margin: 0, fontSize: '12px', color: 'var(--mute)', marginTop: '2px' }}>Your clients log into a single, clean workspace link with your branding.</p>
+                  </div>
+                </div>
+
+                <div style={{ display: 'flex', gap: '16px', background: 'rgba(255,255,255,0.02)', border: '1px solid var(--hairline)', padding: '16px', borderRadius: '8px' }}>
+                  <Zap size={20} style={{ color: 'var(--accent-green)', flexShrink: 0 }} />
+                  <div>
+                    <p style={{ margin: 0, fontWeight: 600, fontSize: '14px', color: 'var(--ink)' }}>One Shared View</p>
+                    <p style={{ margin: 0, fontSize: '12px', color: 'var(--mute)', marginTop: '2px' }}>Intake, agreements, updates, and deliverables inside one dashboard.</p>
+                  </div>
+                </div>
+
+                <div style={{ display: 'flex', gap: '16px', background: 'rgba(255,255,255,0.02)', border: '1px solid var(--hairline)', padding: '16px', borderRadius: '8px' }}>
+                  <Lock size={20} style={{ color: 'var(--accent-green)', flexShrink: 0 }} />
+                  <div>
+                    <p style={{ margin: 0, fontWeight: 600, fontSize: '14px', color: 'var(--ink)' }}>Professional By Default</p>
+                    <p style={{ margin: 0, fontSize: '12px', color: 'var(--mute)', marginTop: '2px' }}>Secure, whitelabeled, and modern. No more messy email attachments.</p>
+                  </div>
+                </div>
+              </div>
+
+              <div style={{ borderTop: '1px solid rgba(17, 255, 153, 0.1)', marginTop: '42px', paddingTop: '16px' }}>
+                <span style={{ fontSize: '13px', color: 'var(--accent-green)', fontWeight: 600 }}>Result: Structured onboarding & delivery</span>
+              </div>
+            </div>
+          </div>
         </div>
-        <div className="feature-grid" style={{ maxWidth: '960px', margin: '0 auto' }}>
-          <div className="feature-card">
-            <h3 className="heading-sm" style={{ marginBottom: '10px' }}>Upload & Build</h3>
-            <p className="body-sm mute" style={{ lineHeight: '1.65' }}>Drag and drop smart tags onto your agreements, intake forms, and contracts in seconds.</p>
-          </div>
-          <div className="feature-card">
-            <h3 className="heading-sm" style={{ marginBottom: '10px' }}>Secure Links</h3>
-            <p className="body-sm mute" style={{ lineHeight: '1.65' }}>Send a simple URL. No complicated logins for your clients. Just tap, sign, and done.</p>
-          </div>
-          <div className="feature-card">
-            <h3 className="heading-sm" style={{ marginBottom: '10px' }}>Track & Export</h3>
-            <p className="body-sm mute" style={{ lineHeight: '1.65' }}>Get notified immediately when a client views or signs. Export beautiful PDF records.</p>
+      </div>
+
+      {/* Four Pillars */}
+      <div id="pillars" className="section-padding" style={{ position: 'relative' }}>
+        <div style={{ textAlign: 'center', marginBottom: '64px', position: 'relative', zIndex: 2 }}>
+          <span className="badge-pill" style={{ background: 'rgba(59, 158, 255, 0.1)', color: 'var(--accent-blue)', border: '1px solid rgba(59, 158, 255, 0.2)' }}>The Four Pillars</span>
+          <h2 className="display-xl" style={{ marginBottom: '16px' }}>How We Simplify Your Client Work</h2>
+          <p className="subtitle mute" style={{ maxWidth: '560px', margin: '0 auto' }}>
+            From first interaction to final sign-off, stay aligned inside a single workspace.
+          </p>
+        </div>
+
+        <div className="feature-grid" style={{ maxWidth: '960px', margin: '0 auto', zIndex: 2, position: 'relative' }}>
+          {[
+            { 
+              step: '01', 
+              title: 'Onboard', 
+              desc: 'Collect client information, background details, and files right from day one using branded intake forms.', 
+              color: 'var(--accent-blue)',
+              details: ['Intake forms', 'File uploads', 'Asset collection']
+            },
+            { 
+              step: '02', 
+              title: 'Agree', 
+              desc: 'Review, approve, and sign service agreements, statements of work, and contracts within a secure workspace.', 
+              color: 'var(--accent-orange)',
+              details: ['Secure agreements', 'Audit trails', 'One-click approvals']
+            },
+            { 
+              step: '03', 
+              title: 'Collaborate', 
+              desc: 'Share updates, review drafts, and manage feedback loops. Say goodbye to scattered WhatsApp threads.', 
+              color: 'var(--accent-green)',
+              details: ['Real-time logs', 'Secure links', 'Feedback threads']
+            },
+            { 
+              step: '04', 
+              title: 'Deliver', 
+              desc: 'Share final assets, hand over project files, and mark milestones as complete. Clear, structured, professional.', 
+              color: 'var(--accent-red)',
+              details: ['Final handoff', 'Milestone tracking', 'Asset archiving']
+            }
+          ].map((item, i) => (
+            <div key={i} className="feature-card" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', minHeight: '260px' }}>
+              <div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
+                  <div style={{
+                    width: '40px', height: '40px', borderRadius: '10px',
+                    background: `${item.color}10`, border: `1px solid ${item.color}30`,
+                    display: 'flex', alignItems: 'center', justifyContent: 'center',
+                    color: item.color, fontWeight: 700, fontSize: '14px'
+                  }}>
+                    {item.step}
+                  </div>
+                  <span style={{ fontSize: '20px', fontWeight: 'bold', color: 'var(--ink)' }}>{item.title}</span>
+                </div>
+                <p className="body-sm mute" style={{ lineHeight: '1.6', marginBottom: '20px' }}>{item.desc}</p>
+              </div>
+
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', borderTop: '1px solid var(--hairline)', paddingTop: '12px' }}>
+                {item.details.map((detail, idx) => (
+                  <span key={idx} style={{ fontSize: '10px', background: 'rgba(255,255,255,0.03)', border: '1px solid var(--hairline)', padding: '2px 8px', borderRadius: '4px', color: 'var(--mute)' }}>
+                    {detail}
+                  </span>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Built For */}
+      <div className="section-padding" style={{ position: 'relative', textAlign: 'center' }}>
+        <div className="glow-orange" style={{ top: '-10%', opacity: 0.3 }}></div>
+        <div style={{ position: 'relative', zIndex: 2 }}>
+          <span className="badge-pill">Target Audience</span>
+          <h2 className="display-xl" style={{ marginBottom: '16px' }}>Built for professional services.</h2>
+          <p className="subtitle mute" style={{ maxWidth: '560px', margin: '0 auto 48px' }}>
+            Portaleap keeps you and your clients organized.
+          </p>
+
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '20px', maxWidth: '960px', margin: '0 auto' }}>
+            {[
+              { label: 'Digital Agencies', desc: 'Manage dozens of accounts under whitelabeled client portals.', emoji: '🏢' },
+              { label: 'Freelancers', desc: 'Look highly professional from project proposal to final delivery.', emoji: '💻' },
+              { label: 'Consultants', desc: 'Securely intake business info and sign agreements.', emoji: '📊' },
+              { label: 'Recruiters', desc: 'Gather candidate data and execute placement agreements.', emoji: '🤝' },
+              { label: 'Service Businesses', desc: 'One portal to organize agreements, files, and updates.', emoji: '🚀' }
+            ].map((item, i) => (
+              <div key={i} style={{
+                background: 'var(--surface-card)',
+                border: '1px solid var(--hairline-strong)',
+                borderRadius: 'var(--rounded-lg)',
+                padding: '24px',
+                textAlign: 'left',
+                display: 'flex',
+                flexDirection: 'column',
+                justifyContent: 'space-between',
+                boxShadow: '0 10px 30px rgba(0,0,0,0.2)'
+              }}>
+                <div>
+                  <span style={{ fontSize: '32px', display: 'block', marginBottom: '12px' }}>{item.emoji}</span>
+                  <h3 className="body-md font-semibold" style={{ color: 'var(--ink)', marginBottom: '8px' }}>{item.label}</h3>
+                  <p className="caption mute" style={{ lineHeight: '1.5', margin: 0 }}>{item.desc}</p>
+                </div>
+              </div>
+            ))}
           </div>
         </div>
       </div>
@@ -1054,222 +1240,48 @@ export default function Home() {
         </div>
       </div>
 
-      {/* ============ TESTIMONIALS & TRUST GRID ============ */}
-      <div className="section-padding" style={{ paddingTop: '40px', paddingBottom: '40px', position: 'relative' }}>
-        <div className="glow-blue" style={{ bottom: '10%', opacity: 0.3 }}></div>
-        <div style={{ textAlign: 'center', marginBottom: '48px', position: 'relative', zIndex: 2 }}>
-          <span className="badge-pill" style={{ background: 'rgba(59, 158, 255, 0.1)', color: 'var(--accent-blue)', border: '1px solid rgba(59, 158, 255, 0.2)' }}>Success Stories</span>
-          <h2 className="display-xl" style={{ marginBottom: '16px' }}>Loved by agency founders.</h2>
-          <p className="subtitle mute section-subtitle" style={{ maxWidth: '500px', margin: '0 auto' }}>
-            Hear how modern product teams and client directors close deals faster.
-          </p>
-        </div>
-
-        <div className="testimonials-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))', gap: '24px', maxWidth: '960px', margin: '0 auto', position: 'relative', zIndex: 2 }}>
-          {[
-            {
-              quote: "We slashed our client onboarding cycle from 3 days to under 15 minutes. Our clients love how simple the e-signing process is—no registration, just click and tap.",
-              author: "Taha Jaffri",
-              title: "Creative Director at Nexus Design",
-              avatarBg: "rgba(59, 158, 255, 0.1)",
-              avatarColor: "var(--accent-blue)"
-            },
-            {
-              quote: "Moving from expensive DocuSign plans to OmniFlow saved us thousands annually. The white-labeling is extremely polished and completely integrates with our email.",
-              author: "Sarah Jenkins",
-              title: "Founder of Jenkins Growth Lab",
-              avatarBg: "rgba(255, 128, 31, 0.1)",
-              avatarColor: "var(--accent-orange)"
-            },
-            {
-              quote: "The manual UPI and automated card payment flow matches exactly how we work with international and domestic teams. Simple, compliant, and highly reliable.",
-              author: "Murli Prajapati",
-              title: "Tech Lead at OmniFlow",
-              avatarBg: "rgba(17, 255, 153, 0.1)",
-              avatarColor: "var(--accent-green)"
-            }
-          ].map((item, i) => (
-            <div key={i} style={{
-              background: 'var(--surface-card)',
-              border: '1px solid var(--hairline-strong)',
-              borderRadius: 'var(--rounded-lg)',
-              padding: '32px',
-              display: 'flex',
-              flexDirection: 'column',
-              justifyContent: 'space-between',
-              boxShadow: '0 10px 30px -10px rgba(0,0,0,0.3)',
-              position: 'relative'
-            }}>
-              <span style={{ fontSize: '40px', color: 'rgba(255,255,255,0.03)', position: 'absolute', top: '16px', left: '16px', fontWeight: 'bold', fontFamily: 'serif' }}>“</span>
-              <p className="body-sm mute" style={{ lineHeight: '1.7', fontStyle: 'italic', position: 'relative', zIndex: 2, marginBottom: '24px' }}>
-                "{item.quote}"
-              </p>
-              
-              <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                <div style={{
-                  width: '38px',
-                  height: '38px',
-                  borderRadius: '50%',
-                  background: item.avatarBg,
-                  color: item.avatarColor,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  fontWeight: 'bold',
-                  fontSize: '14px',
-                  border: `1px solid ${item.avatarColor}20`
-                }}>
-                  {item.author.charAt(0)}
-                </div>
-                <div>
-                  <h4 className="body-sm font-semibold" style={{ color: 'var(--ink)', margin: 0 }}>{item.author}</h4>
-                  <p className="caption mute" style={{ margin: 0, fontSize: '11px' }}>{item.title}</p>
-                </div>
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      {/* ============ HOW IT WORKS ============ */}
-      <div className="section-padding" style={{ position: 'relative' }}>
-        <div className="glow-blue" style={{ top: '-20%', opacity: 0.5 }}></div>
-        <div style={{ textAlign: 'center', marginBottom: '64px', position: 'relative', zIndex: 2 }}>
-          <span className="badge-pill" style={{ background: 'rgba(17, 255, 153, 0.1)', color: 'var(--accent-green)', border: '1px solid rgba(17, 255, 153, 0.2)' }}>How It Works</span>
-          <h2 className="display-xl" style={{ marginBottom: '16px' }}>Three steps. Sixty seconds.</h2>
-          <p className="subtitle mute section-subtitle" style={{ maxWidth: '540px', margin: '0 auto' }}>
-            From upload to signed document — faster than making coffee.
-          </p>
-        </div>
-
-        <div className="feature-grid" style={{ maxWidth: '960px', margin: '0 auto', zIndex: 2, position: 'relative' }}>
-          {[
-            { step: '01', icon: <Upload size={28} />, title: 'Upload Your Document', desc: 'Drag and drop any PDF — contracts, agreements, intake forms. Supports multi-page documents.', color: 'var(--accent-blue)' },
-            { step: '02', icon: <Tag size={28} />, title: 'Add Smart Fields', desc: 'Drag signature, text, email, phone, checkbox, and date fields directly onto the document.', color: 'var(--accent-orange)' },
-            { step: '03', icon: <Send size={28} />, title: 'Send & Track', desc: 'Share a secure link via email. Your client signs online in seconds — no account needed.', color: 'var(--accent-green)' }
-          ].map((item, i) => (
-            <div key={i} className="feature-card" style={{ textAlign: 'center', position: 'relative', overflow: 'hidden' }}>
-              <div style={{ position: 'absolute', top: '12px', right: '16px', fontSize: '48px', fontWeight: 800, color: 'rgba(255,255,255,0.03)', fontFamily: 'var(--font-display)', lineHeight: 1 }}>{item.step}</div>
-              <div style={{
-                width: '56px', height: '56px', borderRadius: '16px',
-                background: `${item.color}10`, border: `1px solid ${item.color}30`,
-                display: 'flex', alignItems: 'center', justifyContent: 'center',
-                margin: '0 auto 20px', color: item.color
-              }}>
-                {item.icon}
-              </div>
-              <h3 className="heading-sm" style={{ marginBottom: '10px' }}>{item.title}</h3>
-              <p className="body-sm mute" style={{ lineHeight: '1.6' }}>{item.desc}</p>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      {/* ============ WHY CHOOSE US ============ */}
-      <div className="section-padding" style={{ position: 'relative' }}>
-        <div style={{ textAlign: 'center', marginBottom: '64px', position: 'relative', zIndex: 2 }}>
-          <span className="badge-pill" style={{ background: 'rgba(255, 128, 31, 0.1)', color: 'var(--accent-orange)', border: '1px solid rgba(255, 128, 31, 0.2)' }}>Why OmniFlow</span>
-          <h2 className="display-xl" style={{ marginBottom: '16px' }}>Built different. On purpose.</h2>
-          <p className="subtitle mute section-subtitle" style={{ maxWidth: '560px', margin: '0 auto' }}>
-            Every feature exists for one reason — to make your client experience effortless.
-          </p>
-        </div>
-
-        <div className="why-choose-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '20px', maxWidth: '960px', margin: '0 auto', position: 'relative', zIndex: 2 }}>
-          {[
-            { icon: <Lock size={22} />, title: 'Bank-Grade Security', desc: 'End-to-end TLS encryption. Documents stored securely. No third-party data access.', color: 'var(--accent-blue)' },
-            { icon: <Zap size={22} />, title: 'Lightning Fast', desc: 'Documents sent and signed in under 60 seconds. No downloads, no printing, no scanning.', color: 'var(--accent-orange)' },
-            { icon: <Palette size={22} />, title: 'Full White-Labeling', desc: 'Your brand, your portal. Paid plans remove all OmniFlow branding from client-facing documents.', color: 'var(--accent-green)' },
-            { icon: <BarChart3 size={22} />, title: 'Real-Time Tracking', desc: 'Know instantly when clients view, open, and sign. Activity logs and analytics dashboard included.', color: 'var(--accent-red)' }
-          ].map((item, i) => (
-            <div key={i} style={{
-              background: 'var(--surface-card)', border: '1px solid var(--hairline-strong)',
-              borderRadius: 'var(--rounded-lg)', padding: '28px',
-              transition: 'border-color 0.2s ease, transform 0.2s ease'
-            }}>
-              <div style={{
-                width: '44px', height: '44px', borderRadius: '12px',
-                background: `${item.color}10`, border: `1px solid ${item.color}25`,
-                display: 'flex', alignItems: 'center', justifyContent: 'center',
-                marginBottom: '16px', color: item.color
-              }}>
-                {item.icon}
-              </div>
-              <h3 className="body-md font-medium" style={{ color: 'var(--ink)', marginBottom: '8px' }}>{item.title}</h3>
-              <p className="body-sm mute" style={{ lineHeight: '1.6' }}>{item.desc}</p>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      {/* ============ SOCIAL PROOF ============ */}
-      <div className="section-padding" style={{ position: 'relative', textAlign: 'center' }}>
-        <div className="glow-orange" style={{ top: '-10%', opacity: 0.3 }}></div>
-        <div style={{ position: 'relative', zIndex: 2 }}>
-          <span className="badge-pill">Trusted by Teams</span>
-          <h2 className="display-xl" style={{ marginBottom: '48px' }}>Trusted by agencies & freelancers.</h2>
-
-          {/* Stat Counters */}
-          <div className="stats-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '24px', maxWidth: '700px', margin: '0 auto 48px' }}>
-            {[
-              { value: '10,000+', label: 'Documents Processed', color: 'var(--accent-blue)' },
-              { value: '5,000+', label: 'Signatures Completed', color: 'var(--accent-green)' },
-              { value: '500+', label: 'Agencies Onboarded', color: 'var(--accent-orange)' }
-            ].map((stat, i) => (
-              <div key={i} style={{
-                background: 'var(--surface-card)', border: '1px solid var(--hairline-strong)',
-                borderRadius: 'var(--rounded-lg)', padding: '28px 16px'
-              }}>
-                <p className="display-xl" style={{ fontSize: '32px', color: stat.color, marginBottom: '4px' }}>{stat.value}</p>
-                <p className="caption mute">{stat.label}</p>
-              </div>
-            ))}
-          </div>
-
-          {/* Client Types */}
-          <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: '12px' }}>
-            {[
-              { icon: <Building2 size={14} />, label: 'Digital Agencies' },
-              { icon: <Briefcase size={14} />, label: 'Freelancers' },
-              { icon: <UserCheck size={14} />, label: 'Recruiters' },
-              { icon: <Users size={14} />, label: 'Consultants' }
-            ].map((type, i) => (
-              <span key={i} style={{
-                display: 'inline-flex', alignItems: 'center', gap: '6px',
-                background: 'rgba(255,255,255,0.03)', border: '1px solid var(--hairline)',
-                borderRadius: 'var(--rounded-full)', padding: '8px 16px',
-                fontSize: '13px', color: 'var(--body)', fontWeight: 500
-              }}>
-                {type.icon} {type.label}
-              </span>
-            ))}
-          </div>
-        </div>
-      </div>
-
-      {/* ============ SECURITY TRUST STRIP ============ */}
-      <div style={{
-        maxWidth: '960px', margin: '0 auto', padding: '0 var(--xl) 64px',
-        position: 'relative', zIndex: 2
-      }}>
+      {/* CTA Section */}
+      <div className="section-padding" style={{ textAlign: 'center', paddingBottom: '48px', position: 'relative' }}>
+        <div className="glow-blue" style={{ bottom: '-10%', opacity: 0.15 }}></div>
         <div style={{
-          background: 'rgba(17, 255, 153, 0.02)', border: '1px solid rgba(17, 255, 153, 0.1)',
-          borderRadius: 'var(--rounded-lg)', padding: '24px 32px',
-          display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: '24px'
+          background: 'var(--surface-card)',
+          border: '1px solid var(--hairline-strong)',
+          borderRadius: 'var(--rounded-lg)',
+          padding: '64px 32px',
+          maxWidth: '800px',
+          margin: '0 auto',
+          position: 'relative',
+          overflow: 'hidden',
+          boxShadow: '0 30px 60px rgba(0,0,0,0.4)'
         }}>
-          {[
-            { emoji: '🔐', text: 'SSL Encrypted' },
-            { emoji: '🛡️', text: 'No Third-Party Data Access' },
-            { emoji: '📋', text: 'GDPR-Ready' },
-            { emoji: '🗑️', text: 'Data Deletion Rights' }
-          ].map((item, i) => (
-            <span key={i} style={{
-              display: 'inline-flex', alignItems: 'center', gap: '8px',
-              fontSize: '13px', color: 'var(--body)', fontWeight: 500
-            }}>
-              <span>{item.emoji}</span> {item.text}
-            </span>
-          ))}
+          <div style={{
+            position: 'absolute', top: '-100px', right: '-100px',
+            width: '300px', height: '300px',
+            background: 'radial-gradient(circle, rgba(255, 128, 31, 0.08) 0%, transparent 70%)',
+            pointerEvents: 'none'
+          }} />
+          <div style={{ position: 'relative', zIndex: 2 }}>
+            <span className="badge-pill" style={{ background: 'rgba(255, 128, 31, 0.1)', color: 'var(--accent-orange)', border: '1px solid rgba(255, 128, 31, 0.2)' }}>Get Started</span>
+            <h2 className="display-xl" style={{ fontSize: 'clamp(28px, 4vw, 42px)', marginBottom: '16px', color: 'var(--ink)' }}>
+              From first agreement to final delivery. One Portal.
+            </h2>
+            <p className="body-md mute" style={{ marginBottom: '32px', maxWidth: '540px', margin: '0 auto 32px', lineHeight: '1.6' }}>
+              Stop switching between email, spreadsheets, and folders. Give your clients a professional workspace they will love.
+            </p>
+            <div style={{ display: 'flex', gap: '12px', justifyContent: 'center', flexWrap: 'wrap' }}>
+              <button className="button-primary" onClick={() => navigate('/dashboard')}>
+                Start building portals
+              </button>
+              <button className="button-ghost" onClick={() => {
+                const element = document.getElementById('pricing');
+                if (element) {
+                  element.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }
+              }}>
+                View Pricing Plans
+              </button>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -1287,9 +1299,9 @@ export default function Home() {
           {[
             { q: 'Is my data secure?', a: 'Absolutely. All data is encrypted in transit with TLS 1.3 and at rest in our secure cloud storage. We never read or analyze your document content. Your uploaded files and client signatures are private and only accessible to you.' },
             { q: 'Are my documents protected by Row-Level Security?', a: 'Yes. We use advanced PostgreSQL Row-Level Security (RLS) policies. Every client sign, document upload, and team invitation query is strictly validated against auth scopes so your private contracts can never be leaked to third parties.' },
-            { q: 'Can I use my own branding?', a: 'Yes! On paid plans (Starter, Agency, Business), you can upload your own logo, set a custom support email, and completely remove all OmniFlow branding from client-facing documents and signing pages.' },
+            { q: 'Can I use my own branding?', a: 'Yes! On paid plans (Starter, Agency, Business), you can upload your own logo, set a custom support email, and completely remove all Portaleap branding from client-facing documents and signing pages.' },
             { q: 'How many documents can I send?', a: 'The Free plan allows 5 documents per month. Starter gives you 100 documents/month. Agency and above are unlimited. All plans include unlimited templates.' },
-            { q: 'Do my clients need to create an account?', a: 'No — that\'s the whole point. Clients receive a secure link, open it in their browser, fill in their details, and sign. No downloads, no registration, no friction.' },
+            { q: 'Do my clients need to create an account?', a: 'No — that\'s the whole point. Clients receive a secure link, open it in their browser, fill in their details, and sign. No downloads, no registration, no extra steps.' },
             { q: 'How does the 14-day refund guarantee work?', a: 'If you aren\'t completely satisfied with your paid plan, email our support within 14 days of upgrade. We will refund 100% of your payment immediately, no questions asked.' },
             { q: 'What payment methods do you support?', a: 'We accept all major UPI applications (Google Pay, PhonePe, Paytm, BHIM, etc.) for instant manual and automated activation. All payments are encrypted and protected.' },
             { q: 'Can I cancel or change my plan anytime?', a: 'Absolutely. You can change your plan, switch between monthly/yearly billing, or cancel subscription anytime from your profile settings page.' }
@@ -1408,7 +1420,7 @@ export default function Home() {
                   </h3>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginTop: '12px', background: 'rgba(255,255,255,0.02)', padding: '12px', borderRadius: '8px', border: '1px solid var(--hairline)' }}>
                     <div>
-                      <p className="body-sm font-medium" style={{ color: 'var(--ink)' }}>OmniFlow {checkoutPlan}</p>
+                      <p className="body-sm font-medium" style={{ color: 'var(--ink)' }}>Portaleap {checkoutPlan}</p>
                       <p className="caption mute">{isAnnual ? 'Billed Annually (20% Savings)' : 'Monthly Subscription'}</p>
                     </div>
                     <div style={{ textAlign: 'right' }}>
@@ -1472,7 +1484,7 @@ export default function Home() {
                                 <p className="caption mute text-center" style={{ fontSize: '11px', margin: 0 }}>Scan QR code using GooglePay, PhonePe, Paytm, or BHIM</p>
                                 
                                 <img 
-                                  src={`https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${encodeURIComponent(`upi://pay?pa=${UPI_ID}&pn=Murli%20Prajapati&am=${formattedAmount}&cu=INR&tn=OmniFlow%20${checkoutPlan}%20${isAnnual ? 'Annual' : 'Monthly'}`)}`}
+                                  src={`https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${encodeURIComponent(`upi://pay?pa=${UPI_ID}&pn=Murli%20Prajapati&am=${formattedAmount}&cu=INR&tn=Portaleap%20${checkoutPlan}%20${isAnnual ? 'Annual' : 'Monthly'}`)}`}
                                   alt="UPI Payment QR Code" 
                                   style={{ width: '130px', height: '130px', border: '4px solid white', borderRadius: '4px' }} 
                                 />
@@ -1482,7 +1494,7 @@ export default function Home() {
                               </div>
                             );
                           } else {
-                            const upiParams = `pa=${UPI_ID}&pn=Murli%20Prajapati&am=${formattedAmount}&cu=INR&tn=OmniFlow%20${checkoutPlan}%20${isAnnual ? 'Annual' : 'Monthly'}`;
+                            const upiParams = `pa=${UPI_ID}&pn=Murli%20Prajapati&am=${formattedAmount}&cu=INR&tn=Portaleap%20${checkoutPlan}%20${isAnnual ? 'Annual' : 'Monthly'}`;
                             return (
                               <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '10px', background: 'rgba(255,255,255,0.02)', border: '1px solid var(--hairline)', padding: '16px', borderRadius: '8px' }}>
                                 <p className="caption mute text-center" style={{ fontSize: '11px', margin: 0 }}>Tap an app below to bypass default Android settings</p>

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { SUPPORT_EMAIL } from '../lib/supabase';
-import { Lightbulb, Shield, Zap, ArrowRight, Mail } from 'lucide-react';
+import { ArrowRight, Mail, RefreshCw, Eye, Sparkles, UserCheck } from 'lucide-react';
 import { EmailContactModal } from '../components/EmailContactModal';
 
 export default function About() {
@@ -14,19 +14,18 @@ export default function About() {
         <div className="glow-blue"></div>
         <div className="hero-content">
           <span className="badge-pill animate-slide-up" style={{ background: 'rgba(59, 158, 255, 0.1)', color: 'var(--accent-blue)', border: '1px solid rgba(59, 158, 255, 0.2)' }}>
-            Our Story
+            Our Mission
           </span>
           <h1 className="display-xxl animate-slide-up delay-1" style={{ fontSize: 'clamp(32px, 5vw, 56px)' }}>
-            Built for agencies,<br />by an agency builder.
+            Client work shouldn't<br />feel chaotic.
           </h1>
-          <p className="subtitle animate-slide-up delay-2" style={{ maxWidth: '560px', margin: '0 auto', lineHeight: '1.65' }}>
-            OmniFlow was born from a simple frustration — sending contracts and onboarding documents 
-            should not take longer than the work itself.
+          <p className="subtitle animate-slide-up delay-2" style={{ maxWidth: '580px', margin: '0 auto', lineHeight: '1.65' }}>
+            Portaleap is the Operating System for Client Work. We help digital agencies, freelancers, and service businesses run an organized, professional client onboarding and delivery process.
           </p>
         </div>
       </div>
 
-      {/* Founder Section */}
+      {/* Founder & Customer Pain Section */}
       <div className="section-padding" style={{ paddingTop: 0 }}>
         <div style={{ maxWidth: '800px', margin: '0 auto', position: 'relative', zIndex: 2 }}>
           <div style={{
@@ -34,7 +33,7 @@ export default function About() {
             border: '1px solid var(--hairline-strong)',
             borderRadius: 'var(--rounded-lg)',
             padding: '48px',
-            textAlign: 'center',
+            textAlign: 'left',
             position: 'relative',
             overflow: 'hidden'
           }}>
@@ -47,52 +46,47 @@ export default function About() {
             }} />
 
             <div style={{ position: 'relative', zIndex: 2 }}>
-              {/* Avatar */}
-              <div style={{
-                width: '96px', height: '96px', borderRadius: '50%',
-                background: 'linear-gradient(135deg, var(--accent-orange), var(--accent-blue))',
-                display: 'flex', alignItems: 'center', justifyContent: 'center',
-                margin: '0 auto 24px', fontSize: '36px', fontWeight: 700, color: 'white',
-                boxShadow: '0 8px 32px rgba(255, 128, 31, 0.2)'
-              }}>
-                MP
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '24px', alignItems: 'center', marginBottom: '32px' }}>
+                {/* Avatar */}
+                <div style={{
+                  width: '80px', height: '80px', borderRadius: '50%',
+                  background: 'linear-gradient(135deg, var(--accent-orange), var(--accent-blue))',
+                  display: 'flex', alignItems: 'center', justifyContent: 'center',
+                  fontSize: '28px', fontWeight: 700, color: 'white',
+                  boxShadow: '0 8px 32px rgba(255, 128, 31, 0.2)'
+                }}>
+                  MP
+                </div>
+                <div>
+                  <h2 className="heading-md" style={{ fontSize: '24px', marginBottom: '2px', color: 'var(--ink)' }}>
+                    Murli Prajapati
+                  </h2>
+                  <p className="body-sm" style={{ color: 'var(--accent-orange)', fontWeight: 500, margin: 0 }}>
+                    Founder & Developer
+                  </p>
+                </div>
               </div>
 
-              <h2 className="heading-md" style={{ fontSize: '28px', marginBottom: '4px' }}>
-                Murli Prajapati
-              </h2>
-              <p className="body-sm" style={{ color: 'var(--accent-orange)', fontWeight: 500, marginBottom: '20px' }}>
-                Founder & Developer
-              </p>
-              <p className="body-md mute" style={{ maxWidth: '560px', margin: '0 auto', lineHeight: '1.7' }}>
-                I built OmniFlow because I watched agencies lose clients — not because of bad work, 
-                but because their onboarding experience was confusing, slow, and unprofessional. Clients 
-                were asked to download PDFs, print them, sign with a pen, scan them, and email them back.
-              </p>
-              <p className="body-md mute" style={{ maxWidth: '560px', margin: '16px auto 0', lineHeight: '1.7' }}>
-                That process should take 60 seconds, not 3 days. So I built the tool that makes it happen.
-              </p>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                <p className="body-md" style={{ color: 'var(--ink)', fontWeight: 500, fontSize: '17px', lineHeight: '1.6' }}>
+                  "I built Portaleap as an agency owner who wanted a clean, unified portal. I needed a single place where my clients could find everything from day one, rather than switching between a dozen tabs."
+                </p>
+                <p className="body-md mute" style={{ lineHeight: '1.7' }}>
+                  But the real problem isn't the software — it's the customer experience. Most service businesses force their clients to jump through hoops: too many scattered apps, lost PDF agreements, endless email chains, random WhatsApp follow-ups, lost files, and completely manual tracking.
+                </p>
+                <p className="body-md mute" style={{ lineHeight: '1.7' }}>
+                  Before a client even gets to see your work, they are already exhausted by an unorganized onboarding process. Managing one client shouldn't require five different single-purpose tools. That's why we built Portaleap: to consolidate onboarding, agreements, files, and deliverables into one secure workspace.
+                </p>
+              </div>
 
-              {/* Social links */}
-              <div style={{ display: 'flex', justifyContent: 'center', gap: '12px', marginTop: '28px' }}>
+              {/* Contact link */}
+              <div style={{ display: 'flex', gap: '12px', marginTop: '28px' }}>
                 <button 
                   onClick={() => setShowContactModal(true)}
-                  style={{
-                    display: 'flex', alignItems: 'center', justifyContent: 'center',
-                    width: '40px', height: '40px', borderRadius: '50%',
-                    background: 'rgba(255,255,255,0.03)', border: '1px solid var(--hairline-strong)',
-                    color: 'var(--mute)', transition: 'all 0.2s ease', cursor: 'pointer'
-                  }}
-                  onMouseEnter={(e) => {
-                    e.currentTarget.style.color = '#fff';
-                    e.currentTarget.style.background = 'rgba(255,255,255,0.06)';
-                  }}
-                  onMouseLeave={(e) => {
-                    e.currentTarget.style.color = 'var(--mute)';
-                    e.currentTarget.style.background = 'rgba(255,255,255,0.03)';
-                  }}
+                  className="button-outline"
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', height: '36px', fontSize: '13px' }}
                 >
-                  <Mail size={16} />
+                  <Mail size={14} /> Contact Founder
                 </button>
               </div>
             </div>
@@ -100,69 +94,25 @@ export default function About() {
         </div>
       </div>
 
-      {/* The Problem → Solution Story */}
+      {/* The Problem Section */}
       <div className="section-padding" style={{ paddingTop: '32px' }}>
-        <div style={{ maxWidth: '800px', margin: '0 auto' }}>
-          <div style={{ textAlign: 'center', marginBottom: '48px' }}>
-            <span className="badge-pill">The Problem We Solve</span>
-            <h2 className="display-xl" style={{ fontSize: 'clamp(28px, 4vw, 48px)', marginBottom: '16px' }}>
-              Client onboarding is broken.
+        <div style={{ maxWidth: '800px', margin: '0 auto', textAlign: 'center' }}>
+          <div style={{ marginBottom: '48px' }}>
+            <span className="badge-pill" style={{ background: 'rgba(255, 32, 71, 0.1)', color: 'var(--accent-red)', border: '1px solid rgba(255, 32, 71, 0.2)' }}>The Core Problem</span>
+            <h2 className="display-xl" style={{ fontSize: 'clamp(26px, 4vw, 42px)', marginBottom: '16px', lineHeight: '1.25' }}>
+              "Businesses don't lose clients because of bad work. They lose them because their process feels unorganized."
             </h2>
-            <p className="body-md mute" style={{ maxWidth: '580px', margin: '0 auto', lineHeight: '1.6' }}>
-              Agencies spend more time chasing signatures than doing creative work. 
-              We fix that with one link, one click, and zero friction.
+            <p className="body-md mute" style={{ maxWidth: '600px', margin: '0 auto', lineHeight: '1.65' }}>
+              A chaotic client experience damages trust. When onboarding feels scattered and assets get lost in long email threads, it signals a lack of control. Portaleap gives you one portal to run a structured, professional delivery process.
             </p>
-          </div>
-
-          {/* Before → After */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '24px' }}>
-            <div className="feature-card" style={{ borderColor: 'rgba(255, 32, 71, 0.2)' }}>
-              <p className="caption font-medium" style={{ color: 'var(--accent-red)', textTransform: 'uppercase', letterSpacing: '1px', marginBottom: '16px' }}>
-                ❌ Before OmniFlow
-              </p>
-              <ul style={{ listStyle: 'none', padding: 0, display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                {[
-                  'Email PDF → Client downloads → Prints → Signs → Scans → Emails back',
-                  'Chase clients for days to get signatures',
-                  'No tracking — did they even open it?',
-                  'Unprofessional experience that loses clients'
-                ].map((item, i) => (
-                  <li key={i} className="body-sm mute" style={{ display: 'flex', gap: '8px', lineHeight: '1.5' }}>
-                    <span style={{ color: 'var(--accent-red)', flexShrink: 0 }}>•</span>
-                    {item}
-                  </li>
-                ))}
-              </ul>
-            </div>
-
-            <div className="feature-card" style={{ borderColor: 'rgba(17, 255, 153, 0.2)' }}>
-              <p className="caption font-medium" style={{ color: 'var(--accent-green)', textTransform: 'uppercase', letterSpacing: '1px', marginBottom: '16px' }}>
-                ✓ With OmniFlow
-              </p>
-              <ul style={{ listStyle: 'none', padding: 0, display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                {[
-                  'Upload PDF → Add fields → Send link → Client signs online',
-                  'Documents signed in under 60 seconds',
-                  'Real-time tracking: viewed, opened, signed',
-                  'Professional white-labeled experience'
-                ].map((item, i) => (
-                  <li key={i} className="body-sm" style={{ display: 'flex', gap: '8px', lineHeight: '1.5', color: 'var(--body)' }}>
-                    <span style={{ color: 'var(--accent-green)', flexShrink: 0 }}>✓</span>
-                    {item}
-                  </li>
-                ))}
-              </ul>
-            </div>
           </div>
         </div>
       </div>
 
-      {/* Company Values */}
-      <div className="section-padding">
+      {/* Values Section */}
+      <div className="section-padding" style={{ paddingTop: '16px' }}>
         <div style={{ textAlign: 'center', marginBottom: '48px' }}>
-          <span className="badge-pill" style={{ background: 'rgba(255, 128, 31, 0.1)', color: 'var(--accent-orange)', border: '1px solid rgba(255, 128, 31, 0.2)' }}>
-            Our Values
-          </span>
+          <span className="badge-pill" style={{ background: 'rgba(255, 128, 31, 0.1)', color: 'var(--accent-orange)', border: '1px solid rgba(255, 128, 31, 0.2)' }}>Our Values</span>
           <h2 className="display-xl" style={{ fontSize: 'clamp(28px, 4vw, 48px)' }}>
             What drives us.
           </h2>
@@ -171,22 +121,28 @@ export default function About() {
         <div className="feature-grid" style={{ maxWidth: '900px', margin: '0 auto' }}>
           {[
             {
-              icon: <Lightbulb size={24} />,
-              title: 'Simplicity First',
-              desc: 'Every feature we build must pass one test: does it make things simpler for the user? If not, we don\'t ship it.',
+              icon: <RefreshCw size={24} />,
+              title: 'Less Switching',
+              desc: 'Stop jumping between forms, email, Drive folders, and chat apps. One Workspace for everything.',
               color: 'var(--accent-orange)'
             },
             {
-              icon: <Shield size={24} />,
-              title: 'Security by Default',
-              desc: 'Documents contain sensitive data. Encryption, access control, and data privacy are non-negotiable foundations — not afterthoughts.',
+              icon: <Eye size={24} />,
+              title: 'More Visibility',
+              desc: 'Know exactly when client agreements are signed, when information is collected, and what files are delivered.',
               color: 'var(--accent-blue)'
             },
             {
-              icon: <Zap size={24} />,
-              title: 'Speed Matters',
-              desc: 'Your clients shouldn\'t wait. We optimize every interaction to be as fast as possible — document signing in under a minute.',
+              icon: <Sparkles size={24} />,
+              title: 'Better Client Experience',
+              desc: 'Treat your clients to a clean, professional dashboard. No registration, no downloads, no fuss.',
               color: 'var(--accent-green)'
+            },
+            {
+              icon: <UserCheck size={24} />,
+              title: 'Professional By Default',
+              desc: 'Establish authority from the first link you send. A unified portal that elevates your business.',
+              color: 'var(--accent-red)'
             }
           ].map((value, i) => (
             <div key={i} className="feature-card" style={{ textAlign: 'center' }}>
@@ -224,9 +180,9 @@ export default function About() {
             pointerEvents: 'none'
           }} />
           <div style={{ position: 'relative', zIndex: 2 }}>
-            <h3 className="heading-md" style={{ marginBottom: '12px' }}>Ready to streamline your onboarding?</h3>
+            <h3 className="heading-md" style={{ marginBottom: '12px' }}>Ready to streamline client work?</h3>
             <p className="body-sm mute" style={{ marginBottom: '28px', lineHeight: '1.6' }}>
-              Start sending contracts your clients will actually enjoy signing.
+              Consolidate onboarding, agreements, and deliverables into one workspace.
             </p>
             <div style={{ display: 'flex', gap: '12px', justifyContent: 'center', flexWrap: 'wrap' }}>
               <Link to="/dashboard">
@@ -246,7 +202,7 @@ export default function About() {
         onClose={() => setShowContactModal(false)}
         email={SUPPORT_EMAIL}
         title="Contact Founder"
-        description="Want to reach the founder of OmniFlow? Copy their email address or compose a message below."
+        description="Want to reach the founder of Portaleap? Copy their email address or compose a message below."
       />
     </section>
   );

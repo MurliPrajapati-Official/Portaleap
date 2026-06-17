@@ -65,12 +65,12 @@ export const emailService = {
   },
 
   sendTeamInviteEmail: (recipientEmail: string, recipientName: string, inviteUrl: string) => {
-    const subject = `👥 Join Your Team on OmniFlow`;
+    const subject = `👥 Join Your Team on Portaleap`;
     emailService.send(recipientEmail, subject, 'team_invite', inviteUrl, { recipientName });
   },
 
   sendForgotPasswordReset: (email: string) => {
-    const subject = `🔒 Reset Your OmniFlow Password`;
+    const subject = `🔒 Reset Your Portaleap Password`;
     emailService.send(email, subject, 'password_reset', '#');
   }
 };

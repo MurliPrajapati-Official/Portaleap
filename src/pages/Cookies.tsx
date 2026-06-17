@@ -32,7 +32,7 @@ export default function Cookies() {
               <ShieldCheck size={20} className="mute" /> Introduction
             </h2>
             <p className="mb-md">
-              OmniFlow ("we", "us", or "our") uses cookies and similar tracking technologies to enhance your experience on our platform, analyze site usage, and assist in our marketing efforts. This Cookie Policy explains what cookies are, how we use them, and your choices regarding their use.
+              Portaleap ("we", "us", or "our") uses cookies and similar tracking technologies to enhance your experience on our platform, analyze site usage, and assist in our marketing efforts. This Cookie Policy explains what cookies are, how we use them, and your choices regarding their use.
             </p>
           </section>
 

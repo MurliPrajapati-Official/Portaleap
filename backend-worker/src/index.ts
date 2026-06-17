@@ -216,7 +216,7 @@ app.use('/*', cors({
 }));
 
 // Route: Root Ping
-app.get('/', (c) => c.text('OmniFlow Serverless Cloudflare Worker API is active!'));
+app.get('/', (c) => c.text('Portaleap Serverless Cloudflare Worker API is active!'));
 
 // Route 1: Secure Upload Preparation (Generates signed upload URL for direct-to-storage upload, bypassing Worker memory limits)
 app.post('/api/upload-pdf', workerRateLimiter(5, 60 * 1000), authMiddleware, async (c) => {
@@ -475,7 +475,7 @@ const renderEmailTemplate = (templateType: string, params: { docTitle?: string; 
       <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; color: #1c1d1f; max-width: 540px; margin: 20px auto; border: 1px solid #e1e4e6; padding: 32px; border-radius: 12px; background: #ffffff; box-shadow: 0 4px 12px rgba(0,0,0,0.03);">
         <div style="display: flex; align-items: center; margin-bottom: 24px;">
           <span style="display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 8px; background: #000; color: #fff; font-size: 18px; font-weight: bold; margin-right: 10px;">A</span>
-          <span style="font-size: 16px; font-weight: bold; color: #000; letter-spacing: -0.5px;">OmniFlow</span>
+          <span style="font-size: 16px; font-weight: bold; color: #000; letter-spacing: -0.5px;">Portaleap</span>
         </div>
         <h2 style="font-size: 22px; font-weight: 700; color: #111111; margin-bottom: 12px; letter-spacing: -0.5px;">Onboarding Agreement</h2>
         <p style="font-size: 14px; color: #505256; line-height: 1.6; margin-bottom: 24px;">You have been requested to review, fill out, and digitally sign: <strong style="color: #000;">${docTitle || 'Agreement'}</strong>.</p>
@@ -492,7 +492,7 @@ const renderEmailTemplate = (templateType: string, params: { docTitle?: string; 
       <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; color: #1c1d1f; max-width: 540px; margin: 20px auto; border: 1px solid #e1e4e6; padding: 32px; border-radius: 12px; background: #ffffff; box-shadow: 0 4px 12px rgba(0,0,0,0.03);">
         <div style="display: flex; align-items: center; margin-bottom: 24px;">
           <span style="display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 8px; background: #10B981; color: #fff; font-size: 18px; font-weight: bold; margin-right: 10px;">✓</span>
-          <span style="font-size: 16px; font-weight: bold; color: #000; letter-spacing: -0.5px;">OmniFlow</span>
+          <span style="font-size: 16px; font-weight: bold; color: #000; letter-spacing: -0.5px;">Portaleap</span>
         </div>
         <h2 style="font-size: 22px; font-weight: 700; color: #10B981; margin-bottom: 12px; letter-spacing: -0.5px;">Client Completed Signing!</h2>
         <p style="font-size: 14px; color: #505256; line-height: 1.6; margin-bottom: 24px;">Great news! Your client has successfully completed and digitally finalized all fields on: <strong style="color: #000;">${docTitle || 'Agreement'}</strong>.</p>
@@ -509,10 +509,10 @@ const renderEmailTemplate = (templateType: string, params: { docTitle?: string; 
       <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; color: #1c1d1f; max-width: 540px; margin: 20px auto; border: 1px solid #e1e4e6; padding: 32px; border-radius: 12px; background: #ffffff; box-shadow: 0 4px 12px rgba(0,0,0,0.03);">
         <div style="display: flex; align-items: center; margin-bottom: 24px;">
           <span style="display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 8px; background: #000; color: #fff; font-size: 18px; font-weight: bold; margin-right: 10px;">A</span>
-          <span style="font-size: 16px; font-weight: bold; color: #000; letter-spacing: -0.5px;">OmniFlow</span>
+          <span style="font-size: 16px; font-weight: bold; color: #000; letter-spacing: -0.5px;">Portaleap</span>
         </div>
         <h2 style="font-size: 22px; font-weight: 700; color: #111111; margin-bottom: 12px; letter-spacing: -0.5px;">You have been invited!</h2>
-        <p style="font-size: 14px; color: #505256; line-height: 1.6; margin-bottom: 24px;">Hi ${recipientName || 'there'}, you have been invited to collaborate as a team member on OmniFlow. Click below to register and join your agency roster.</p>
+        <p style="font-size: 14px; color: #505256; line-height: 1.6; margin-bottom: 24px;">Hi ${recipientName || 'there'}, you have been invited to collaborate as a team member on Portaleap. Click below to register and join your agency roster.</p>
         <p style="margin: 28px 0 12px;">
           <a href="${actionUrl || '#'}" style="background-color: #000000; color: #ffffff; text-decoration: none; padding: 14px 28px; border-radius: 8px; font-weight: 600; font-size: 14px; display: inline-block; text-align: center; width: 100%; box-sizing: border-box;">Accept Invitation & Join Team</a>
         </p>
@@ -526,10 +526,10 @@ const renderEmailTemplate = (templateType: string, params: { docTitle?: string; 
       <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; color: #1c1d1f; max-width: 540px; margin: 20px auto; border: 1px solid #e1e4e6; padding: 32px; border-radius: 12px; background: #ffffff; box-shadow: 0 4px 12px rgba(0,0,0,0.03);">
         <div style="display: flex; align-items: center; margin-bottom: 24px;">
           <span style="display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 8px; background: #000; color: #fff; font-size: 18px; font-weight: bold; margin-right: 10px;">A</span>
-          <span style="font-size: 16px; font-weight: bold; color: #000; letter-spacing: -0.5px;">OmniFlow</span>
+          <span style="font-size: 16px; font-weight: bold; color: #000; letter-spacing: -0.5px;">Portaleap</span>
         </div>
         <h2 style="font-size: 22px; font-weight: 700; color: #111111; margin-bottom: 12px; letter-spacing: -0.5px;">Password Recovery Request</h2>
-        <p style="font-size: 14px; color: #505256; line-height: 1.6; margin-bottom: 24px;">We received a request to reset the password for your OmniFlow profile. Click the secure link below to proceed.</p>
+        <p style="font-size: 14px; color: #505256; line-height: 1.6; margin-bottom: 24px;">We received a request to reset the password for your Portaleap profile. Click the secure link below to proceed.</p>
         <p style="margin: 28px 0 12px;">
           <a href="${actionUrl || '#'}" style="background-color: #3b9eff; color: #ffffff; text-decoration: none; padding: 14px 28px; border-radius: 8px; font-weight: 600; font-size: 14px; display: inline-block; text-align: center; width: 100%; box-sizing: border-box;">Configure New Password</a>
         </p>
@@ -579,7 +579,7 @@ app.post('/api/send-email', workerRateLimiter(10, 60 * 1000), authMiddleware, as
           'Authorization': `Bearer ${resendApiKey}`
         },
         body: JSON.stringify({
-          from: c.env.SENDER_EMAIL || 'OmniFlow Official <ominiflowofficial@gmail.com>',
+          from: c.env.SENDER_EMAIL || 'Portaleap Official <portaleapofficial@gmail.com>',
           to: [to],
           subject: subject,
           html: body
@@ -601,7 +601,7 @@ app.post('/api/send-email', workerRateLimiter(10, 60 * 1000), authMiddleware, as
     try {
       const payload: any = {
         _subject: subject,
-        message: "This is a signature/notification email from OmniFlow running on Cloudflare Workers.",
+        message: "This is a signature/notification email from Portaleap running on Cloudflare Workers.",
         email_body: body.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim(), // Strip HTML
         _honey: ""
       };

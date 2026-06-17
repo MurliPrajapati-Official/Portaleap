@@ -1,7 +1,7 @@
-# OmniFlow - Website Review & Feature Overview
+# Portaleap - Website Review & Feature Overview
 
 ## 🌟 Overview
-**OmniFlow** is a comprehensive, frictionless client onboarding and e-signature infrastructure platform designed specifically for modern digital agencies and freelancers. It offers a premium, white-labeled experience that simplifies sending contracts, collecting signatures, and managing client documents in one secure workspace.
+**Portaleap** is a comprehensive, frictionless client onboarding and e-signature infrastructure platform designed specifically for modern digital agencies and freelancers. It offers a premium, white-labeled experience that simplifies sending contracts, collecting signatures, and managing client documents in one secure workspace.
 
 ---
 
@@ -18,7 +18,7 @@
 ## 📄 Pages and Core Functionality
 
 ### 1. Home (`/`)
-- The primary landing page that showcases OmniFlow's core value proposition.
+- The primary landing page that showcases Portaleap's core value proposition.
 - Contains marketing features, highlights, and the pricing section.
 - Provides immediate access to sign-up and login modals.
 
@@ -44,7 +44,7 @@
 - **Roles & Tiers**: Supports role-based access (e.g., an "Owner" badge) and tiered subscription plans (Free, Starter, Agency, etc.).
 
 ### 7. Informational Pages
-- **About Us (`/about`)**: The story behind OmniFlow, highlighting its origins by agency founders.
+- **About Us (`/about`)**: The story behind Portaleap, highlighting its origins by agency founders.
 - **FAQ (`/faq`)**: Common questions and troubleshooting for users.
 - **Contact (`/contact`)**: Support forms and contact details for the platform.
 

@@ -13,5 +13,5 @@ if (!supabase) {
 }
 
 export const OWNER_EMAIL = import.meta.env.VITE_OWNER_EMAIL || 'murliprajapati228@gmail.com';
-export const SUPPORT_EMAIL = 'ominiflowofficial@gmail.com';
+export const SUPPORT_EMAIL = 'portaleapofficial@gmail.com';
 export const UPI_ID = import.meta.env.VITE_UPI_ID || '';

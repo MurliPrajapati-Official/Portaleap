@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { BrowserRouter, Routes, Route, Link, useNavigate, useLocation } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Link, useNavigate, useLocation, Navigate } from 'react-router-dom';
 import Home from './pages/Home';
 import Dashboard from './pages/Dashboard';
 import Builder from './pages/Builder';
@@ -9,6 +9,8 @@ import Join from './pages/Join';
 import About from './pages/About';
 import Privacy from './pages/Privacy';
 import Terms from './pages/Terms';
+import AcceptableUse from './pages/AcceptableUse';
+import TrustCenter from './pages/TrustCenter';
 import NotFound from './pages/NotFound';
 import ResetPassword from './pages/ResetPassword';
 import Faq from './pages/Faq';
@@ -44,11 +46,11 @@ function Layout({ children }: { children: React.ReactNode }) {
           const plan = await db.getUserPlan(user.id);
           setActivePlan(plan);
         } else {
-          setActivePlan(localStorage.getItem('omniflow_plan') || 'Free');
+          setActivePlan(localStorage.getItem('portaleap_plan') || 'Free');
         }
       } catch (err) {
         console.error(err);
-        setActivePlan(localStorage.getItem('omniflow_plan') || 'Free');
+        setActivePlan(localStorage.getItem('portaleap_plan') || 'Free');
       }
     };
 
@@ -97,11 +99,11 @@ function Layout({ children }: { children: React.ReactNode }) {
           const plan = await db.getUserPlan(user.id);
           setActivePlan(plan);
         } else {
-          setActivePlan(localStorage.getItem('omniflow_plan') || 'Free');
+          setActivePlan(localStorage.getItem('portaleap_plan') || 'Free');
         }
       } catch (err) {
         console.error(err);
-        setActivePlan(localStorage.getItem('omniflow_plan') || 'Free');
+        setActivePlan(localStorage.getItem('portaleap_plan') || 'Free');
       }
     };
     updateActivePlan();
@@ -128,43 +130,53 @@ function Layout({ children }: { children: React.ReactNode }) {
 
   // Dynamic SEO Page Title & Description Metadata updates
   useEffect(() => {
-    let title = "OmniFlow | Frictionless Client Onboarding & eSignatures";
-    let description = "Seamlessly upload contracts, drag signature tags, and send secure links to clients. White-labeled eSignatures for modern digital agencies.";
+    let title = "Portaleap | The Operating System For Client Work";
+    let description = "Stop using 5 tools to manage 1 client. Onboard clients, collect information, sign agreements, track progress, and manage everything from one secure portal.";
 
     switch (location.pathname) {
       case '/':
-        title = "OmniFlow | Frictionless Client Onboarding & eSignatures";
-        description = "Seamlessly upload contracts, drag signature tags, and send secure links to clients. White-labeled eSignatures for modern digital agencies.";
+        title = "Portaleap | The Operating System For Client Work";
+        description = "Stop using 5 tools to manage 1 client. Onboard clients, collect information, sign agreements, track progress, and manage everything from one secure portal.";
         break;
       case '/dashboard':
-        title = "Dashboard | OmniFlow Secure Workspace";
-        description = "Manage your client documents, team rosters, custom branding, and contract completion pipelines in your OmniFlow workspace.";
+        title = "Dashboard | Portaleap Workspace";
+        description = "Manage client work, onboarding portals, agreements, and track project progress in your Portaleap workspace.";
         break;
       case '/about':
-        title = "About Us | The OmniFlow Story";
-        description = "Designed by agency founders for modern client managers. Discover how we build frictionless onboarding portals.";
+        title = "About Us | The Portaleap Story";
+        description = "Client work shouldn't feel chaotic. Discover why we built the Operating System for Client Work.";
         break;
+      case '/legal/privacy-policy':
       case '/privacy':
-        title = "Privacy & Security Policy | OmniFlow Trust Center";
+        title = "Privacy & Security Policy | Portaleap Trust Center";
         description = "Understand how we protect your document security, encryption keys, and client data sovereignty.";
         break;
+      case '/legal/terms-of-service':
       case '/terms':
-        title = "Terms of Service | OmniFlow Agreements";
+        title = "Terms of Service | Portaleap Agreements";
         description = "Review our legal terms, usage limits, and subscription contract rules.";
         break;
+      case '/legal/acceptable-use-policy':
+        title = "Acceptable Use Policy | Portaleap";
+        description = "Review our guidelines on permitted use, security rules, and prohibited activities.";
+        break;
+      case '/legal/trust-center':
+        title = "Trust Center | Portaleap Security";
+        description = "Read about our document encryption, administrative controls, and system compliance disclaimers.";
+        break;
       case '/join':
-        title = "Accept Team Invitation | OmniFlow";
-        description = "Complete your profile to accept the invitation and join your agency workspace on OmniFlow.";
+        title = "Accept Team Invitation | Portaleap";
+        description = "Complete your profile to accept the invitation and join your agency workspace on Portaleap.";
         break;
       default:
         if (location.pathname.startsWith('/builder')) {
-          title = "Agreement Builder | OmniFlow";
+          title = "Agreement Builder | Portaleap";
           description = "Drag and drop signature, date, and text fields onto your PDF contract to prepare it for your clients.";
         } else if (location.pathname.startsWith('/view')) {
-          title = "View Document | OmniFlow Vault";
+          title = "View Document | Portaleap Vault";
           description = "Inspect completed and certified document records, signature audits, and activity histories.";
         } else if (location.pathname.startsWith('/sign')) {
-          title = "Sign Document | OmniFlow Secure Portal";
+          title = "Sign Document | Portaleap Secure Portal";
           description = "Review and legally e-sign your onboarding document. SSL encrypted and fully compliant.";
         }
         break;
@@ -317,7 +329,7 @@ function Layout({ children }: { children: React.ReactNode }) {
         <div className="nav-container">
           <div className="nav-left">
             <Link to="/" className="brand-logo" style={{ display: 'flex', alignItems: 'center' }}>
-              <img src="/lib/logo.png" alt="OmniFlow" style={{ maxWidth: '160px', height: 'auto', objectFit: 'contain' }} />
+              <img src="/lib/logo.png" alt="Portaleap" style={{ maxWidth: '160px', height: 'auto', objectFit: 'contain' }} />
             </Link>
           </div>
           <div className="nav-center" id="nav-links">
@@ -405,7 +417,7 @@ function Layout({ children }: { children: React.ReactNode }) {
       <div className={`mobile-drawer ${mobileMenuOpen ? 'open' : ''}`}>
         <div className="mobile-drawer-header">
           <Link to="/" onClick={closeMobileMenu} style={{ display: 'flex', alignItems: 'center' }}>
-            <img src="/lib/logo.png" alt="OmniFlow" style={{ maxWidth: '140px', height: 'auto', objectFit: 'contain' }} />
+            <img src="/lib/logo.png" alt="Portaleap" style={{ maxWidth: '140px', height: 'auto', objectFit: 'contain' }} />
           </Link>
           <button className="hamburger-btn" onClick={closeMobileMenu} style={{ display: 'flex' }}>
             <X size={20} />
@@ -426,8 +438,10 @@ function Layout({ children }: { children: React.ReactNode }) {
 
           <div className="mobile-drawer-divider" />
 
-          <Link to="/privacy" onClick={closeMobileMenu}><Shield size={16} /> Privacy Policy</Link>
-          <Link to="/terms" onClick={closeMobileMenu}><ScrollText size={16} /> Terms of Service</Link>
+          <Link to="/legal/privacy-policy" onClick={closeMobileMenu}><Shield size={16} /> Privacy Policy</Link>
+          <Link to="/legal/terms-of-service" onClick={closeMobileMenu}><ScrollText size={16} /> Terms of Service</Link>
+          <Link to="/legal/acceptable-use-policy" onClick={closeMobileMenu}><AlertCircle size={16} /> Acceptable Use</Link>
+          <Link to="/legal/trust-center" onClick={closeMobileMenu}><Shield size={16} /> Trust Center</Link>
           <Link to="/cookies" onClick={closeMobileMenu}><Shield size={16} /> Cookie Policy</Link>
         </div>
 
@@ -516,26 +530,40 @@ function Layout({ children }: { children: React.ReactNode }) {
       <footer className="footer">
         <div className="footer-grid">
           <div>
-            <p className="body-sm font-medium mb-md" style={{ color: 'var(--ink)' }}>OmniFlow</p>
-            <p className="caption mute" style={{ lineHeight: '1.6' }}>Frictionless client onboarding infrastructure for modern agencies and freelancers.</p>
+            <p className="body-sm font-medium mb-md" style={{ color: 'var(--ink)' }}>Portaleap</p>
+            <p className="caption mute" style={{ lineHeight: '1.6', marginBottom: '12px' }}>
+              The Operating System for Client Work. Stop using 5 tools to manage 1 client. Secure onboarding and document portals.
+            </p>
+            <p className="caption mute" style={{ fontSize: '11px' }}>
+              Support: <strong style={{ color: 'var(--ink)' }}>portaleapofficial@gmail.com</strong>
+            </p>
           </div>
           <div>
             <p className="body-sm font-medium mb-md" style={{ color: 'var(--ink)' }}>Product</p>
-            <Link to="/#features" className="caption mute" style={{ display: 'block', marginBottom: '8px', textDecoration: 'none', color: 'var(--mute)' }}>Features</Link>
             <Link to="/#pricing" className="caption mute" style={{ display: 'block', marginBottom: '8px', textDecoration: 'none', color: 'var(--mute)' }}>Pricing</Link>
             <Link to="/about" className="caption mute" style={{ display: 'block', marginBottom: '8px', textDecoration: 'none', color: 'var(--mute)' }}>About Us</Link>
             <Link to="/faq" className="caption mute" style={{ display: 'block', marginBottom: '8px', textDecoration: 'none', color: 'var(--mute)' }}>FAQ</Link>
-            <Link to="/contact" className="caption mute" style={{ display: 'block', textDecoration: 'none', color: 'var(--mute)' }}>Contact Us</Link>
+            <Link to="/reset-password" className="caption mute" style={{ display: 'block', marginBottom: '8px', textDecoration: 'none', color: 'var(--mute)' }}>Password Reset</Link>
+            <Link to="/dashboard?tab=activity" className="caption mute" style={{ display: 'block', textDecoration: 'none', color: 'var(--mute)' }}>Activity Logs</Link>
+          </div>
+          <div>
+            <p className="body-sm font-medium mb-md" style={{ color: 'var(--ink)' }}>Trust & Safety</p>
+            <Link to="/legal/trust-center" className="caption mute" style={{ display: 'block', marginBottom: '8px', textDecoration: 'none', color: 'var(--mute)' }}>Trust Center</Link>
+            <a href="/legal/trust-center#signatures" className="caption mute" style={{ display: 'block', marginBottom: '8px', textDecoration: 'none', color: 'var(--mute)' }}>Email Verification</a>
+            <a href="/legal/acceptable-use-policy#uploads" className="caption mute" style={{ display: 'block', marginBottom: '8px', textDecoration: 'none', color: 'var(--mute)' }}>File Restrictions</a>
+            <Link to="/contact?subject=abuse" className="caption mute" style={{ display: 'block', marginBottom: '8px', textDecoration: 'none', color: 'var(--mute)' }}>Report Abuse</Link>
+            <Link to="/contact" className="caption mute" style={{ display: 'block', textDecoration: 'none', color: 'var(--mute)' }}>Contact Support</Link>
           </div>
           <div>
             <p className="body-sm font-medium mb-md" style={{ color: 'var(--ink)' }}>Legal</p>
-            <Link to="/privacy" className="caption mute" style={{ display: 'block', marginBottom: '8px', textDecoration: 'none', color: 'var(--mute)' }}>Privacy Policy</Link>
-            <Link to="/terms" className="caption mute" style={{ display: 'block', marginBottom: '8px', textDecoration: 'none', color: 'var(--mute)' }}>Terms of Service</Link>
+            <Link to="/legal/privacy-policy" className="caption mute" style={{ display: 'block', marginBottom: '8px', textDecoration: 'none', color: 'var(--mute)' }}>Privacy Policy</Link>
+            <Link to="/legal/terms-of-service" className="caption mute" style={{ display: 'block', marginBottom: '8px', textDecoration: 'none', color: 'var(--mute)' }}>Terms of Service</Link>
+            <Link to="/legal/acceptable-use-policy" className="caption mute" style={{ display: 'block', marginBottom: '8px', textDecoration: 'none', color: 'var(--mute)' }}>Acceptable Use Policy</Link>
             <Link to="/cookies" className="caption mute" style={{ display: 'block', textDecoration: 'none', color: 'var(--mute)' }}>Cookie Policy</Link>
           </div>
         </div>
         <div className="footer-bottom mt-xl" style={{ borderTop: '1px solid var(--divider-soft)', paddingTop: '24px' }}>
-          <p className="caption mute">© 2026 OmniFlow Inc. All rights reserved.</p>
+          <p className="caption mute">© 2026 Portaleap Inc. All rights reserved.</p>
         </div>
       </footer>
 
@@ -569,7 +597,7 @@ function Layout({ children }: { children: React.ReactNode }) {
 
             {/* Modal Header */}
             <div style={{ marginBottom: '24px' }}>
-              <img src="/lib/logo.png" alt="OmniFlow Logo" style={{ maxWidth: '170px', height: 'auto', objectFit: 'contain', marginBottom: '16px' }} />
+              <img src="/lib/logo.png" alt="Portaleap Logo" style={{ maxWidth: '170px', height: 'auto', objectFit: 'contain', marginBottom: '16px' }} />
               <h3 id="auth-modal-title" className="heading-md" style={{ fontSize: '24px', letterSpacing: '-0.5px' }}>
                 {authMode === 'signin' ? 'Welcome Back' : 'Create an Account'}
               </h3>
@@ -661,7 +689,7 @@ function Layout({ children }: { children: React.ReactNode }) {
                   style={{ cursor: 'pointer', marginTop: '3px' }}
                 />
                 <label htmlFor="agreeTerms" className="caption mute" style={{ cursor: 'pointer', lineHeight: '1.4' }}>
-                  I agree to the <Link to="/terms" onClick={() => setShowAuthModal(false)} style={{ color: 'var(--ink)' }}>Terms of Service</Link>, <Link to="/privacy" onClick={() => setShowAuthModal(false)} style={{ color: 'var(--ink)' }}>Privacy Policy</Link>, and acknowledge the Acceptable Use Policy prohibiting illegal activities.
+                  I agree to the <Link to="/legal/terms-of-service" onClick={() => setShowAuthModal(false)} style={{ color: 'var(--ink)' }}>Terms of Service</Link>, <Link to="/legal/privacy-policy" onClick={() => setShowAuthModal(false)} style={{ color: 'var(--ink)' }}>Privacy Policy</Link>, and <Link to="/legal/acceptable-use-policy" onClick={() => setShowAuthModal(false)} style={{ color: 'var(--ink)' }}>Acceptable Use Policy</Link>.
                 </label>
               </div>
 
@@ -680,7 +708,7 @@ function Layout({ children }: { children: React.ReactNode }) {
               <p className="caption mute">
                 {authMode === 'signin' ? (
                   <>
-                    New to OmniFlow?{' '}
+                    New to Portaleap?{' '}
                     <button
                       onClick={() => { setAuthMode('signup'); setAuthError(null); setAuthMessage(null); }}
                       style={{ color: 'var(--ink)', textDecoration: 'underline', background: 'none', border: 'none', padding: 0, font: 'inherit', fontWeight: 500 }}
@@ -721,8 +749,17 @@ function App() {
           <Route path="/view/:id" element={<Viewer />} />
           <Route path="/join" element={<Join />} />
           <Route path="/about" element={<About />} />
-          <Route path="/privacy" element={<Privacy />} />
-          <Route path="/terms" element={<Terms />} />
+          
+          {/* Legal routes */}
+          <Route path="/legal/terms-of-service" element={<Terms />} />
+          <Route path="/legal/privacy-policy" element={<Privacy />} />
+          <Route path="/legal/acceptable-use-policy" element={<AcceptableUse />} />
+          <Route path="/legal/trust-center" element={<TrustCenter />} />
+          
+          {/* Legacy route redirects for backward compatibility */}
+          <Route path="/terms" element={<Navigate to="/legal/terms-of-service" replace />} />
+          <Route path="/privacy" element={<Navigate to="/legal/privacy-policy" replace />} />
+          
           <Route path="/faq" element={<Faq />} />
           <Route path="/contact" element={<Contact />} />
           <Route path="/cookies" element={<Cookies />} />

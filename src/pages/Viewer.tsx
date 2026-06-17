@@ -403,7 +403,7 @@ export default function Viewer() {
                     {branding.email}
                   </button>
                 ) : (
-                  <span>ominiflowofficial@gmail.com</span>
+                  <span>portaleapofficial@gmail.com</span>
                 )}
               </div>
             );
@@ -545,7 +545,7 @@ export default function Viewer() {
     <EmailContactModal
       isOpen={showContactModal}
       onClose={() => setShowContactModal(false)}
-      email={branding.email || 'ominiflowofficial@gmail.com'}
+      email={branding.email || 'portaleapofficial@gmail.com'}
       title="Contact Agency"
       description="Need to reach the agency regarding this contract? You can copy their contact address or compose an email using the options below."
     />

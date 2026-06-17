@@ -115,7 +115,7 @@ export interface SubscriptionRequest {
   rejection_reason?: string;
 }
 
-const DB_KEY = 'omniflow_db';
+const DB_KEY = 'portaleap_db';
 
 // Fallback Mock Database for local testing without Supabase
 class MockDatabase {
@@ -125,10 +125,10 @@ class MockDatabase {
     const raw = localStorage.getItem(DB_KEY);
     const parsed = raw ? JSON.parse(raw) : {};
     
-    if (!localStorage.getItem('omniflow_logs_wiped_final_v5')) {
+    if (!localStorage.getItem('portaleap_logs_wiped_final_v5')) {
       parsed.activityLogs = [];
-      localStorage.removeItem('omniflow_activity_logs');
-      localStorage.setItem('omniflow_logs_wiped_final_v5', 'true');
+      localStorage.removeItem('portaleap_activity_logs');
+      localStorage.setItem('portaleap_logs_wiped_final_v5', 'true');
     }
 
     this.data = {
@@ -153,9 +153,9 @@ class MockDatabase {
     };
 
     this.data.teamMembers = this.data.teamMembers.filter((m: any) => 
-      m.email !== 'sarah@omniflow.com' && 
-      m.email !== 'marcus@omniflow.com' && 
-      m.email !== 'david@omniflow.com'
+      m.email !== 'sarah@portaleap.com' && 
+      m.email !== 'marcus@portaleap.com' && 
+      m.email !== 'david@portaleap.com'
     );
     this.save();
   }
@@ -180,7 +180,7 @@ class MockDatabase {
     // Ensure default workspace exists
     await this.ensureDefaultWorkspace(user);
     
-    const countKey = `omniflow_sent_count_${user.id}`;
+    const countKey = `portaleap_sent_count_${user.id}`;
     if (localStorage.getItem(countKey) === null) {
       const nonDraftCount = this.data.documents.filter((d: any) => d.owner_id === user.id && d.status !== 'Draft').length;
       localStorage.setItem(countKey, nonDraftCount.toString());
@@ -215,15 +215,15 @@ class MockDatabase {
         updated_at: new Date().toISOString()
       });
       this.save();
-      localStorage.setItem('omniflow_active_workspace_id', wsId);
+      localStorage.setItem('portaleap_active_workspace_id', wsId);
       return wsId;
     }
     
-    let activeId = localStorage.getItem('omniflow_active_workspace_id');
+    let activeId = localStorage.getItem('portaleap_active_workspace_id');
     const isMemberOfActive = myMemberships.some((m: any) => m.workspace_id === activeId);
     if (!activeId || !isMemberOfActive) {
       activeId = myMemberships[0].workspace_id;
-      localStorage.setItem('omniflow_active_workspace_id', activeId!);
+      localStorage.setItem('portaleap_active_workspace_id', activeId!);
     }
     return activeId!;
   }
@@ -274,7 +274,7 @@ class MockDatabase {
       updated_at: new Date().toISOString()
     });
     this.save();
-    localStorage.setItem('omniflow_active_workspace_id', wsId);
+    localStorage.setItem('portaleap_active_workspace_id', wsId);
     window.dispatchEvent(new Event('workspace-switched'));
     return ws;
   }
@@ -287,7 +287,7 @@ class MockDatabase {
   }
 
   async switchWorkspace(workspaceId: string): Promise<void> {
-    localStorage.setItem('omniflow_active_workspace_id', workspaceId);
+    localStorage.setItem('portaleap_active_workspace_id', workspaceId);
     window.dispatchEvent(new Event('workspace-switched'));
   }
 
@@ -400,7 +400,7 @@ class MockDatabase {
       doc.status = status;
       this.save();
       if (status !== 'Draft' && oldStatus === 'Draft') {
-        const countKey = `omniflow_sent_count_${doc.owner_id}`;
+        const countKey = `portaleap_sent_count_${doc.owner_id}`;
         const currentCount = parseInt(localStorage.getItem(countKey) || '0', 10);
         localStorage.setItem(countKey, (currentCount + 1).toString());
       }
@@ -645,10 +645,10 @@ class MockDatabase {
     }
     
     // Try localStorage overrides for testing legacy buttons
-    const globalPlan = localStorage.getItem('omniflow_plan');
+    const globalPlan = localStorage.getItem('portaleap_plan');
     if (globalPlan && globalPlan !== 'Free') return globalPlan;
     
-    return localStorage.getItem('omniflow_plan_' + userId) || 'Free';
+    return localStorage.getItem('portaleap_plan_' + userId) || 'Free';
   }
 
   async getSentDocumentsCount(userId: string): Promise<number> {
@@ -661,7 +661,7 @@ class MockDatabase {
 
   async getUserEmail(userId: string): Promise<string> {
     const user = this.data.users.find((u: any) => u.id === userId);
-    return user ? user.email : 'ominiflowofficial@gmail.com';
+    return user ? user.email : 'portaleapofficial@gmail.com';
   }
 
   async submitSubscriptionRequest(workspaceId: string, plan: 'Starter' | 'Agency', billingCycle: 'Monthly' | 'Yearly', paymentMethod: 'UPI', transactionId: string, payerName?: string): Promise<SubscriptionRequest> {
@@ -670,7 +670,7 @@ class MockDatabase {
       id: this.genId('req'),
       workspace_id: workspaceId,
       user_id: user?.id || 'unknown',
-      user_email: user?.email || 'ominiflowofficial@gmail.com',
+      user_email: user?.email || 'portaleapofficial@gmail.com',
       payer_name: payerName,
       plan,
       billing_cycle: billingCycle,
@@ -792,10 +792,10 @@ class MockDatabase {
     // Clear local storage auth
     localStorage.removeItem('mock_is_logged_in');
     localStorage.removeItem('mock_user_email');
-    localStorage.removeItem('omniflow_active_workspace_id');
-    localStorage.removeItem('omniflow_plan');
-    localStorage.removeItem(`omniflow_sent_count_${userId}`);
-    localStorage.removeItem(`omniflow_branding_${userId}`);
+    localStorage.removeItem('portaleap_active_workspace_id');
+    localStorage.removeItem('portaleap_plan');
+    localStorage.removeItem(`portaleap_sent_count_${userId}`);
+    localStorage.removeItem(`portaleap_branding_${userId}`);
   }
 }
 
@@ -886,7 +886,7 @@ class SupabaseDatabase {
     
     if (error) throw error;
     
-    localStorage.setItem('omniflow_active_workspace_id', data.id);
+    localStorage.setItem('portaleap_active_workspace_id', data.id);
     window.dispatchEvent(new Event('workspace-switched'));
     return data;
   }
@@ -904,18 +904,18 @@ class SupabaseDatabase {
       }
     }
     
-    let activeId = localStorage.getItem('omniflow_active_workspace_id');
+    let activeId = localStorage.getItem('portaleap_active_workspace_id');
     const match = list.find(w => w.id === activeId);
     if (!activeId || !match) {
       activeId = list[0].id;
-      localStorage.setItem('omniflow_active_workspace_id', activeId);
+      localStorage.setItem('portaleap_active_workspace_id', activeId);
     }
     return match || list[0];
   }
 
   async switchWorkspace(workspaceId: string): Promise<void> {
     if (!supabase) return mockDb.switchWorkspace(workspaceId);
-    localStorage.setItem('omniflow_active_workspace_id', workspaceId);
+    localStorage.setItem('portaleap_active_workspace_id', workspaceId);
     window.dispatchEvent(new Event('workspace-switched'));
   }
 
@@ -1238,7 +1238,7 @@ class SupabaseDatabase {
     const { error } = await supabase.from('documents').update({ status }).eq('id', docId);
     if (error) throw error;
     if (doc && status !== 'Draft' && oldStatus === 'Draft') {
-      const countKey = `omniflow_sent_count_${doc.owner_id}`;
+      const countKey = `portaleap_sent_count_${doc.owner_id}`;
       const currentCount = parseInt(localStorage.getItem(countKey) || '0', 10);
       localStorage.setItem(countKey, (currentCount + 1).toString());
     }
@@ -1477,7 +1477,7 @@ class SupabaseDatabase {
       }));
     } catch (err) {
       console.warn("Failed to get activity logs from Supabase, falling back to local storage:", err);
-      const raw = localStorage.getItem('omniflow_activity_logs');
+      const raw = localStorage.getItem('portaleap_activity_logs');
       if (!raw) return [];
       try {
         const parsed = JSON.parse(raw) as ActivityLog[];
@@ -1542,7 +1542,7 @@ class SupabaseDatabase {
         type: log.type
       };
       logs.unshift(newLog);
-      localStorage.setItem('omniflow_activity_logs', JSON.stringify(logs));
+      localStorage.setItem('portaleap_activity_logs', JSON.stringify(logs));
       return newLog;
     }
   }
@@ -1604,18 +1604,18 @@ class SupabaseDatabase {
         const { data: member } = await supabase.from('workspace_members').select('email').eq('user_id', userId).maybeSingle();
         if (member && member.email) return member.email;
 
-        return 'ominiflowofficial@gmail.com';
+        return 'portaleapofficial@gmail.com';
       }
       return data.email;
     } catch (err) {
       // Silent catch to prevent console warning leakage
     }
 
-    return 'ominiflowofficial@gmail.com';
+    return 'portaleapofficial@gmail.com';
   }
 
   async getBrandingSettings(userId: string): Promise<{ logoUrl: string, email: string }> {
-    const key = `omniflow_branding_${userId}`;
+    const key = `portaleap_branding_${userId}`;
     const raw = localStorage.getItem(key);
     if (raw) {
       try {
@@ -1627,7 +1627,7 @@ class SupabaseDatabase {
     const mockEmail = localStorage.getItem('mock_user_email') || OWNER_EMAIL;
     const activeMockUser = mockDb['data'].users.find((u: any) => u.email === mockEmail);
     if (activeMockUser) {
-      const fallbackKey = `omniflow_branding_${activeMockUser.id}`;
+      const fallbackKey = `portaleap_branding_${activeMockUser.id}`;
       const fallbackRaw = localStorage.getItem(fallbackKey);
       if (fallbackRaw) {
         try {
@@ -1637,7 +1637,7 @@ class SupabaseDatabase {
       }
     }
     
-    const ownerBrandingRaw = localStorage.getItem(`omniflow_branding_u_1`);
+    const ownerBrandingRaw = localStorage.getItem(`portaleap_branding_u_1`);
     if (ownerBrandingRaw) {
       try {
         const parsedOwner = JSON.parse(ownerBrandingRaw);
@@ -1649,7 +1649,7 @@ class SupabaseDatabase {
   }
 
   async saveBrandingSettings(userId: string, settings: { logoUrl: string, email: string }): Promise<void> {
-    const key = `omniflow_branding_${userId}`;
+    const key = `portaleap_branding_${userId}`;
     localStorage.setItem(key, JSON.stringify(settings));
   }
 

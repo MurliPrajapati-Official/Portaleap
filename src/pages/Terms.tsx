@@ -40,11 +40,10 @@ export default function Terms() {
           }}>
             <AlertTriangle size={18} style={{ color: 'var(--accent-orange)', flexShrink: 0, marginTop: '2px' }} />
             <p className="body-sm mute" style={{ lineHeight: '1.6' }}>
-              <strong style={{ color: 'var(--accent-orange)' }}>Important:</strong> OmniFlow is a 
+              <strong style={{ color: 'var(--accent-orange)' }}>Important:</strong> Portaleap is a 
               <strong style={{ color: 'var(--ink)' }}> document workflow and client onboarding platform</strong>. 
               It facilitates digital approvals and document signing but does not constitute a legally certified 
-              electronic signature service under regulations such as eIDAS or ESIGN Act. For legally binding 
-              contracts requiring regulatory compliance, please consult legal counsel.
+              electronic signature service under regulations such as eIDAS or ESIGN Act. Users are responsible for determining whether documents created, signed, or distributed through Portaleap satisfy legal requirements and regulatory obligations in their jurisdiction.
             </p>
           </div>
 
@@ -56,7 +55,7 @@ export default function Terms() {
               color: 'var(--accent-blue)',
               content: (
                 <p className="body-sm mute" style={{ lineHeight: '1.7' }}>
-                  By accessing or using OmniFlow ("the Service"), you agree to be bound by these Terms of Service. 
+                  By accessing or using Portaleap ("the Service"), you agree to be bound by these Terms of Service. 
                   If you do not agree to these terms, you may not use the Service. We may update these terms from 
                   time to time, and continued use of the Service after changes constitutes acceptance of the updated terms.
                 </p>
@@ -86,29 +85,182 @@ export default function Terms() {
             },
             {
               icon: <AlertTriangle size={20} />,
-              title: '3. Acceptable Use',
+              title: '3. Platform Policies, Disclaimers & Responsibilities',
               color: 'var(--accent-orange)',
               content: (
-                <>
-                  <p className="body-sm mute" style={{ lineHeight: '1.7', marginBottom: '16px' }}>
-                    You agree NOT to use OmniFlow to:
-                  </p>
-                  <ul style={{ listStyle: 'none', padding: 0, display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                    {[
-                      'Upload, transmit, or distribute any content that is illegal, harmful, threatening, or infringing.',
-                      'Impersonate any person or entity, or falsely represent your affiliation with any entity.',
-                      'Attempt to gain unauthorized access to other users\' accounts or data.',
-                      'Use the Service for spamming, phishing, or distributing malware.',
-                      'Reverse-engineer, decompile, or attempt to extract the source code of the Service.',
-                      'Upload malicious files (viruses, trojans, ransomware) disguised as documents.'
-                    ].map((item, i) => (
-                      <li key={i} className="body-sm mute" style={{ display: 'flex', gap: '8px', lineHeight: '1.6' }}>
-                        <span style={{ color: 'var(--accent-red)', flexShrink: 0 }}>✗</span>
-                        {item}
-                      </li>
-                    ))}
-                  </ul>
-                </>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
+                  <div>
+                    <h3 className="body-md font-medium" style={{ color: 'var(--ink)', marginBottom: '8px' }}>3.1 User Content Responsibility</h3>
+                    <p className="body-sm mute" style={{ lineHeight: '1.7' }}>
+                      Users are solely responsible for all content, documents, agreements, signatures, templates, files, and information uploaded, created, distributed, or shared through Portaleap.
+                    </p>
+                    <p className="body-sm mute" style={{ lineHeight: '1.7', marginTop: '8px' }}>
+                      Portaleap does not review, verify, endorse, validate, or guarantee the authenticity, legality, accuracy, enforceability, or completeness of any user-generated content. Users are responsible for ensuring they have all necessary rights, permissions, and legal authority to upload, send, or request signatures on documents.
+                    </p>
+                  </div>
+
+                  <div>
+                    <h3 className="body-md font-medium" style={{ color: 'var(--ink)', marginBottom: '8px' }}>3.2 Prohibited Activities</h3>
+                    <p className="body-sm mute" style={{ lineHeight: '1.7', marginBottom: '8px' }}>
+                      In addition to general terms, users may not use Portaleap to facilitate or engage in:
+                    </p>
+                    <ul style={{ listStyle: 'none', padding: 0, display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                      {[
+                        'Fraudulent activities',
+                        'Forged signatures',
+                        'Identity theft or impersonation',
+                        'Money laundering',
+                        'Scam operations',
+                        'Unauthorized financial transactions',
+                        'Illegal employment agreements',
+                        'Intellectual property infringement',
+                        'Distribution of malicious software',
+                        'Any activity that violates applicable local, national, or international laws'
+                      ].map((item, idx) => (
+                        <li key={idx} className="body-sm mute" style={{ display: 'flex', gap: '8px', lineHeight: '1.5' }}>
+                          <span style={{ color: 'var(--accent-red)', flexShrink: 0 }}>✗</span>
+                          {item}
+                        </li>
+                      ))}
+                    </ul>
+                    <p className="body-sm mute" style={{ lineHeight: '1.7', marginTop: '8px' }}>
+                      Portaleap reserves the right to investigate, suspend, restrict, or permanently terminate accounts involved in prohibited activities without prior notice.
+                    </p>
+                  </div>
+
+                  <div>
+                    <h3 className="body-md font-medium" style={{ color: 'var(--ink)', marginBottom: '8px' }}>3.3 No Legal Advice</h3>
+                    <p className="body-sm mute" style={{ lineHeight: '1.7' }}>
+                      Portaleap is a client operations and document workflow platform. Portaleap is not a law firm, legal service provider, notary service, or governmental authority. Nothing provided by Portaleap constitutes legal advice. Users are solely responsible for obtaining independent legal counsel regarding the validity, enforceability, and compliance of their agreements or documents.
+                    </p>
+                  </div>
+
+                  <div>
+                    <h3 className="body-md font-medium" style={{ color: 'var(--ink)', marginBottom: '8px' }}>3.4 Electronic Signatures Disclaimer</h3>
+                    <p className="body-sm mute" style={{ lineHeight: '1.7', marginBottom: '8px' }}>
+                      Portaleap facilitates digital approvals and electronic signing workflows. Portaleap does not independently verify:
+                    </p>
+                    <ul style={{ listStyle: 'none', padding: 0, display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                      {[
+                        'The identity of signers',
+                        'The authority of signers',
+                        'The legality of agreements',
+                        'The enforceability of contracts',
+                        'Regulatory compliance requirements'
+                      ].map((item, idx) => (
+                        <li key={idx} className="body-sm mute" style={{ display: 'flex', gap: '8px', lineHeight: '1.5' }}>
+                          <span style={{ color: 'var(--accent-orange)', flexShrink: 0 }}>•</span>
+                          {item}
+                        </li>
+                      ))}
+                    </ul>
+                    <p className="body-sm mute" style={{ lineHeight: '1.7', marginTop: '8px' }}>
+                      Users are responsible for determining whether their documents satisfy legal requirements in their jurisdiction.
+                    </p>
+                  </div>
+
+                  <div>
+                    <h3 className="body-md font-medium" style={{ color: 'var(--ink)', marginBottom: '8px' }}>3.5 Trust & Safety Enforcement</h3>
+                    <p className="body-sm mute" style={{ lineHeight: '1.7', marginBottom: '8px' }}>
+                      To protect the integrity of the platform, Portaleap may:
+                    </p>
+                    <ul style={{ listStyle: 'none', padding: 0, display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                      {[
+                        'Monitor suspicious activity patterns',
+                        'Temporarily suspend accounts',
+                        'Restrict access to specific features',
+                        'Remove harmful content',
+                        'Investigate abuse reports',
+                        'Cooperate with lawful requests from authorities when legally required'
+                      ].map((item, idx) => (
+                        <li key={idx} className="body-sm mute" style={{ display: 'flex', gap: '8px', lineHeight: '1.5' }}>
+                          <span style={{ color: 'var(--accent-blue)', flexShrink: 0 }}>•</span>
+                          {item}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+
+                  <div>
+                    <h3 className="body-md font-medium" style={{ color: 'var(--ink)', marginBottom: '8px' }}>3.6 Data Retention</h3>
+                    <p className="body-sm mute" style={{ lineHeight: '1.7' }}>
+                      Following account deletion or termination, data may be retained for up to 30 days for recovery, security investigations, legal obligations, and fraud prevention purposes. After the retention period, data will be permanently deleted unless otherwise required by law.
+                    </p>
+                  </div>
+
+                  <div>
+                    <h3 className="body-md font-medium" style={{ color: 'var(--ink)', marginBottom: '8px' }}>3.7 Service Scope</h3>
+                    <p className="body-sm mute" style={{ lineHeight: '1.7' }}>
+                      Portaleap is designed to help businesses manage client onboarding, document workflows, approvals, and collaboration. Portaleap does not guarantee that documents created, signed, or distributed through the platform will be legally binding in every jurisdiction. Users are responsible for ensuring compliance with applicable laws and regulations.
+                    </p>
+                  </div>
+
+                  <div>
+                    <h3 className="body-md font-medium" style={{ color: 'var(--ink)', marginBottom: '8px' }}>3.8 Contact Information</h3>
+                    <p className="body-sm mute" style={{ lineHeight: '1.7' }}>
+                      For legal, privacy, abuse, or compliance matters, contact:
+                    </p>
+                    <p className="body-sm mute" style={{ lineHeight: '1.7', marginTop: '4px' }}>
+                      Email: <a href={`mailto:${SUPPORT_EMAIL}`} style={{ color: 'var(--accent-blue)', textDecoration: 'none' }}>{SUPPORT_EMAIL}</a>
+                    </p>
+                    <p className="body-sm mute" style={{ lineHeight: '1.7', marginTop: '2px' }}>
+                      Report Abuse: <Link to="/contact" style={{ color: 'var(--accent-blue)', textDecoration: 'none' }}>portaleap.com/report-abuse (via our Contact Support page)</Link>
+                    </p>
+                  </div>
+
+                  <div>
+                    <h3 className="body-md font-medium" style={{ color: 'var(--ink)', marginBottom: '8px' }}>3.9 Privacy & Data Processing</h3>
+                    <p className="body-sm mute" style={{ lineHeight: '1.7' }}>
+                      Portaleap collects only the information necessary to operate and secure the platform, including account information, uploaded documents, activity logs, device information, and technical metadata. We do not sell user data to third parties. Information may be processed for providing the Service, security monitoring, fraud prevention, customer support, analytics and performance improvements, and legal obligations. Data handling practices are further described in our Privacy Policy.
+                    </p>
+                  </div>
+
+                  <div>
+                    <h3 className="body-md font-medium" style={{ color: 'var(--ink)', marginBottom: '8px' }}>3.10 File Upload Restrictions</h3>
+                    <p className="body-sm mute" style={{ lineHeight: '1.7', marginBottom: '8px' }}>
+                      Users may not upload:
+                    </p>
+                    <ul style={{ listStyle: 'none', padding: 0, display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                      {[
+                        'Executable files (.exe)',
+                        'Scripts (.js, .sh, .bat)',
+                        'Malware',
+                        'Encrypted archives intended to bypass security checks',
+                        'Excessively large files',
+                        'Any files designed to disrupt platform performance'
+                      ].map((item, idx) => (
+                        <li key={idx} className="body-sm mute" style={{ display: 'flex', gap: '8px', lineHeight: '1.5' }}>
+                          <span style={{ color: 'var(--accent-red)', flexShrink: 0 }}>✗</span>
+                          {item}
+                        </li>
+                      ))}
+                    </ul>
+                    <p className="body-sm mute" style={{ lineHeight: '1.7', marginTop: '8px' }}>
+                      Portaleap reserves the right to reject or remove files that may present security risks.
+                    </p>
+                  </div>
+
+                  <div>
+                    <h3 className="body-md font-medium" style={{ color: 'var(--ink)', marginBottom: '8px' }}>3.11 Security Disclaimer</h3>
+                    <p className="body-sm mute" style={{ lineHeight: '1.7' }}>
+                      Portaleap implements reasonable administrative, technical, and organizational safeguards to protect user information. However, no internet-based service can guarantee absolute security. Users acknowledge and accept the inherent risks associated with storing and transmitting information electronically.
+                    </p>
+                  </div>
+
+                  <div>
+                    <h3 className="body-md font-medium" style={{ color: 'var(--ink)', marginBottom: '8px' }}>3.12 Third-Party Services</h3>
+                    <p className="body-sm mute" style={{ lineHeight: '1.7' }}>
+                      Portaleap may rely on third-party service providers to deliver portions of the Service. These providers may include payment processors, cloud infrastructure providers, analytics services, communication tools, and authentication services. Portaleap is not responsible for interruptions, errors, or outages originating from third-party services.
+                    </p>
+                  </div>
+
+                  <div>
+                    <h3 className="body-md font-medium" style={{ color: 'var(--ink)', marginBottom: '8px' }}>3.13 Force Majeure</h3>
+                    <p className="body-sm mute" style={{ lineHeight: '1.7' }}>
+                      Portaleap shall not be liable for delays or failures resulting from circumstances beyond our reasonable control, including natural disasters, internet outages, cyberattacks, government actions, power failures, infrastructure disruptions, and labor disputes.
+                    </p>
+                  </div>
+                </div>
               )
             },
             {
@@ -119,12 +271,12 @@ export default function Terms() {
                 <>
                   <p className="body-sm mute" style={{ lineHeight: '1.7', marginBottom: '12px' }}>
                     <strong style={{ color: 'var(--ink)' }}>Your content is yours.</strong> You retain all ownership 
-                    rights to the documents, templates, and data you upload to OmniFlow. We do not claim any 
+                    rights to the documents, templates, and data you upload to Portaleap. We do not claim any 
                     intellectual property rights over your content.
                   </p>
                   <p className="body-sm mute" style={{ lineHeight: '1.7' }}>
-                    The OmniFlow name, logo, and all related branding, software, and design elements are the 
-                    property of OmniFlow and are protected by applicable intellectual property laws. You may not 
+                    The Portaleap name, logo, and all related branding, software, and design elements are the 
+                    property of Portaleap and are protected by applicable intellectual property laws. You may not 
                     use our branding without prior written consent.
                   </p>
                 </>
@@ -160,7 +312,7 @@ export default function Terms() {
                   We strive to maintain 99.9% uptime, but we do not guarantee uninterrupted access to the Service. 
                   Scheduled maintenance, infrastructure upgrades, and unforeseen issues may cause temporary 
                   unavailability. We will make reasonable efforts to notify users in advance of planned downtime. 
-                  OmniFlow shall not be liable for any losses resulting from temporary service unavailability.
+                  Portaleap shall not be liable for any losses resulting from temporary service unavailability.
                 </p>
               )
             },
@@ -171,7 +323,7 @@ export default function Terms() {
               content: (
                 <>
                   <p className="body-sm mute" style={{ lineHeight: '1.7', marginBottom: '12px' }}>
-                    To the maximum extent permitted by applicable law, OmniFlow and its founder, employees, 
+                    To the maximum extent permitted by applicable law, Portaleap and its founder, employees, 
                     and affiliates shall not be liable for any indirect, incidental, special, consequential, or 
                     punitive damages, including but not limited to loss of profits, data, or business opportunities.
                   </p>

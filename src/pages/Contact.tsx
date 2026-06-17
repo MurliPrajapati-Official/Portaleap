@@ -27,23 +27,12 @@ export default function Contact() {
       
       <div style={{ maxWidth: '800px', margin: '0 auto', position: 'relative', zIndex: 2 }}>
         <div style={{ textAlign: 'center', marginBottom: 'var(--xxxl)' }}>
-          <div style={{ 
-            display: 'inline-flex', 
-            alignItems: 'center', 
-            justifyContent: 'center', 
-            width: '48px', 
-            height: '48px', 
-            borderRadius: '12px', 
-            background: 'rgba(255, 128, 31, 0.1)', 
-            color: 'var(--accent-orange)', 
-            marginBottom: '16px',
-            border: '1px solid rgba(255, 128, 31, 0.2)'
-          }}>
-            <MessageSquare size={24} />
-          </div>
-          <h1 className="display-xl" style={{ fontSize: 'clamp(32px, 5vw, 48px)', marginBottom: '16px' }}>Get in Touch</h1>
-          <p className="subtitle mute" style={{ maxWidth: '600px', margin: '0 auto' }}>
-            Have a question about our platform, enterprise pricing, or need technical support? Our team is here to help.
+          <span className="section-eyebrow orange animate-slide-up">
+            <MessageSquare size={10} /> Contact Us
+          </span>
+          <h1 className="display-xl animate-slide-up delay-1" style={{ fontSize: 'clamp(32px, 5vw, 48px)', marginBottom: '16px' }}>Get in Touch</h1>
+          <p className="subtitle mute animate-slide-up delay-2" style={{ maxWidth: '600px', margin: '0 auto' }}>
+            Have a question about our platform, enterprise pricing, or need technical support? Our team responds within 24 hours.
           </p>
         </div>
 

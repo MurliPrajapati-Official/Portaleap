@@ -157,12 +157,12 @@ export default function Viewer() {
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
             <h2 className="heading-md" style={{ fontSize: '28px', letterSpacing: '-0.5px' }}>{document.title}</h2>
             {document.status === 'Signed' ? (
-              <span className="badge-pill" style={{ margin: 0, background: 'rgba(17, 255, 153, 0.15)', color: 'var(--accent-green)', display: 'inline-flex', alignItems: 'center', gap: '6px', border: '1px solid rgba(17, 255, 153, 0.2)' }}>
+              <span className="section-eyebrow green" style={{ margin: 0 }}>
                 <ShieldCheck size={14} /> Signed Securely
               </span>
             ) : (
-              <span className="badge-pill" style={{ margin: 0, background: 'rgba(255, 128, 31, 0.15)', color: 'var(--accent-orange)', display: 'inline-flex', alignItems: 'center', gap: '6px', border: '1px solid rgba(255, 128, 31, 0.2)' }}>
-                <span style={{ width: 8, height: 8, borderRadius: '50%', background: 'var(--accent-orange)', animation: 'spin 2s linear infinite' }}></span>
+              <span className="section-eyebrow orange" style={{ margin: 0 }}>
+                <span style={{ width: 6, height: 6, borderRadius: '50%', background: 'var(--accent-orange)', display: 'inline-block' }}></span>
                 Pending Client Signatures
               </span>
             )}

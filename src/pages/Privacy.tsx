@@ -11,19 +11,13 @@ export default function Privacy() {
       <div className="hero-stripe" style={{ paddingBottom: '48px' }}>
         <div className="glow-blue" style={{ opacity: 0.5 }}></div>
         <div className="hero-content">
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '12px', marginBottom: '24px' }}>
-            <div style={{
-              width: '48px', height: '48px', borderRadius: '14px',
-              background: 'rgba(59, 158, 255, 0.1)', border: '1px solid rgba(59, 158, 255, 0.2)',
-              display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--accent-blue)'
-            }}>
-              <Shield size={24} />
-            </div>
-          </div>
-          <h1 className="display-xl" style={{ fontSize: 'clamp(32px, 5vw, 56px)', marginBottom: '16px' }}>
+          <span className="section-eyebrow blue animate-slide-up">
+            <Shield size={10} /> Legal
+          </span>
+          <h1 className="display-xl animate-slide-up delay-1" style={{ fontSize: 'clamp(32px, 5vw, 56px)', marginBottom: '16px' }}>
             Privacy Policy
           </h1>
-          <p className="body-md mute">Last updated: {lastUpdated}</p>
+          <p className="body-md mute animate-slide-up delay-2">Last updated: {lastUpdated}</p>
         </div>
       </div>
 

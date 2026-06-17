@@ -1115,11 +1115,17 @@ export default function Dashboard() {
                     </h3>
                     <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
                       {!isOwner && (
-                        <span className="badge-pill" style={{ margin: 0, background: 'rgba(59, 158, 255, 0.1)', color: 'var(--accent-blue)', border: '1px solid rgba(59, 158, 255, 0.2)', fontSize: '10px', textTransform: 'uppercase', fontWeight: 'bold' }}>
+                        <span className="section-eyebrow blue" style={{ margin: 0, fontSize: '10px' }}>
                           Received
                         </span>
                       )}
-                      <span className="badge-pill" style={{ margin: 0, background: getStatusColor(doc.status), color: 'black', fontSize: '11px', fontWeight: 'bold' }}>
+                      <span className="section-eyebrow" style={{ 
+                        margin: 0, 
+                        fontSize: '10px',
+                        color: getStatusColor(doc.status), 
+                        borderColor: getStatusColor(doc.status) === 'var(--mute)' ? 'var(--hairline-strong)' : getStatusColor(doc.status) + '35', 
+                        background: getStatusColor(doc.status) === 'var(--mute)' ? 'rgba(255,255,255,0.02)' : getStatusColor(doc.status) + '12' 
+                      }}>
                         {doc.status}
                       </span>
                     </div>

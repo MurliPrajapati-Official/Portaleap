@@ -12,13 +12,14 @@ import Terms from './pages/Terms';
 import AcceptableUse from './pages/AcceptableUse';
 import TrustCenter from './pages/TrustCenter';
 import NotFound from './pages/NotFound';
-import ResetPassword from './pages/ResetPassword';
 import Faq from './pages/Faq';
 import Contact from './pages/Contact';
 import Cookies from './pages/Cookies';
+import Features from './pages/Features';
+import HowItWorks from './pages/HowItWorks';
 import { supabase, OWNER_EMAIL } from './lib/supabase';
 import { db } from './lib/db';
-import { X, Mail, Lock, Eye, EyeOff, AlertCircle, CheckCircle2, Menu, LayoutDashboard, Info, Shield, ScrollText, CreditCard } from 'lucide-react';
+import { X, Mail, Lock, Eye, EyeOff, AlertCircle, CheckCircle2, Menu, LayoutDashboard, Info, Shield, ScrollText, CreditCard, Sparkles, Layers, HelpCircle, MessageSquare } from 'lucide-react';
 
 function Layout({ children }: { children: React.ReactNode }) {
   const [isLoggedIn, setIsLoggedIn] = useState(false);
@@ -130,13 +131,21 @@ function Layout({ children }: { children: React.ReactNode }) {
 
   // Dynamic SEO Page Title & Description Metadata updates
   useEffect(() => {
-    let title = "Portaleap | The Operating System For Client Work";
+    let title = "Portaleap — The Operating System For Client Work";
     let description = "Stop using 5 tools to manage 1 client. Onboard clients, collect information, sign agreements, track progress, and manage everything from one secure portal.";
 
     switch (location.pathname) {
       case '/':
-        title = "Portaleap | The Operating System For Client Work";
+        title = "Portaleap — The Operating System For Client Work";
         description = "Stop using 5 tools to manage 1 client. Onboard clients, collect information, sign agreements, track progress, and manage everything from one secure portal.";
+        break;
+      case '/features':
+        title = "Features — Portaleap Platform";
+        description = "Document builder, client portal, eSignature engine, project tracker — everything you need to manage client work in one platform.";
+        break;
+      case '/how-it-works':
+        title = "How It Works — Portaleap";
+        description = "Upload a PDF, place signature fields, send a secure link — your client signs in under 60 seconds. No account needed.";
         break;
       case '/dashboard':
         title = "Dashboard | Portaleap Workspace";
@@ -206,33 +215,6 @@ function Layout({ children }: { children: React.ReactNode }) {
     navigate('/');
   };
 
-
-
-  const handleForgotPassword = async () => {
-    if (!email) {
-      setAuthError('Please enter your email address first above, then click Forgot Password.');
-      return;
-    }
-    setAuthLoading(true);
-    setAuthError(null);
-    setAuthMessage(null);
-    try {
-      if (!supabase) {
-        setAuthMessage(`Mock reset link triggered for ${email}! Please check your mock inbox.`);
-        return;
-      }
-      const { error } = await supabase.auth.resetPasswordForEmail(email, {
-        redirectTo: window.location.origin + '/reset-password',
-      });
-      if (error) throw error;
-      setAuthMessage('Password reset email sent! Please check your inbox.');
-    } catch (err: any) {
-      console.error('Reset password error:', err);
-      setAuthError(err.message || 'Failed to send password reset email.');
-    } finally {
-      setAuthLoading(false);
-    }
-  };
 
   const handleAuthSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -333,8 +315,11 @@ function Layout({ children }: { children: React.ReactNode }) {
             </Link>
           </div>
           <div className="nav-center" id="nav-links">
+            <Link to="/features" className="nav-link">Features</Link>
+            <Link to="/how-it-works" className="nav-link">How it Works</Link>
             <Link to="/#pricing" className="nav-link">Pricing</Link>
-            <Link to="/about" className="nav-link">About</Link>
+            <Link to="/faq" className="nav-link">FAQ</Link>
+            <Link to="/contact" className="nav-link">Contact</Link>
             {isLoggedIn && (
               <Link to="/dashboard" className="nav-link">Dashboard</Link>
             )}
@@ -425,19 +410,27 @@ function Layout({ children }: { children: React.ReactNode }) {
         </div>
 
         <div className="mobile-drawer-nav">
+          {/* Product */}
+          <p className="caption font-semibold" style={{ padding: '12px 20px 4px', color: 'var(--mute)', fontSize: '10px', textTransform: 'uppercase', letterSpacing: '0.8px' }}>Product</p>
+          <Link to="/features" onClick={closeMobileMenu}><Layers size={16} /> Features</Link>
+          <Link to="/how-it-works" onClick={closeMobileMenu}><Sparkles size={16} /> How it Works</Link>
           <Link to="/#pricing" onClick={closeMobileMenu}><CreditCard size={16} /> Pricing</Link>
-          <Link to="/about" onClick={closeMobileMenu}><Info size={16} /> About Us</Link>
           {isLoggedIn && (
             <Link to="/dashboard" onClick={closeMobileMenu}><LayoutDashboard size={16} /> Dashboard</Link>
           )}
 
           <div className="mobile-drawer-divider" />
 
-          <Link to="/faq" onClick={closeMobileMenu}><Info size={16} /> FAQ</Link>
-          <Link to="/contact" onClick={closeMobileMenu}><Mail size={16} /> Contact Us</Link>
+          {/* Support */}
+          <p className="caption font-semibold" style={{ padding: '4px 20px 4px', color: 'var(--mute)', fontSize: '10px', textTransform: 'uppercase', letterSpacing: '0.8px' }}>Support</p>
+          <Link to="/faq" onClick={closeMobileMenu}><HelpCircle size={16} /> FAQ</Link>
+          <Link to="/contact" onClick={closeMobileMenu}><MessageSquare size={16} /> Contact Us</Link>
+          <Link to="/about" onClick={closeMobileMenu}><Info size={16} /> About Us</Link>
 
           <div className="mobile-drawer-divider" />
 
+          {/* Legal */}
+          <p className="caption font-semibold" style={{ padding: '4px 20px 4px', color: 'var(--mute)', fontSize: '10px', textTransform: 'uppercase', letterSpacing: '0.8px' }}>Legal</p>
           <Link to="/legal/privacy-policy" onClick={closeMobileMenu}><Shield size={16} /> Privacy Policy</Link>
           <Link to="/legal/terms-of-service" onClick={closeMobileMenu}><ScrollText size={16} /> Terms of Service</Link>
           <Link to="/legal/acceptable-use-policy" onClick={closeMobileMenu}><AlertCircle size={16} /> Acceptable Use</Link>
@@ -530,40 +523,45 @@ function Layout({ children }: { children: React.ReactNode }) {
       <footer className="footer">
         <div className="footer-grid">
           <div>
-            <p className="body-sm font-medium mb-md" style={{ color: 'var(--ink)' }}>Portaleap</p>
-            <p className="caption mute" style={{ lineHeight: '1.6', marginBottom: '12px' }}>
-              The Operating System for Client Work. Stop using 5 tools to manage 1 client. Secure onboarding and document portals.
+            <Link to="/" style={{ display: 'inline-block', marginBottom: '12px' }}>
+              <img src="/lib/logo.png" alt="Portaleap" style={{ maxWidth: '130px', height: 'auto', objectFit: 'contain' }} />
+            </Link>
+            <p className="caption mute" style={{ lineHeight: '1.6', marginBottom: '16px' }}>
+              The Operating System for Client Work. Consolidate onboarding, agreements, and deliverables into one professional workspace.
             </p>
             <p className="caption mute" style={{ fontSize: '11px' }}>
               Support: <strong style={{ color: 'var(--ink)' }}>portaleapofficial@gmail.com</strong>
             </p>
           </div>
           <div>
-            <p className="body-sm font-medium mb-md" style={{ color: 'var(--ink)' }}>Product</p>
-            <Link to="/#pricing" className="caption mute" style={{ display: 'block', marginBottom: '8px', textDecoration: 'none', color: 'var(--mute)' }}>Pricing</Link>
-            <Link to="/about" className="caption mute" style={{ display: 'block', marginBottom: '8px', textDecoration: 'none', color: 'var(--mute)' }}>About Us</Link>
-            <Link to="/faq" className="caption mute" style={{ display: 'block', marginBottom: '8px', textDecoration: 'none', color: 'var(--mute)' }}>FAQ</Link>
-            <Link to="/reset-password" className="caption mute" style={{ display: 'block', marginBottom: '8px', textDecoration: 'none', color: 'var(--mute)' }}>Password Reset</Link>
-            <Link to="/dashboard?tab=activity" className="caption mute" style={{ display: 'block', textDecoration: 'none', color: 'var(--mute)' }}>Activity Logs</Link>
+            <p className="body-sm font-semibold mb-md" style={{ color: 'var(--ink)' }}>Product</p>
+            <Link to="/features" className="caption mute" style={{ display: 'block', marginBottom: '8px', textDecoration: 'none', color: 'var(--mute)', transition: 'color 0.2s ease' }}>Features</Link>
+            <Link to="/how-it-works" className="caption mute" style={{ display: 'block', marginBottom: '8px', textDecoration: 'none', color: 'var(--mute)', transition: 'color 0.2s ease' }}>How It Works</Link>
+            <Link to="/#pricing" className="caption mute" style={{ display: 'block', marginBottom: '8px', textDecoration: 'none', color: 'var(--mute)', transition: 'color 0.2s ease' }}>Pricing</Link>
+            <Link to="/about" className="caption mute" style={{ display: 'block', marginBottom: '8px', textDecoration: 'none', color: 'var(--mute)', transition: 'color 0.2s ease' }}>About Us</Link>
+            <Link to="/dashboard" className="caption mute" style={{ display: 'block', textDecoration: 'none', color: 'var(--mute)', transition: 'color 0.2s ease' }}>Dashboard</Link>
           </div>
           <div>
-            <p className="body-sm font-medium mb-md" style={{ color: 'var(--ink)' }}>Trust & Safety</p>
-            <Link to="/legal/trust-center" className="caption mute" style={{ display: 'block', marginBottom: '8px', textDecoration: 'none', color: 'var(--mute)' }}>Trust Center</Link>
-            <a href="/legal/trust-center#signatures" className="caption mute" style={{ display: 'block', marginBottom: '8px', textDecoration: 'none', color: 'var(--mute)' }}>Email Verification</a>
-            <a href="/legal/acceptable-use-policy#uploads" className="caption mute" style={{ display: 'block', marginBottom: '8px', textDecoration: 'none', color: 'var(--mute)' }}>File Restrictions</a>
-            <Link to="/contact?subject=abuse" className="caption mute" style={{ display: 'block', marginBottom: '8px', textDecoration: 'none', color: 'var(--mute)' }}>Report Abuse</Link>
-            <Link to="/contact" className="caption mute" style={{ display: 'block', textDecoration: 'none', color: 'var(--mute)' }}>Contact Support</Link>
+            <p className="body-sm font-semibold mb-md" style={{ color: 'var(--ink)' }}>Support</p>
+            <Link to="/faq" className="caption mute" style={{ display: 'block', marginBottom: '8px', textDecoration: 'none', color: 'var(--mute)', transition: 'color 0.2s ease' }}>FAQ</Link>
+            <Link to="/contact" className="caption mute" style={{ display: 'block', marginBottom: '8px', textDecoration: 'none', color: 'var(--mute)', transition: 'color 0.2s ease' }}>Contact Us</Link>
+            <Link to="/legal/trust-center" className="caption mute" style={{ display: 'block', marginBottom: '8px', textDecoration: 'none', color: 'var(--mute)', transition: 'color 0.2s ease' }}>Trust Center</Link>
+            <Link to="/contact?subject=abuse" className="caption mute" style={{ display: 'block', textDecoration: 'none', color: 'var(--mute)', transition: 'color 0.2s ease' }}>Report Abuse</Link>
           </div>
           <div>
-            <p className="body-sm font-medium mb-md" style={{ color: 'var(--ink)' }}>Legal</p>
-            <Link to="/legal/privacy-policy" className="caption mute" style={{ display: 'block', marginBottom: '8px', textDecoration: 'none', color: 'var(--mute)' }}>Privacy Policy</Link>
-            <Link to="/legal/terms-of-service" className="caption mute" style={{ display: 'block', marginBottom: '8px', textDecoration: 'none', color: 'var(--mute)' }}>Terms of Service</Link>
-            <Link to="/legal/acceptable-use-policy" className="caption mute" style={{ display: 'block', marginBottom: '8px', textDecoration: 'none', color: 'var(--mute)' }}>Acceptable Use Policy</Link>
-            <Link to="/cookies" className="caption mute" style={{ display: 'block', textDecoration: 'none', color: 'var(--mute)' }}>Cookie Policy</Link>
+            <p className="body-sm font-semibold mb-md" style={{ color: 'var(--ink)' }}>Legal</p>
+            <Link to="/legal/privacy-policy" className="caption mute" style={{ display: 'block', marginBottom: '8px', textDecoration: 'none', color: 'var(--mute)', transition: 'color 0.2s ease' }}>Privacy Policy</Link>
+            <Link to="/legal/terms-of-service" className="caption mute" style={{ display: 'block', marginBottom: '8px', textDecoration: 'none', color: 'var(--mute)', transition: 'color 0.2s ease' }}>Terms of Service</Link>
+            <Link to="/legal/acceptable-use-policy" className="caption mute" style={{ display: 'block', marginBottom: '8px', textDecoration: 'none', color: 'var(--mute)', transition: 'color 0.2s ease' }}>Acceptable Use</Link>
+            <Link to="/cookies" className="caption mute" style={{ display: 'block', textDecoration: 'none', color: 'var(--mute)', transition: 'color 0.2s ease' }}>Cookie Policy</Link>
           </div>
         </div>
-        <div className="footer-bottom mt-xl" style={{ borderTop: '1px solid var(--divider-soft)', paddingTop: '24px' }}>
-          <p className="caption mute">© 2026 Portaleap Inc. All rights reserved.</p>
+        <div className="footer-bottom mt-xl" style={{ borderTop: '1px solid var(--divider-soft)', paddingTop: '24px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
+          <p className="caption mute">© {new Date().getFullYear()} Portaleap Inc. All rights reserved.</p>
+          <div style={{ display: 'flex', gap: '16px' }}>
+            <a href="https://twitter.com" target="_blank" rel="noopener noreferrer" className="caption mute" style={{ textDecoration: 'none', transition: 'color 0.2s ease' }}>𝕏</a>
+            <a href="https://linkedin.com" target="_blank" rel="noopener noreferrer" className="caption mute" style={{ textDecoration: 'none', transition: 'color 0.2s ease' }}>LinkedIn</a>
+          </div>
         </div>
       </footer>
 
@@ -646,16 +644,6 @@ function Layout({ children }: { children: React.ReactNode }) {
                   <label htmlFor="auth-password" className="caption mute font-medium" style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                     <Lock size={12} /> Password
                   </label>
-                  {authMode === 'signin' && (
-                    <button
-                      type="button"
-                      onClick={handleForgotPassword}
-                      style={{ background: 'none', border: 'none', color: 'var(--mute)', cursor: 'pointer', padding: 0, textDecoration: 'underline' }}
-                      className="caption font-medium"
-                    >
-                      Forgot password?
-                    </button>
-                  )}
                 </div>
                 <div style={{ position: 'relative' }}>
                   <input
@@ -749,6 +737,8 @@ function App() {
           <Route path="/view/:id" element={<Viewer />} />
           <Route path="/join" element={<Join />} />
           <Route path="/about" element={<About />} />
+          <Route path="/features" element={<Features />} />
+          <Route path="/how-it-works" element={<HowItWorks />} />
           
           {/* Legal routes */}
           <Route path="/legal/terms-of-service" element={<Terms />} />
@@ -763,7 +753,6 @@ function App() {
           <Route path="/faq" element={<Faq />} />
           <Route path="/contact" element={<Contact />} />
           <Route path="/cookies" element={<Cookies />} />
-          <Route path="/reset-password" element={<ResetPassword />} />
           <Route path="/404" element={<NotFound />} />
           <Route path="*" element={<NotFound />} />
         </Routes>

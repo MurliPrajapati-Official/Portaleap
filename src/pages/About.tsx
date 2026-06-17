@@ -13,8 +13,8 @@ export default function About() {
       <div className="hero-stripe" style={{ paddingBottom: '64px' }}>
         <div className="glow-blue"></div>
         <div className="hero-content">
-          <span className="badge-pill animate-slide-up" style={{ background: 'rgba(59, 158, 255, 0.1)', color: 'var(--accent-blue)', border: '1px solid rgba(59, 158, 255, 0.2)' }}>
-            Our Mission
+          <span className="section-eyebrow blue animate-slide-up">
+            <Sparkles size={10} /> Our Mission
           </span>
           <h1 className="display-xxl animate-slide-up delay-1" style={{ fontSize: 'clamp(32px, 5vw, 56px)' }}>
             Client work shouldn't<br />feel chaotic.
@@ -94,11 +94,59 @@ export default function About() {
         </div>
       </div>
 
+      {/* Journey Timeline + Stats */}
+      <div className="section-padding" style={{ paddingTop: '16px', paddingBottom: '32px' }}>
+        <div style={{ maxWidth: '1000px', margin: '0 auto' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '32px', marginBottom: '48px' }}>
+            {/* Timeline */}
+            <div>
+              <span className="section-eyebrow">Our Journey</span>
+              <div style={{ marginTop: '20px' }}>
+                <div className="timeline-item">
+                  <p className="body-sm font-semibold" style={{ color: 'var(--ink)', marginBottom: '2px' }}>Founded</p>
+                  <p className="caption mute">Started as a personal tool to manage freelance clients. Grew into a full platform.</p>
+                </div>
+                <div className="timeline-item">
+                  <p className="body-sm font-semibold" style={{ color: 'var(--ink)', marginBottom: '2px' }}>Beta Launch</p>
+                  <p className="caption mute">Invited 30 agencies to test the platform. 94% retention after first month.</p>
+                </div>
+                <div className="timeline-item">
+                  <p className="body-sm font-semibold" style={{ color: 'var(--ink)', marginBottom: '2px' }}>Public Launch</p>
+                  <p className="caption mute">Now serving agencies, freelancers, and consultants worldwide with document workflows.</p>
+                </div>
+              </div>
+            </div>
+            {/* Stats */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+              <span className="section-eyebrow orange">Key Metrics</span>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', marginTop: '8px' }}>
+                <div style={{ background: 'var(--surface-card)', border: '1px solid var(--hairline-strong)', borderRadius: 'var(--rounded-lg)', padding: '20px', textAlign: 'center' }}>
+                  <div style={{ fontSize: '28px', fontWeight: 700, color: 'var(--accent-orange)', letterSpacing: '-1px' }}>50+</div>
+                  <div className="caption mute" style={{ marginTop: '4px' }}>Agencies</div>
+                </div>
+                <div style={{ background: 'var(--surface-card)', border: '1px solid var(--hairline-strong)', borderRadius: 'var(--rounded-lg)', padding: '20px', textAlign: 'center' }}>
+                  <div style={{ fontSize: '28px', fontWeight: 700, color: 'var(--accent-blue)', letterSpacing: '-1px' }}>1,000+</div>
+                  <div className="caption mute" style={{ marginTop: '4px' }}>Docs Signed</div>
+                </div>
+                <div style={{ background: 'var(--surface-card)', border: '1px solid var(--hairline-strong)', borderRadius: 'var(--rounded-lg)', padding: '20px', textAlign: 'center' }}>
+                  <div style={{ fontSize: '28px', fontWeight: 700, color: 'var(--accent-green)', letterSpacing: '-1px' }}>60s</div>
+                  <div className="caption mute" style={{ marginTop: '4px' }}>Avg Sign Time</div>
+                </div>
+                <div style={{ background: 'var(--surface-card)', border: '1px solid var(--hairline-strong)', borderRadius: 'var(--rounded-lg)', padding: '20px', textAlign: 'center' }}>
+                  <div style={{ fontSize: '28px', fontWeight: 700, color: 'var(--accent-red)', letterSpacing: '-1px' }}>99.9%</div>
+                  <div className="caption mute" style={{ marginTop: '4px' }}>Uptime</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
       {/* The Problem Section */}
       <div className="section-padding" style={{ paddingTop: '32px' }}>
         <div style={{ maxWidth: '1000px', margin: '0 auto', textAlign: 'center' }}>
           <div style={{ marginBottom: '48px' }}>
-            <span className="badge-pill" style={{ background: 'rgba(255, 32, 71, 0.1)', color: 'var(--accent-red)', border: '1px solid rgba(255, 32, 71, 0.2)' }}>The Core Problem</span>
+            <span className="section-eyebrow red">The Core Problem</span>
             <h2 className="display-xl" style={{ fontSize: 'clamp(26px, 4vw, 42px)', marginBottom: '16px', lineHeight: '1.25' }}>
               "Businesses don't lose clients because of bad work. They lose them because their process feels unorganized."
             </h2>
@@ -112,7 +160,7 @@ export default function About() {
       {/* Values Section */}
       <div className="section-padding" style={{ paddingTop: '16px' }}>
         <div style={{ textAlign: 'center', marginBottom: '48px' }}>
-          <span className="badge-pill" style={{ background: 'rgba(255, 128, 31, 0.1)', color: 'var(--accent-orange)', border: '1px solid rgba(255, 128, 31, 0.2)' }}>Our Values</span>
+          <span className="section-eyebrow orange"><Sparkles size={10} /> Our Values</span>
           <h2 className="display-xl" style={{ fontSize: 'clamp(28px, 4vw, 48px)' }}>
             What drives us.
           </h2>

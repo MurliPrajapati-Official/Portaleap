@@ -1,47 +1,71 @@
-import { useNavigate } from 'react-router-dom';
-import { Home, ChevronLeft } from 'lucide-react';
+import { useNavigate, Link } from 'react-router-dom';
+import { Home, ChevronLeft, Search, Layers, CreditCard } from 'lucide-react';
 
 export default function NotFound() {
   const navigate = useNavigate();
 
   return (
     <section className="page-section active" style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '80vh', padding: '40px var(--xl)', position: 'relative', overflow: 'hidden' }}>
-      {/* Background glowing gradients */}
-      <div className="glow-blue" style={{ top: '25%', left: '50%', transform: 'translate(-50%, -50%)', width: '600px', height: '600px', background: 'radial-gradient(circle, rgba(255,255,255,0.03) 0%, rgba(255,255,255,0) 70%)', position: 'absolute', pointerEvents: 'none' }}></div>
+      {/* Background glow */}
+      <div className="glow-blue" style={{ top: '25%', left: '50%', transform: 'translate(-50%, -50%)', width: '600px', height: '600px', position: 'absolute', pointerEvents: 'none' }}></div>
       
-      <div className="modal-card" style={{ maxWidth: '440px', padding: '48px 40px', textAlign: 'center', zIndex: 2, background: 'rgba(8, 8, 10, 0.85)', backdropFilter: 'blur(20px)', border: '1px solid var(--hairline)', boxShadow: '0 30px 60px rgba(0,0,0,0.6)' }}>
+      <div className="modal-card" style={{ maxWidth: '480px', padding: '56px 40px', textAlign: 'center', zIndex: 2, background: 'rgba(8, 8, 10, 0.85)', backdropFilter: 'blur(20px)', border: '1px solid var(--hairline)', boxShadow: '0 30px 60px rgba(0,0,0,0.6)' }}>
         
-        {/* Sleek Alert Icon Container */}
-        <div style={{ background: 'rgba(255, 255, 255, 0.02)', width: '64px', height: '64px', borderRadius: '16px', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 24px', border: '1px solid var(--hairline)' }}>
-          <span style={{ fontSize: '28px' }}>🔍</span>
+        {/* Floating animated icon */}
+        <div style={{ background: 'rgba(59, 158, 255, 0.06)', width: '80px', height: '80px', borderRadius: '20px', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 28px', border: '1px solid rgba(59, 158, 255, 0.15)', animation: 'float 3s ease-in-out infinite', color: 'var(--accent-blue)' }}>
+          <Search size={32} />
         </div>
 
-        {/* Dynamic Headings */}
-        <h1 className="heading-md" style={{ marginBottom: '12px', fontSize: '28px', letterSpacing: '-0.5px', color: 'var(--ink)' }}>
-          404: Page Not Found
+        {/* Copy with personality */}
+        <h1 className="heading-md" style={{ marginBottom: '8px', fontSize: '32px', letterSpacing: '-0.5px', color: 'var(--ink)' }}>
+          404
         </h1>
-        
-        <p className="body-sm mute" style={{ marginBottom: '32px', lineHeight: '1.6', fontSize: '13px' }}>
-          The page you are looking for does not exist, has been removed, or has been relocated.
+        <p className="body-md font-semibold" style={{ color: 'var(--ink)', marginBottom: '8px' }}>
+          This portal doesn't exist... yet.
+        </p>
+        <p className="body-sm mute" style={{ marginBottom: '36px', lineHeight: '1.65' }}>
+          The page you're looking for may have been moved, deleted, or never existed. Let's get you back on track.
         </p>
 
-        {/* Action Buttons */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+        {/* Primary actions */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', marginBottom: '28px' }}>
           <button 
             className="button-primary w-full" 
             onClick={() => navigate('/')}
-            style={{ height: '42px', gap: '8px' }}
+            style={{ height: '44px', gap: '8px' }}
           >
-            <Home size={15} /> Return to Homepage
+            <Home size={16} /> Return to Homepage
           </button>
           
           <button 
             className="button-outline w-full" 
             onClick={() => navigate(-1)}
-            style={{ height: '42px', gap: '8px' }}
+            style={{ height: '44px', gap: '8px' }}
           >
-            <ChevronLeft size={15} /> Go Back
+            <ChevronLeft size={16} /> Go Back
           </button>
+        </div>
+
+        {/* Suggestion links */}
+        <div style={{ borderTop: '1px solid var(--hairline)', paddingTop: '20px' }}>
+          <p className="caption mute" style={{ marginBottom: '12px' }}>Maybe you were looking for:</p>
+          <div style={{ display: 'flex', gap: '8px', justifyContent: 'center', flexWrap: 'wrap' }}>
+            <Link to="/features" style={{ textDecoration: 'none' }}>
+              <span className="section-eyebrow blue" style={{ marginBottom: 0, cursor: 'pointer' }}>
+                <Layers size={10} /> Features
+              </span>
+            </Link>
+            <Link to="/#pricing" style={{ textDecoration: 'none' }}>
+              <span className="section-eyebrow orange" style={{ marginBottom: 0, cursor: 'pointer' }}>
+                <CreditCard size={10} /> Pricing
+              </span>
+            </Link>
+            <Link to="/dashboard" style={{ textDecoration: 'none' }}>
+              <span className="section-eyebrow green" style={{ marginBottom: 0, cursor: 'pointer' }}>
+                Dashboard
+              </span>
+            </Link>
+          </div>
         </div>
       </div>
     </section>

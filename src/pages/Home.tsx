@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { CreditCard, Shield, Sparkles, CheckCircle2, X, Lock, Zap, ChevronDown, Users, AlertCircle } from 'lucide-react';
+import { CreditCard, Shield, Sparkles, CheckCircle2, X, Lock, Zap, ChevronDown, Users, AlertCircle, ArrowRight } from 'lucide-react';
 
 import { db } from '../lib/db';
 import { OWNER_EMAIL, UPI_ID } from '../lib/supabase';
@@ -373,22 +373,17 @@ export default function Home() {
       <div className="hero-stripe" style={{ paddingBottom: '24px' }}>
         <div className="glow-red"></div>
         <div className="hero-content">
-          <span className="badge-pill animate-slide-up">v1.0 Now Live</span>
+          <span className="section-eyebrow orange animate-slide-up"><Sparkles size={10} /> Trusted by 50+ Agencies</span>
           <h1 className="display-xxl animate-slide-up delay-1" style={{ fontSize: 'clamp(38px, 6vw, 64px)', lineHeight: 1.1 }}>Stop using 5 tools<br />to manage 1 client.</h1>
           <p className="subtitle animate-slide-up delay-2" style={{ maxWidth: '640px', margin: '20px auto 0', lineHeight: 1.5 }}>
             Onboard clients, collect information, sign agreements, track progress, and manage everything from one secure portal.
           </p>
           <div className="hero-actions animate-slide-up delay-3">
-            <button className="button-primary" onClick={() => navigate('/dashboard')}>
-              Start building portals
+            <button className="button-primary" onClick={() => navigate('/dashboard')} style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              Start Free — No Credit Card
             </button>
-            <button className="button-ghost" onClick={() => {
-              const element = document.getElementById('pillars');
-              if (element) {
-                element.scrollIntoView({ behavior: 'smooth', block: 'start' });
-              }
-            }}>
-              Explore portal pillars
+            <button className="button-ghost" onClick={() => navigate('/how-it-works')}>
+              See How It Works
             </button>
           </div>
         </div>
@@ -866,10 +861,24 @@ export default function Home() {
         </div>
       </div>
 
+      {/* Social Proof Ticker */}
+      <div style={{ maxWidth: '1200px', margin: '0 auto', padding: '24px var(--xl) 48px' }}>
+        <div className="logo-ticker-wrapper">
+          <div className="logo-ticker">
+            {['Nexus Design Co.', 'Apex Consulting', 'BlueWave Studios', 'Cedar Strategy', 'Prism Agency', 'Vertex Media', 'Nova Collective', 'Atlas Partners', 'Nexus Design Co.', 'Apex Consulting', 'BlueWave Studios', 'Cedar Strategy', 'Prism Agency', 'Vertex Media', 'Nova Collective', 'Atlas Partners'].map((name, i) => (
+              <span key={i} className="logo-ticker-item">
+                <span style={{ width: '24px', height: '24px', borderRadius: '6px', background: 'rgba(255,255,255,0.04)', border: '1px solid var(--hairline)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '10px', fontWeight: 700 }}>{name.charAt(0)}</span>
+                {name}
+              </span>
+            ))}
+          </div>
+        </div>
+      </div>
+
       {/* Old Way vs New Way */}
       <div className="section-padding" style={{ position: 'relative', overflow: 'hidden' }}>
         <div style={{ maxWidth: '1200px', margin: '0 auto', textAlign: 'center', zIndex: 2, position: 'relative' }}>
-          <span className="badge-pill" style={{ background: 'rgba(255, 32, 71, 0.1)', color: 'var(--accent-red)', border: '1px solid rgba(255, 32, 71, 0.2)' }}>The Reality</span>
+          <span className="section-eyebrow red">The Reality</span>
           <h2 className="display-xl" style={{ marginBottom: '16px' }}>Old Way vs. New Way</h2>
           <p className="subtitle mute" style={{ maxWidth: '560px', margin: '0 auto 48px' }}>
             Managing client work shouldn't mean switching between 5 different tools.
@@ -969,7 +978,7 @@ export default function Home() {
       {/* Four Pillars */}
       <div id="pillars" className="section-padding" style={{ position: 'relative' }}>
         <div style={{ textAlign: 'center', marginBottom: '64px', position: 'relative', zIndex: 2 }}>
-          <span className="badge-pill" style={{ background: 'rgba(59, 158, 255, 0.1)', color: 'var(--accent-blue)', border: '1px solid rgba(59, 158, 255, 0.2)' }}>The Four Pillars</span>
+          <span className="section-eyebrow blue">The Four Pillars</span>
           <h2 className="display-xl" style={{ marginBottom: '16px' }}>How We Simplify Your Client Work</h2>
           <p className="subtitle mute" style={{ maxWidth: '560px', margin: '0 auto' }}>
             From first interaction to final sign-off, stay aligned inside a single workspace.
@@ -1039,7 +1048,7 @@ export default function Home() {
       <div className="section-padding" style={{ position: 'relative', textAlign: 'center' }}>
         <div className="glow-orange" style={{ top: '-10%', opacity: 0.3 }}></div>
         <div style={{ position: 'relative', zIndex: 2 }}>
-          <span className="badge-pill">Target Audience</span>
+          <span className="section-eyebrow orange">Who We Serve</span>
           <h2 className="display-xl" style={{ marginBottom: '16px' }}>Built for professional services.</h2>
           <p className="subtitle mute" style={{ maxWidth: '560px', margin: '0 auto 48px' }}>
             Portaleap keeps you and your clients organized.
@@ -1075,12 +1084,41 @@ export default function Home() {
         </div>
       </div>
 
+      {/* Testimonials */}
+      <div className="section-padding" style={{ textAlign: 'center' }}>
+        <span className="section-eyebrow green"><CheckCircle2 size={10} /> What Agencies Say</span>
+        <h2 className="display-xl" style={{ marginBottom: '16px' }}>Loved by agencies worldwide.</h2>
+        <p className="subtitle mute" style={{ maxWidth: '560px', margin: '0 auto 48px' }}>
+          See why teams trust Portaleap to manage their client relationships.
+        </p>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '20px', maxWidth: '1100px', margin: '0 auto' }}>
+          {[
+            { name: 'Sarah Jennings', role: 'Agency Owner, Nexus Design', quote: 'We replaced DocuSign, Google Forms, and Notion with one tool. Client onboarding went from 3 days to 15 minutes.', color: 'linear-gradient(135deg, var(--accent-orange), #ff5e3a)' },
+            { name: 'Michael Torres', role: 'Operations Lead, Cedar Strategy', quote: 'The white-labeling is a game changer. Our clients think we built a custom portal. The audit trail gives us complete peace of mind.', color: 'linear-gradient(135deg, var(--accent-blue), #0066ff)' },
+            { name: 'Priya Sharma', role: 'Freelance Consultant', quote: 'I look 10x more professional now. Clients sign agreements in minutes, not days. The free plan was enough to get started.', color: 'linear-gradient(135deg, var(--accent-green), #00cc77)' }
+          ].map((t, i) => (
+            <div key={i} className="testimonial-card" style={{ textAlign: 'left' }}>
+              <p className="body-sm" style={{ color: 'var(--body)', lineHeight: '1.65', marginBottom: '20px', minHeight: '80px' }}>
+                "{t.quote}"
+              </p>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '12px', borderTop: '1px solid var(--hairline)', paddingTop: '16px' }}>
+                <div className="testimonial-avatar" style={{ background: t.color }}>{t.name.charAt(0)}</div>
+                <div>
+                  <p className="body-sm font-semibold" style={{ margin: 0, color: 'var(--ink)' }}>{t.name}</p>
+                  <p className="caption mute" style={{ margin: 0 }}>{t.role}</p>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+
       {/* PRD Subscription Pricing Grid */}
       <div id="pricing" className="section-padding" style={{ paddingTop: '48px', paddingBottom: '96px', position: 'relative' }}>
         <div className="glow-orange" style={{ top: '30%', width: '600px', height: '600px', pointerEvents: 'none' }}></div>
 
         <div style={{ textAlign: 'center', marginBottom: '40px', position: 'relative', zIndex: 2 }}>
-          <span className="badge-pill" style={{ margin: '0 0 16px 0', background: 'rgba(59, 158, 255, 0.1)', color: 'var(--accent-blue)', border: '1px solid rgba(59, 158, 255, 0.2)' }}>Plans & Pricing</span>
+          <span className="section-eyebrow blue"><CreditCard size={10} /> Plans & Pricing</span>
           <h2 className="display-xl" style={{ marginBottom: '16px' }}>Simple, transparent pricing.</h2>
           <p className="subtitle mute section-subtitle" style={{ maxWidth: '600px', margin: '0 auto' }}>
             Choose the plan that fits your business scale. No hidden fees or complex contracts.
@@ -1266,7 +1304,7 @@ export default function Home() {
             pointerEvents: 'none'
           }} />
           <div style={{ position: 'relative', zIndex: 2 }}>
-            <span className="badge-pill" style={{ background: 'rgba(255, 128, 31, 0.1)', color: 'var(--accent-orange)', border: '1px solid rgba(255, 128, 31, 0.2)' }}>Get Started</span>
+            <span className="section-eyebrow orange"><Sparkles size={10} /> Get Started</span>
             <h2 className="display-xl" style={{ fontSize: 'clamp(28px, 4vw, 42px)', marginBottom: '16px', color: 'var(--ink)' }}>
               From first agreement to final delivery. One Portal.
             </h2>
@@ -1274,8 +1312,8 @@ export default function Home() {
               Stop switching between email, spreadsheets, and folders. Give your clients a professional workspace they will love.
             </p>
             <div style={{ display: 'flex', gap: '12px', justifyContent: 'center', flexWrap: 'wrap' }}>
-              <button className="button-primary" onClick={() => navigate('/dashboard')}>
-                Start building portals
+              <button className="button-primary" onClick={() => navigate('/dashboard')} style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                Start Free — No Credit Card <ArrowRight size={16} />
               </button>
               <button className="button-ghost" onClick={() => {
                 const element = document.getElementById('pricing');
@@ -1293,7 +1331,7 @@ export default function Home() {
       {/* ============ FAQ ACCORDION ============ */}
       <div className="section-padding" style={{ paddingBottom: '96px', position: 'relative' }}>
         <div style={{ textAlign: 'center', marginBottom: '48px', position: 'relative', zIndex: 2 }}>
-          <span className="badge-pill" style={{ background: 'rgba(59, 158, 255, 0.1)', color: 'var(--accent-blue)', border: '1px solid rgba(59, 158, 255, 0.2)' }}>FAQ</span>
+          <span className="section-eyebrow blue">FAQ</span>
           <h2 className="display-xl" style={{ marginBottom: '16px' }}>Frequently asked questions.</h2>
           <p className="subtitle mute section-subtitle" style={{ maxWidth: '480px', margin: '0 auto' }}>
             Everything you need to know before getting started.

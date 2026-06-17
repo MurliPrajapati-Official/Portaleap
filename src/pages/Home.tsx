@@ -332,18 +332,23 @@ export default function Home() {
 
     if (isOwner) {
       return (
-        <button
-          className={isPrimary ? "button-primary w-full" : "button-outline w-full"}
-          onClick={() => handleSelectPlan(planName, priceStr)}
-          style={{
-            height: '40px',
-            marginTop: '16px',
-            background: isPrimary ? 'var(--accent-orange)' : undefined,
-            color: isPrimary ? 'black' : undefined
-          }}
-        >
-          Activate {planName} (Free for Owner)
-        </button>
+        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', width: '100%' }}>
+          <button
+            className={isPrimary ? "button-primary w-full" : "button-outline w-full"}
+            onClick={() => handleSelectPlan(planName, priceStr)}
+            style={{
+              height: '40px',
+              marginTop: '16px',
+              background: isPrimary ? 'var(--accent-orange)' : undefined,
+              color: isPrimary ? 'black' : undefined
+            }}
+          >
+            Activate Plan
+          </button>
+          <span style={{ display: 'block', fontSize: '10px', color: 'var(--accent-orange)', marginTop: '6px', fontWeight: 600 }}>
+            👑 Owner Bypass
+          </span>
+        </div>
       );
     }
 
@@ -389,7 +394,7 @@ export default function Home() {
         </div>
 
         {/* Interactive App Dashboard Simulator */}
-        <div style={{ maxWidth: '960px', margin: '48px auto 0', position: 'relative', zIndex: 10, overflow: 'hidden' }}>
+        <div style={{ maxWidth: '1200px', margin: '48px auto 0', position: 'relative', zIndex: 10, overflow: 'hidden' }}>
           {/* Glow behind the simulator */}
           <div style={{ position: 'absolute', inset: '-30px', background: 'radial-gradient(circle, rgba(255, 128, 31, 0.06) 0%, transparent 75%)', filter: 'blur(40px)', zIndex: -1, pointerEvents: 'none' }} />
           
@@ -863,7 +868,7 @@ export default function Home() {
 
       {/* Old Way vs New Way */}
       <div className="section-padding" style={{ position: 'relative', overflow: 'hidden' }}>
-        <div style={{ maxWidth: '960px', margin: '0 auto', textAlign: 'center', zIndex: 2, position: 'relative' }}>
+        <div style={{ maxWidth: '1200px', margin: '0 auto', textAlign: 'center', zIndex: 2, position: 'relative' }}>
           <span className="badge-pill" style={{ background: 'rgba(255, 32, 71, 0.1)', color: 'var(--accent-red)', border: '1px solid rgba(255, 32, 71, 0.2)' }}>The Reality</span>
           <h2 className="display-xl" style={{ marginBottom: '16px' }}>Old Way vs. New Way</h2>
           <p className="subtitle mute" style={{ maxWidth: '560px', margin: '0 auto 48px' }}>
@@ -971,7 +976,7 @@ export default function Home() {
           </p>
         </div>
 
-        <div className="feature-grid" style={{ maxWidth: '960px', margin: '0 auto', zIndex: 2, position: 'relative' }}>
+        <div className="feature-grid" style={{ maxWidth: '1200px', margin: '0 auto', zIndex: 2, position: 'relative' }}>
           {[
             { 
               step: '01', 
@@ -1040,7 +1045,7 @@ export default function Home() {
             Portaleap keeps you and your clients organized.
           </p>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '20px', maxWidth: '960px', margin: '0 auto' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '20px', maxWidth: '1200px', margin: '0 auto' }}>
             {[
               { label: 'Digital Agencies', desc: 'Manage dozens of accounts under whitelabeled client portals.', emoji: '🏢' },
               { label: 'Freelancers', desc: 'Look highly professional from project proposal to final delivery.', emoji: '💻' },
@@ -1117,7 +1122,7 @@ export default function Home() {
           </span>
         </div>
 
-        <div className="feature-grid" style={{ zIndex: 2, maxWidth: '960px', margin: '0 auto' }}>
+        <div className="feature-grid" style={{ zIndex: 2, maxWidth: '1200px', margin: '0 auto' }}>
           {/* Free Plan */}
           <div className="feature-card" style={{ display: 'flex', flexDirection: 'column', height: '100%', justifyContent: 'space-between', background: 'rgba(10, 10, 12, 0.5)', backdropFilter: 'blur(10px)' }}>
             <div>

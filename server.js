@@ -11,7 +11,8 @@ import helmet from 'helmet';
 import { z } from 'zod';
 import crypto from 'crypto';
 import { createClient } from '@supabase/supabase-js';
-
+import { S3Client, PutObjectCommand, GetObjectCommand } from '@aws-sdk/client-s3';
+import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
@@ -311,8 +312,34 @@ app.post('/api/upload-pdf', uploadRateLimiter, authMiddleware, sizeLimitMiddlewa
 
       const secureFilename = `${crypto.randomUUID()}.pdf`;
 
-      // If Supabase keys are configured, create signed upload URL in Supabase
-      if (supabaseUrl && supabaseServiceKey) {
+      // If R2 keys are configured, create signed upload URL in R2
+      if (process.env.R2_ACCOUNT_ID && process.env.R2_ACCESS_KEY_ID && process.env.R2_SECRET_ACCESS_KEY && process.env.R2_BUCKET_NAME) {
+        const s3Client = new S3Client({
+          region: 'auto',
+          endpoint: `https://${process.env.R2_ACCOUNT_ID}.r2.cloudflarestorage.com`,
+          credentials: {
+            accessKeyId: process.env.R2_ACCESS_KEY_ID,
+            secretAccessKey: process.env.R2_SECRET_ACCESS_KEY,
+          },
+        });
+
+        const command = new PutObjectCommand({
+          Bucket: process.env.R2_BUCKET_NAME,
+          Key: secureFilename,
+          ContentType: 'application/pdf',
+        });
+
+        const signedUrl = await getSignedUrl(s3Client, command, { expiresIn: 3600 });
+        const r2Url = `R2://${secureFilename}`;
+        
+        console.log(`[Express Upload Signed URL Success] Generated R2 presigned URL for: ${secureFilename}`);
+        return res.json({ 
+          success: true, 
+          signedUrl: signedUrl, 
+          file_url: r2Url, 
+          filename: secureFilename 
+        });
+      } else if (supabaseUrl && supabaseServiceKey) {
         const supabase = createClient(supabaseUrl, supabaseServiceKey, {
           auth: { persistSession: false, autoRefreshToken: false }
         });
@@ -470,6 +497,30 @@ app.get('/api/documents/signed-url', apiRateLimiter, async (req, res) => {
   
   if (!isAuthorized) {
     return res.status(401).json({ error: 'Unauthorized' });
+  }
+
+  if (process.env.R2_ACCOUNT_ID && process.env.R2_ACCESS_KEY_ID && process.env.R2_SECRET_ACCESS_KEY && process.env.R2_BUCKET_NAME) {
+    try {
+      const s3Client = new S3Client({
+        region: 'auto',
+        endpoint: `https://${process.env.R2_ACCOUNT_ID}.r2.cloudflarestorage.com`,
+        credentials: {
+          accessKeyId: process.env.R2_ACCESS_KEY_ID,
+          secretAccessKey: process.env.R2_SECRET_ACCESS_KEY,
+        },
+      });
+
+      const command = new GetObjectCommand({
+        Bucket: process.env.R2_BUCKET_NAME,
+        Key: filePath,
+      });
+
+      const signedUrl = await getSignedUrl(s3Client, command, { expiresIn: 3600 });
+      return res.json({ signedUrl: signedUrl });
+    } catch (err) {
+      console.error('[Express R2 Signed URL Error]', err);
+      return res.status(500).json({ error: 'Failed to generate secure URL.' });
+    }
   }
   
   console.log(`[Signed URL Requested] Resolving proxy URL for: ${filePath}`);

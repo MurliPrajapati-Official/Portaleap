@@ -9,3 +9,7 @@ VITE_SUPABASE_URL = "https://elklkhcvokdlsfrryumw.supabase.co"
 # Secure credentials should be configured as secrets on your Cloudflare dashboard, or run:
 # npx wrangler secret put SUPABASE_SERVICE_ROLE_KEY
 # npx wrangler secret put RESEND_API_KEY
+# npx wrangler secret put R2_ACCOUNT_ID
+# npx wrangler secret put R2_ACCESS_KEY_ID
+# npx wrangler secret put R2_SECRET_ACCESS_KEY
+# npx wrangler secret put R2_BUCKET_NAME

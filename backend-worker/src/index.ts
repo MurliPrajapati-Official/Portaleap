@@ -2,6 +2,8 @@ import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import { secureHeaders } from 'hono/secure-headers';
 import { createClient } from '@supabase/supabase-js';
+import { S3Client, PutObjectCommand, GetObjectCommand } from '@aws-sdk/client-s3';
+import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 
 type Bindings = {
   VITE_SUPABASE_URL: string;
@@ -10,6 +12,10 @@ type Bindings = {
   SENDER_EMAIL?: string;
   ALLOWED_ORIGIN?: string;
   RATE_LIMIT_KV?: any;
+  R2_ACCOUNT_ID?: string;
+  R2_ACCESS_KEY_ID?: string;
+  R2_SECRET_ACCESS_KEY?: string;
+  R2_BUCKET_NAME?: string;
 };
 
 type Variables = {
@@ -259,7 +265,33 @@ app.post('/api/upload-pdf', workerRateLimiter(5, 60 * 1000), authMiddleware, asy
     // Rule 8: Rename uploaded files to a secure random UUID immediately
     const secureFilename = `${crypto.randomUUID()}.pdf`;
 
-    if (supabaseUrl && supabaseServiceKey) {
+    if (c.env.R2_ACCOUNT_ID && c.env.R2_ACCESS_KEY_ID && c.env.R2_SECRET_ACCESS_KEY && c.env.R2_BUCKET_NAME) {
+      const s3Client = new S3Client({
+        region: 'auto',
+        endpoint: `https://${c.env.R2_ACCOUNT_ID}.r2.cloudflarestorage.com`,
+        credentials: {
+          accessKeyId: c.env.R2_ACCESS_KEY_ID,
+          secretAccessKey: c.env.R2_SECRET_ACCESS_KEY,
+        },
+      });
+
+      const command = new PutObjectCommand({
+        Bucket: c.env.R2_BUCKET_NAME,
+        Key: secureFilename,
+        ContentType: 'application/pdf',
+      });
+
+      const signedUrl = await getSignedUrl(s3Client, command, { expiresIn: 3600 });
+      const r2Url = `R2://${secureFilename}`;
+      
+      console.log(`[Worker Upload Signed URL Success] Generated R2 presigned URL for: ${secureFilename}`);
+      return c.json({ 
+        success: true, 
+        signedUrl: signedUrl, 
+        file_url: r2Url, 
+        filename: secureFilename 
+      });
+    } else if (supabaseUrl && supabaseServiceKey) {
       const supabase = createClient(supabaseUrl, supabaseServiceKey);
       
       const { data, error } = await supabase.storage.from('documents').createSignedUploadUrl(secureFilename);
@@ -450,12 +482,31 @@ app.get('/api/documents/signed-url', workerRateLimiter(60, 60 * 1000), async (c)
     }
 
     try {
-      const { data, error } = await supabase.storage.from('documents').createSignedUrl(filePath, 3600); // Valid for 1 hour
-      if (error) {
-        console.error('[Worker Supabase Signed URL Error]', error);
-        return c.json({ error: 'Failed to generate secure URL.' }, 500);
+      if (c.env.R2_ACCOUNT_ID && c.env.R2_ACCESS_KEY_ID && c.env.R2_SECRET_ACCESS_KEY && c.env.R2_BUCKET_NAME) {
+        const s3Client = new S3Client({
+          region: 'auto',
+          endpoint: `https://${c.env.R2_ACCOUNT_ID}.r2.cloudflarestorage.com`,
+          credentials: {
+            accessKeyId: c.env.R2_ACCESS_KEY_ID,
+            secretAccessKey: c.env.R2_SECRET_ACCESS_KEY,
+          },
+        });
+
+        const command = new GetObjectCommand({
+          Bucket: c.env.R2_BUCKET_NAME,
+          Key: filePath,
+        });
+
+        const signedUrl = await getSignedUrl(s3Client, command, { expiresIn: 3600 });
+        return c.json({ signedUrl: signedUrl });
+      } else {
+        const { data, error } = await supabase.storage.from('documents').createSignedUrl(filePath, 3600); // Valid for 1 hour
+        if (error) {
+          console.error('[Worker Supabase Signed URL Error]', error);
+          return c.json({ error: 'Failed to generate secure URL.' }, 500);
+        }
+        return c.json({ signedUrl: data.signedUrl });
       }
-      return c.json({ signedUrl: data.signedUrl });
     } catch (err: any) {
       console.error('[Worker Signed URL Caught Error]', err);
       return c.json({ error: 'Signed URL retrieval failed.' }, 500);

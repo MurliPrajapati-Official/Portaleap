@@ -89,6 +89,16 @@ function Layout({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
+    const hash = window.location.hash;
+    if (hash.includes('error_code=otp_expired')) {
+      setAuthError('Your reset link has expired or was already used. Please request a new one.');
+      setShowAuthModal(true);
+      setAuthMode('forgot_password');
+      window.history.replaceState(null, '', window.location.pathname + window.location.search);
+    }
+  }, []);
+
+  useEffect(() => {
     const updateActivePlan = async () => {
       try {
         const user = await db.getUser();
@@ -272,8 +282,19 @@ function Layout({ children }: { children: React.ReactNode }) {
         const { data, error } = await supabase.auth.signUp({
           email,
           password,
+          options: {
+            emailRedirectTo: window.location.origin + '/dashboard'
+          }
         });
         if (error) throw error;
+
+        // Supabase returns an empty identities array when signing up with an existing email
+        // to prevent email enumeration by default. We catch this to give a better UX.
+        if (data?.user && data.user.identities && data.user.identities.length === 0) {
+          setAuthError('This email is already registered. Please sign in or reset your password.');
+          setAuthLoading(false);
+          return;
+        }
 
         if (data.session) {
           setAuthMessage('Account created and logged in successfully!');

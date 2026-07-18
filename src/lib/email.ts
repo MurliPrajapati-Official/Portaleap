@@ -1,6 +1,9 @@
-import { supabase, OWNER_EMAIL } from './supabase';
+import { supabase } from './supabase';
 
-const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || 'http://localhost:3001';
+if (!import.meta.env.VITE_BACKEND_URL) {
+  console.error('CRITICAL: VITE_BACKEND_URL is missing!');
+}
+const BACKEND_URL = import.meta.env.VITE_BACKEND_URL;
 
 export interface EmailEventDetail {
   to: string;
@@ -18,13 +21,8 @@ export const emailService = {
     window.dispatchEvent(event);
 
     let token = null;
-    if (supabase) {
-      const { data: { session } } = await supabase.auth.getSession();
-      token = session?.access_token;
-    } else {
-      const mockUserEmail = localStorage.getItem('mock_user_email') || OWNER_EMAIL;
-      token = `mock_token:${mockUserEmail}`;
-    }
+    const { data: { session } } = await supabase.auth.getSession();
+    token = session?.access_token;
 
     try {
       const response = await fetch(`${BACKEND_URL}/api/send-email`, {

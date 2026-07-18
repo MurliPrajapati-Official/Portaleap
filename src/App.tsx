@@ -61,16 +61,9 @@ function Layout({ children }: { children: React.ReactNode }) {
 
     window.addEventListener('plan-updated', handlePlanUpdate);
 
-    if (!supabase) {
-      const stored = localStorage.getItem('mock_is_logged_in');
-      if (stored === 'true') {
-        setIsLoggedIn(true);
-        setUserEmail(localStorage.getItem('mock_user_email') || OWNER_EMAIL);
-      }
-      return () => {
-        window.removeEventListener('plan-updated', handlePlanUpdate);
-      };
-    }
+    return () => {
+      window.removeEventListener('plan-updated', handlePlanUpdate);
+    };
 
     supabase.auth.getSession().then(({ data: { session } }) => {
       const nextLoggedIn = !!session;
@@ -206,11 +199,6 @@ function Layout({ children }: { children: React.ReactNode }) {
   const handleLogout = async () => {
     if (supabase) {
       await supabase.auth.signOut();
-    } else {
-      localStorage.removeItem('mock_is_logged_in');
-      localStorage.removeItem('mock_user_email');
-      setIsLoggedIn(false);
-      setUserEmail(null);
     }
     navigate('/');
   };
@@ -235,20 +223,34 @@ function Layout({ children }: { children: React.ReactNode }) {
     }
 
     try {
-      if (!supabase) {
-        // Mock auth
-        localStorage.setItem('mock_is_logged_in', 'true');
-        localStorage.setItem('mock_user_email', email);
-        setIsLoggedIn(true);
-        setUserEmail(email);
-        setAuthMessage(authMode === 'signup' ? 'Account created successfully! (Mock Auth)' : 'Logged in successfully! (Mock Auth)');
-        setTimeout(() => {
-          setShowAuthModal(false);
-          setEmail('');
-          setPassword('');
-          navigate('/dashboard');
-        }, 1200);
-        return;
+      if (authMode === 'signup') {
+        // Strict Password Validation
+        const minLength = 8;
+        const hasUpper = /[A-Z]/.test(password);
+        const hasLower = /[a-z]/.test(password);
+        const hasNumber = /[0-9]/.test(password);
+        const hasSpecial = /[!@#$%^&*(),.?":{}|<>]/.test(password);
+
+        if (password.length < minLength) {
+          setAuthError('Password must be at least 8 characters long.');
+          setAuthLoading(false);
+          return;
+        }
+        if (!hasUpper || !hasLower) {
+          setAuthError('Password must contain both uppercase and lowercase letters.');
+          setAuthLoading(false);
+          return;
+        }
+        if (!hasNumber) {
+          setAuthError('Password must contain at least one number.');
+          setAuthLoading(false);
+          return;
+        }
+        if (!hasSpecial) {
+          setAuthError('Password must contain at least one special character.');
+          setAuthLoading(false);
+          return;
+        }
       }
 
       if (authMode === 'signup') {
@@ -668,6 +670,11 @@ function Layout({ children }: { children: React.ReactNode }) {
                     {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
                   </button>
                 </div>
+                {authMode === 'signup' && (
+                  <span className="caption mute" style={{ fontSize: '11px', marginTop: '4px' }}>
+                    Must be 8+ characters with an uppercase, lowercase, number, and special character.
+                  </span>
+                )}
               </div>
 
               <div style={{ display: 'flex', alignItems: 'flex-start', gap: '10px', marginTop: '4px' }}>

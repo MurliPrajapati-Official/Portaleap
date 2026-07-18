@@ -107,14 +107,7 @@ const authMiddleware = async (req, res, next) => {
       return res.status(401).json({ error: 'Unauthorized: Authentication service failed' });
     }
   } else {
-    // Local mock auth fallback
-    if (token.startsWith('mock_token:')) {
-      const email = token.split(':')[1] || 'mock-user@example.com';
-      req.user = { id: 'u_mock', email: email };
-      req.userPlan = req.headers['x-user-plan'] || 'Free';
-    } else {
-      return res.status(401).json({ error: 'Unauthorized: Invalid mock token format' });
-    }
+    return res.status(500).json({ error: 'Server misconfigured: Authentication service unavailable' });
   }
   next();
 };
@@ -144,12 +137,12 @@ app.use(helmet({
 app.disable('x-powered-by');
 
 // 2. Strict CORS Configuration (No Wildcards in Production)
-const allowedOrigin = process.env.ALLOWED_ORIGIN || 'http://localhost:5173';
+const allowedOrigin = process.env.ALLOWED_ORIGIN;
 app.use(cors({
   origin: (origin, callback) => {
     // Allow requests with no origin (like mobile apps, curl, or local server-to-server)
     if (!origin) return callback(null, true);
-    if (origin === allowedOrigin || origin === 'http://localhost:5173' || origin === 'http://127.0.0.1:5173') {
+    if (allowedOrigin && origin === allowedOrigin) {
       return callback(null, true);
     }
     return callback(new Error('Not allowed by CORS'));
@@ -361,16 +354,8 @@ app.post('/api/upload-pdf', uploadRateLimiter, authMiddleware, sizeLimitMiddlewa
         });
       }
 
-      // Safe local fallback (if testing locally without Supabase credentials)
-      console.log(`[Express Local Fallback] Generating local mock upload URL for: ${secureFilename}`);
-      const localUploadUrl = `http://localhost:${PORT}/api/mock-upload?filename=${secureFilename}`;
-      const localFileUrl = `http://localhost:${PORT}/uploads/${secureFilename}`;
-      return res.json({ 
-        success: true, 
-        signedUrl: localUploadUrl,
-        file_url: localFileUrl,
-        filename: secureFilename
-      });
+      console.error('[Express Upload Error] Storage backend (R2 or Supabase) not configured.');
+      return res.status(500).json({ error: 'Storage backend misconfigured.' });
     } catch (err) {
       console.error('[Express Upload Prepare Error]', err);
       return res.status(500).json({ error: 'Internal server error occurred during upload preparation.' });

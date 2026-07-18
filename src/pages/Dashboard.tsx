@@ -81,12 +81,7 @@ export default function Dashboard() {
   };
 
   const handleLogout = async () => {
-    if (supabase) {
-      await supabase.auth.signOut();
-    } else {
-      localStorage.removeItem('mock_is_logged_in');
-      localStorage.removeItem('mock_user_email');
-    }
+    await supabase.auth.signOut();
     localStorage.removeItem('portaleap_active_workspace_id');
     navigate('/');
     window.location.reload();

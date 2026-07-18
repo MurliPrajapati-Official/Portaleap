@@ -63,8 +63,14 @@ export default function Join() {
     setErrorMsg(null);
     setSuccessMsg(null);
 
-    if (!password || password.length < 6) {
-      setErrorMsg('Password must be at least 6 characters long.');
+    const minLength = 8;
+    const hasUpper = /[A-Z]/.test(password);
+    const hasLower = /[a-z]/.test(password);
+    const hasNumber = /[0-9]/.test(password);
+    const hasSpecial = /[!@#$%^&*(),.?":{}|<>]/.test(password);
+
+    if (password.length < minLength || !hasUpper || !hasLower || !hasNumber || !hasSpecial) {
+      setErrorMsg('Password must be 8+ chars and contain an uppercase, lowercase, number, and special character.');
       setIsLoading(false);
       return;
     }
@@ -72,49 +78,36 @@ export default function Join() {
     try {
       let activeUser = currentUser;
 
-      if (!supabase) {
-        // Mock Auth Flow
-        // Log in mock user or sign up
-        const targetEmail = activeUser ? activeUser.email : email;
-        localStorage.setItem('mock_is_logged_in', 'true');
-        localStorage.setItem('mock_user_email', targetEmail);
-        
-        // Calling getUser will auto-create user in mockDb if not exists
-        const mockUser = await db.getUser();
-        activeUser = mockUser;
+      if (activeUser) {
+        // Verify password for currently logged-in account
+        const { error: signInError } = await supabase.auth.signInWithPassword({
+          email: activeUser.email,
+          password: password
+        });
+        if (signInError) {
+          throw new Error("Incorrect account password. Please enter the correct password for your currently logged-in account.");
+        }
       } else {
-        // Supabase Flow
-        if (activeUser) {
-          // Verify password for currently logged-in account
-          const { error: signInError } = await supabase.auth.signInWithPassword({
-            email: activeUser.email,
-            password: password
-          });
-          if (signInError) {
-            throw new Error("Incorrect account password. Please enter the correct password for your currently logged-in account.");
+        // User is not logged in, attempt to log in as invited email
+        const { data: signInData, error: signInError } = await supabase.auth.signInWithPassword({
+          email: email,
+          password: password
+        });
+        
+        if (signInError) {
+          if (signInError.message.includes('Invalid login credentials') || signInError.message.includes('User not found')) {
+            // Sign up new user
+            const { data: signUpData, error: signUpError } = await supabase.auth.signUp({
+              email: email,
+              password: password
+            });
+            if (signUpError) throw signUpError;
+            activeUser = signUpData.user ? { id: signUpData.user.id, email: signUpData.user.email } : null;
+          } else {
+            throw signInError;
           }
         } else {
-          // User is not logged in, attempt to log in as invited email
-          const { data: signInData, error: signInError } = await supabase.auth.signInWithPassword({
-            email: email,
-            password: password
-          });
-          
-          if (signInError) {
-            if (signInError.message.includes('Invalid login credentials') || signInError.message.includes('User not found')) {
-              // Sign up new user
-              const { data: signUpData, error: signUpError } = await supabase.auth.signUp({
-                email: email,
-                password: password
-              });
-              if (signUpError) throw signUpError;
-              activeUser = signUpData.user ? { id: signUpData.user.id, email: signUpData.user.email } : null;
-            } else {
-              throw signInError;
-            }
-          } else {
-            activeUser = signInData.user ? { id: signInData.user.id, email: signInData.user.email } : null;
-          }
+          activeUser = signInData.user ? { id: signInData.user.id, email: signInData.user.email } : null;
         }
       }
 

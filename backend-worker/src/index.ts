@@ -187,13 +187,7 @@ const authMiddleware = async (c: any, next: any) => {
       return c.json({ error: 'Unauthorized: Authentication service failed' }, 401);
     }
   } else {
-    // Local mock auth fallback
-    if (token.startsWith('mock_token:')) {
-      const email = token.split(':')[1] || 'mock-user@example.com';
-      user = { id: 'u_mock', email: email };
-    } else {
-      return c.json({ error: 'Unauthorized: Invalid mock token format' }, 401);
-    }
+    return c.json({ error: 'Server misconfigured: Authentication service unavailable' }, 500);
   }
   
   c.set('user', user);
@@ -203,16 +197,15 @@ const authMiddleware = async (c: any, next: any) => {
 // Strict CORS Configuration (Rule 6: No wildcards in production)
 app.use('/*', cors({
   origin: (origin, c) => {
-    const allowedOrigins = [
-      'http://localhost:5173',
-      'http://127.0.0.1:5173',
-      c.env.ALLOWED_ORIGIN || ''
-    ].filter(Boolean);
+    const allowedOrigin = c.env.ALLOWED_ORIGIN;
     
-    if (!origin || allowedOrigins.includes(origin)) {
-      return origin;
+    if (!origin) {
+      return '';
     }
-    return 'http://localhost:5173'; // Default fallback safe origin
+    if (allowedOrigin && origin === allowedOrigin) {
+      return allowedOrigin;
+    }
+    return '';
   },
   allowMethods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
   allowHeaders: ['Content-Type', 'Authorization', 'x-user-plan'],
@@ -312,19 +305,8 @@ app.post('/api/upload-pdf', workerRateLimiter(5, 60 * 1000), authMiddleware, asy
       });
     }
 
-    // Safe fallback if local testing without Supabase credentials
-    console.log(`[Worker Local Fallback] Generating local mock upload URL for: ${secureFilename}`);
-    const now = Date.now();
-    pendingUploads.set(secureFilename, { expires: now + 10 * 60 * 1000, plan: userPlan });
-    
-    const localUploadUrl = `http://localhost:3001/api/mock-upload?filename=${secureFilename}`;
-    const localFileUrl = `http://localhost:3001/uploads/${secureFilename}`;
-    return c.json({ 
-      success: true, 
-      signedUrl: localUploadUrl,
-      file_url: localFileUrl,
-      filename: secureFilename
-    });
+    console.error('[Worker Upload Error] Storage backend (R2 or Supabase) not configured.');
+    return c.json({ error: 'Storage backend misconfigured.' }, 500);
 
   } catch (err: any) {
     console.error('[Worker Upload Prepare Error]', err);
@@ -332,71 +314,7 @@ app.post('/api/upload-pdf', workerRateLimiter(5, 60 * 1000), authMiddleware, asy
   }
 });
 
-// Route 1b: Local Mock Upload Endpoint (Static PDF Buffer writer for local sandbox environment)
-app.put('/api/mock-upload', workerRateLimiter(5, 60 * 1000), async (c) => {
-  try {
-    const filename = c.req.query('filename');
-    if (!filename) {
-      return c.json({ error: 'Missing filename parameter' }, 400);
-    }
-    
-    // Validate pending upload token
-    const pending = pendingUploads.get(filename);
-    const now = Date.now();
-    if (!pending || now > pending.expires) {
-      return c.json({ error: 'Unauthorized or expired upload attempt.' }, 403);
-    }
-    
-    // Check size limit based on plan
-    const maxAllowedSize = pending.plan === 'Free' ? 10 * 1024 * 1024 : 50 * 1024 * 1024;
-    
-    // Strict Content-Length check to prevent memory buffering exhaust
-    const contentLengthHeader = c.req.header('Content-Length');
-    if (!contentLengthHeader) {
-      return c.json({ error: 'Content-Length header is required.' }, 411);
-    }
-    const contentLength = Number(contentLengthHeader || 0);
-    if (isNaN(contentLength) || contentLength > maxAllowedSize) {
-      return c.json({ error: 'Upload exceeds allowed plan size limit.' }, 400);
-    }
-    
-    // Consume pending token immediately
-    pendingUploads.delete(filename);
-    
-    const arrayBuffer = await c.req.arrayBuffer();
-    if (arrayBuffer.byteLength > maxAllowedSize) {
-      return c.json({ error: 'Upload exceeds allowed plan size limit.' }, 400);
-    }
-    
-    // Check cache limit and evict oldest if full
-    if (localUploadsCache.size >= MAX_CACHE_ENTRIES) {
-      const oldestKey = cacheAccessLog.shift();
-      if (oldestKey) {
-        localUploadsCache.delete(oldestKey);
-        console.log(`[Worker Eviction] Evicted ${oldestKey} from local cache.`);
-      }
-    }
-    
-    localUploadsCache.set(filename, arrayBuffer);
-    cacheAccessLog.push(filename);
-    
-    return c.json({ success: true });
-  } catch (err: any) {
-    console.error('[Mock Upload API Error]', err);
-    return c.json({ error: 'Failed to process mock upload content.' }, 500);
-  }
-});
-
-// Route 1c: Serve Local Memory Uploads (Static PDF Serving for Local Testing)
-app.get('/uploads/:filename', async (c) => {
-  const filename = c.req.param('filename');
-  const buffer = localUploadsCache.get(filename);
-  if (!buffer) {
-    return c.text('File not found in local Worker cache', 404);
-  }
-  c.header('Content-Type', 'application/pdf');
-  return c.body(buffer);
-});
+// Mock routes removed for production readiness.
 
 // Route 2: Signed URL Generation (Rate limited to 60 requests / min, authorized or token validated)
 app.get('/api/documents/signed-url', workerRateLimiter(60, 60 * 1000), async (c) => {

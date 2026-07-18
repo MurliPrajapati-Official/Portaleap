@@ -27,7 +27,7 @@ function Layout({ children }: { children: React.ReactNode }) {
   const [activePlan, setActivePlan] = useState<string>('Free');
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [authMode, setAuthMode] = useState<'signin' | 'signup'>('signin');
+  const [authMode, setAuthMode] = useState<'signin' | 'signup' | 'forgot_password'>('signin');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -72,7 +72,10 @@ function Layout({ children }: { children: React.ReactNode }) {
       setUserEmail((prev) => (prev !== nextEmail ? nextEmail : prev));
     });
 
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === 'PASSWORD_RECOVERY') {
+        localStorage.setItem('portaleap_force_password_change', 'true');
+      }
       const nextLoggedIn = !!session;
       const nextEmail = session?.user?.email || null;
       setIsLoggedIn((prev) => (prev !== nextLoggedIn ? nextLoggedIn : prev));
@@ -210,20 +213,32 @@ function Layout({ children }: { children: React.ReactNode }) {
     setAuthError(null);
     setAuthMessage(null);
 
-    if (!email || !password) {
+    if (authMode !== 'forgot_password' && (!email || !password)) {
       setAuthError('Please fill in all fields');
       setAuthLoading(false);
       return;
     }
 
-    if (!agreeTerms) {
+    if (authMode === 'forgot_password' && !email) {
+      setAuthError('Please enter your email address');
+      setAuthLoading(false);
+      return;
+    }
+
+    if (authMode !== 'forgot_password' && !agreeTerms) {
       setAuthError('You must agree to the Terms of Service and Privacy Policy to continue.');
       setAuthLoading(false);
       return;
     }
 
     try {
-      if (authMode === 'signup') {
+      if (authMode === 'forgot_password') {
+        const { error } = await supabase.auth.resetPasswordForEmail(email, {
+          redirectTo: window.location.origin + '/dashboard',
+        });
+        if (error) throw error;
+        setAuthMessage('Password reset link sent! Please check your email inbox.');
+      } else if (authMode === 'signup') {
         // Strict Password Validation
         const minLength = 8;
         const hasUpper = /[A-Z]/.test(password);
@@ -602,10 +617,10 @@ function Layout({ children }: { children: React.ReactNode }) {
             <div style={{ marginBottom: '24px' }}>
               <img src="/lib/logo.png" alt="Portaleap Logo" style={{ maxWidth: '170px', height: 'auto', objectFit: 'contain', marginBottom: '16px' }} />
               <h3 id="auth-modal-title" className="heading-md" style={{ fontSize: '24px', letterSpacing: '-0.5px' }}>
-                {authMode === 'signin' ? 'Welcome Back' : 'Create an Account'}
+                {authMode === 'forgot_password' ? 'Reset Password' : authMode === 'signin' ? 'Welcome Back' : 'Create an Account'}
               </h3>
               <p className="caption mute mt-xs">
-                {authMode === 'signin' ? 'Sign in to manage your documents and onboarding workflows.' : 'Get started with a free agency account.'}
+                {authMode === 'forgot_password' ? 'Enter your email address to receive a password reset link.' : authMode === 'signin' ? 'Sign in to manage your documents and onboarding workflows.' : 'Get started with a free agency account.'}
               </p>
             </div>
 
@@ -644,38 +659,49 @@ function Layout({ children }: { children: React.ReactNode }) {
                 />
               </div>
 
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <label htmlFor="auth-password" className="caption mute font-medium" style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                    <Lock size={12} /> Password
-                  </label>
+              {authMode !== 'forgot_password' && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <label htmlFor="auth-password" className="caption mute font-medium" style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                      <Lock size={12} /> Password
+                    </label>
+                    {authMode === 'signin' && (
+                      <button 
+                        type="button" 
+                        onClick={() => { setAuthMode('forgot_password'); setAuthError(null); setAuthMessage(null); }}
+                        style={{ background: 'none', border: 'none', padding: 0, color: 'var(--ink)', fontSize: '12px', cursor: 'pointer', textDecoration: 'underline' }}
+                      >
+                        Forgot Password?
+                      </button>
+                    )}
+                  </div>
+                  <div style={{ position: 'relative' }}>
+                    <input
+                      id="auth-password"
+                      type={showPassword ? 'text' : 'password'}
+                      className="text-input"
+                      placeholder="••••••••"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      disabled={authLoading}
+                      required
+                      style={{ background: 'rgba(255,255,255,0.02)', borderColor: 'rgba(255,255,255,0.08)', paddingRight: '40px' }}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword(!showPassword)}
+                      style={{ position: 'absolute', right: '12px', top: '50%', transform: 'translateY(-50%)', color: 'var(--mute)', background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}
+                    >
+                      {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                    </button>
+                  </div>
+                  {authMode === 'signup' && (
+                    <span className="caption mute" style={{ fontSize: '11px', marginTop: '4px' }}>
+                      Must be 8+ characters with an uppercase, lowercase, number, and special character.
+                    </span>
+                  )}
                 </div>
-                <div style={{ position: 'relative' }}>
-                  <input
-                    id="auth-password"
-                    type={showPassword ? 'text' : 'password'}
-                    className="text-input"
-                    placeholder="••••••••"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    disabled={authLoading}
-                    required
-                    style={{ background: 'rgba(255,255,255,0.02)', borderColor: 'rgba(255,255,255,0.08)', paddingRight: '40px' }}
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword(!showPassword)}
-                    style={{ position: 'absolute', right: '12px', top: '50%', transform: 'translateY(-50%)', color: 'var(--mute)', background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}
-                  >
-                    {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
-                  </button>
-                </div>
-                {authMode === 'signup' && (
-                  <span className="caption mute" style={{ fontSize: '11px', marginTop: '4px' }}>
-                    Must be 8+ characters with an uppercase, lowercase, number, and special character.
-                  </span>
-                )}
-              </div>
+              )}
 
               <div style={{ display: 'flex', alignItems: 'flex-start', gap: '10px', marginTop: '4px' }}>
                 <input 
@@ -697,7 +723,7 @@ function Layout({ children }: { children: React.ReactNode }) {
                 disabled={authLoading}
                 style={{ height: '42px', marginTop: '8px', gap: '8px' }}
               >
-                {authLoading ? 'Please wait...' : authMode === 'signin' ? 'Sign In' : 'Create Account'}
+                {authLoading ? 'Please wait...' : authMode === 'forgot_password' ? 'Send Reset Link' : authMode === 'signin' ? 'Sign In' : 'Create Account'}
               </button>
             </form>
 
@@ -708,6 +734,7 @@ function Layout({ children }: { children: React.ReactNode }) {
                   <>
                     New to Portaleap?{' '}
                     <button
+                      type="button"
                       onClick={() => { setAuthMode('signup'); setAuthError(null); setAuthMessage(null); }}
                       style={{ color: 'var(--ink)', textDecoration: 'underline', background: 'none', border: 'none', padding: 0, font: 'inherit', fontWeight: 500 }}
                     >
@@ -718,6 +745,7 @@ function Layout({ children }: { children: React.ReactNode }) {
                   <>
                     Already have an account?{' '}
                     <button
+                      type="button"
                       onClick={() => { setAuthMode('signin'); setAuthError(null); setAuthMessage(null); }}
                       style={{ color: 'var(--ink)', textDecoration: 'underline', background: 'none', border: 'none', padding: 0, font: 'inherit', fontWeight: 500 }}
                     >

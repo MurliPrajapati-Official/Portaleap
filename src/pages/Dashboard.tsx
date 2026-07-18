@@ -71,6 +71,16 @@ export default function Dashboard() {
     setAlertConfig({ show: true, title, message, type: 'warning', isConfirm: true, onConfirm });
   };
 
+  useEffect(() => {
+    if (localStorage.getItem('portaleap_force_password_change') === 'true') {
+      localStorage.removeItem('portaleap_force_password_change');
+      setActiveTab('profile');
+      setTimeout(() => {
+        showAlert('Please set your new password below.', 'info', 'Password Reset');
+      }, 500);
+    }
+  }, []);
+
 
   const toggleSidebar = () => {
     setIsSidebarCollapsed(prev => {

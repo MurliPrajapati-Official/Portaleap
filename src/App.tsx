@@ -35,6 +35,7 @@ function Layout({ children }: { children: React.ReactNode }) {
   const [authLoading, setAuthLoading] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
   const [authMessage, setAuthMessage] = useState<string | null>(null);
+  const [isInitializing, setIsInitializing] = useState(true);
 
   const navigate = useNavigate();
   const location = useLocation();
@@ -70,6 +71,7 @@ function Layout({ children }: { children: React.ReactNode }) {
       const nextEmail = session?.user?.email || null;
       setIsLoggedIn((prev) => (prev !== nextLoggedIn ? nextLoggedIn : prev));
       setUserEmail((prev) => (prev !== nextEmail ? nextEmail : prev));
+      setIsInitializing(false);
     });
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
@@ -335,6 +337,14 @@ function Layout({ children }: { children: React.ReactNode }) {
   const isViewerRoute = location.pathname.startsWith('/view');
   // Check if current route is protected (workspace screens)
   const isProtectedRoute = location.pathname === '/dashboard' || location.pathname.startsWith('/builder');
+
+  if (isInitializing) {
+    return (
+      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '100vh', background: 'var(--bg)' }}>
+        <div className="spinner"></div>
+      </div>
+    );
+  }
 
   if (isSigningRoute || isViewerRoute || (isProtectedRoute && isLoggedIn)) {
     return <main id="app-container" style={{ minHeight: '100vh', background: 'var(--bg)' }}>{children}</main>;

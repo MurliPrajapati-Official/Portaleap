@@ -62,10 +62,6 @@ function Layout({ children }: { children: React.ReactNode }) {
 
     window.addEventListener('plan-updated', handlePlanUpdate);
 
-    return () => {
-      window.removeEventListener('plan-updated', handlePlanUpdate);
-    };
-
     supabase.auth.getSession().then(({ data: { session } }) => {
       const nextLoggedIn = !!session;
       const nextEmail = session?.user?.email || null;

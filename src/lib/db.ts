@@ -442,7 +442,11 @@ class SupabaseDatabase {
           'Authorization': token ? `Bearer ${token}` : ''
         }
       });
-      if (!response.ok) throw new Error("Failed to get signed URL");
+      if (!response.ok) {
+        const errText = await response.text();
+        console.error(`[db.getSignedUrl] Backend returned ${response.status}:`, errText);
+        throw new Error(`Failed to get signed URL: ${response.statusText}`);
+      }
       const data = await response.json();
       return data.signedUrl;
     } catch (err) {

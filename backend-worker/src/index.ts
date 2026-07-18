@@ -383,12 +383,15 @@ app.get('/api/documents/signed-url', workerRateLimiter(60, 60 * 1000), async (c)
           // Verify that this recipient's document has the requested filePath
           const { data: doc } = await supabase
             .from('documents')
-            .select('id')
+            .select('id, file_url')
             .eq('id', recipient.document_id)
-            .ilike('file_url', `%${filePath}`)
             .maybeSingle();
           
-          if (doc) isAuthorized = true;
+          if (doc && doc.file_url && (doc.file_url.includes(filePath) || decodeURIComponent(doc.file_url).includes(decodeURIComponent(filePath)))) {
+            isAuthorized = true;
+          } else {
+            console.warn(`[Worker Signed URL] Recipient check failed. filePath=${filePath}, doc.file_url=${doc?.file_url}`);
+          }
         }
       } catch (err) {
         console.error('[Worker Signed URL Recipient check error]', err);

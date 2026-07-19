@@ -233,7 +233,7 @@ function Layout({ children }: { children: React.ReactNode }) {
       return;
     }
 
-    if (authMode !== 'forgot_password' && !agreeTerms) {
+    if (authMode === 'signup' && !agreeTerms) {
       setAuthError('You must agree to the Terms of Service and Privacy Policy to continue.');
       setAuthLoading(false);
       return;
@@ -730,19 +730,21 @@ function Layout({ children }: { children: React.ReactNode }) {
                 </div>
               )}
 
-              <div style={{ display: 'flex', alignItems: 'flex-start', gap: '10px', marginTop: '4px' }}>
-                <input 
-                  type="checkbox" 
-                  id="agreeTerms" 
-                  checked={agreeTerms}
-                  onChange={(e) => setAgreeTerms(e.target.checked)}
-                  disabled={authLoading}
-                  style={{ cursor: 'pointer', marginTop: '3px' }}
-                />
-                <label htmlFor="agreeTerms" className="caption mute" style={{ cursor: 'pointer', lineHeight: '1.4' }}>
-                  I agree to the <Link to="/legal/terms-of-service" onClick={() => setShowAuthModal(false)} style={{ color: 'var(--ink)' }}>Terms of Service</Link>, <Link to="/legal/privacy-policy" onClick={() => setShowAuthModal(false)} style={{ color: 'var(--ink)' }}>Privacy Policy</Link>, and <Link to="/legal/acceptable-use-policy" onClick={() => setShowAuthModal(false)} style={{ color: 'var(--ink)' }}>Acceptable Use Policy</Link>.
-                </label>
-              </div>
+              {authMode === 'signup' && (
+                <div style={{ display: 'flex', alignItems: 'flex-start', gap: '10px', marginTop: '4px' }}>
+                  <input 
+                    type="checkbox" 
+                    id="agreeTerms" 
+                    checked={agreeTerms}
+                    onChange={(e) => setAgreeTerms(e.target.checked)}
+                    disabled={authLoading}
+                    style={{ cursor: 'pointer', marginTop: '3px' }}
+                  />
+                  <label htmlFor="agreeTerms" className="caption mute" style={{ cursor: 'pointer', lineHeight: '1.4' }}>
+                    I agree to the <Link to="/legal/terms-of-service" onClick={() => setShowAuthModal(false)} style={{ color: 'var(--ink)' }}>Terms of Service</Link>, <Link to="/legal/privacy-policy" onClick={() => setShowAuthModal(false)} style={{ color: 'var(--ink)' }}>Privacy Policy</Link>, and <Link to="/legal/acceptable-use-policy" onClick={() => setShowAuthModal(false)} style={{ color: 'var(--ink)' }}>Acceptable Use Policy</Link>.
+                  </label>
+                </div>
+              )}
 
               <button
                 type="submit"

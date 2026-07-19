@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { db, Tag } from '../lib/db';
-import { X } from 'lucide-react';
+import { X, ChevronLeft } from 'lucide-react';
 import { OWNER_EMAIL } from '../lib/supabase';
 import { PdfViewer } from '../components/PdfViewer';
 import { generateSignature } from '../lib/utils';
@@ -564,8 +564,30 @@ export default function Builder() {
   };
 
   return (
-    <section className="page-section active">
-      <div className="builder-layout">
+    <section className="page-section active" style={{ height: '100vh', display: 'flex', flexDirection: 'column', padding: '0', overflow: 'hidden' }}>
+      
+      {/* Top Header */}
+      <div style={{ 
+        display: 'flex', 
+        alignItems: 'center', 
+        padding: '12px 24px', 
+        background: 'rgba(10, 10, 12, 0.95)', 
+        borderBottom: '1px solid var(--hairline)',
+        zIndex: 100
+      }}>
+        <button 
+          className="button-ghost" 
+          onClick={() => navigate('/dashboard')}
+          style={{ display: 'flex', alignItems: 'center', gap: '6px', height: '32px', padding: '0 12px', fontSize: '13px' }}
+        >
+          <ChevronLeft size={16} /> Back to Dashboard
+        </button>
+        <div style={{ marginLeft: '16px', borderLeft: '1px solid var(--hairline)', paddingLeft: '16px' }}>
+          <span style={{ color: 'var(--ink)', fontWeight: 500, fontSize: '14px' }}>{document?.title || 'Document Builder'}</span>
+        </div>
+      </div>
+
+      <div className="builder-layout" style={{ display: 'flex', flex: 1, height: '100%', overflow: 'hidden' }}>
         <div className="builder-sidebar" style={{ overflowY: 'auto' }}>
           {totalPages > 1 && (
             <div className="mb-xl">

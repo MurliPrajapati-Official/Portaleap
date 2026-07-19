@@ -145,15 +145,13 @@ export default function Viewer() {
       {/* Header with back button & metadata */}
       <div className="no-print" style={{ maxWidth: '100%', margin: '0 auto 32px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', position: 'relative', zIndex: 10 }}>
         <div>
-          {isOwnerLoggedIn && (
-            <button 
-              className="button-ghost" 
-              onClick={() => navigate('/dashboard')}
-              style={{ display: 'flex', alignItems: 'center', gap: '6px', height: '32px', padding: '0 12px', fontSize: '13px', marginBottom: '16px' }}
-            >
-              <ChevronLeft size={16} /> Back to Dashboard
-            </button>
-          )}
+          <button 
+            className="button-ghost" 
+            onClick={() => navigate(isOwnerLoggedIn ? '/dashboard' : '/')}
+            style={{ display: 'flex', alignItems: 'center', gap: '6px', height: '32px', padding: '0 12px', fontSize: '13px', marginBottom: '16px' }}
+          >
+            <ChevronLeft size={16} /> {isOwnerLoggedIn ? 'Back to Dashboard' : 'Return to Home'}
+          </button>
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
             <h2 className="heading-md" style={{ fontSize: '28px', letterSpacing: '-0.5px' }}>{document.title}</h2>
             {document.status === 'Signed' ? (

@@ -59,7 +59,7 @@ export function PdfViewer({ url, pageNumber = 1, onLoad }: PdfViewerProps) {
       } catch (e: any) {
         console.error("Error rendering PDF:", e);
         if (active) {
-          setErrorMsg(e.message || "Failed to render PDF. This may be due to a CORS policy restriction or connection error.");
+          setErrorMsg(e.message || "Failed to render PDF. Check console for details.");
         }
       } finally {
         if (active) {
@@ -92,9 +92,11 @@ export function PdfViewer({ url, pageNumber = 1, onLoad }: PdfViewerProps) {
           <span style={{ fontSize: '32px', marginBottom: '12px' }}>⚠️</span>
           <h4 style={{ color: '#ff2047', margin: '0 0 8px 0', fontSize: '16px', fontWeight: 600 }}>Unable to Load PDF</h4>
           <p style={{ color: '#a1a4a5', fontSize: '13px', maxWidth: '320px', lineHeight: 1.5, margin: 0 }}>{errorMsg}</p>
-          <div style={{ marginTop: '16px', background: 'rgba(59, 158, 255, 0.05)', border: '1px solid rgba(59, 158, 255, 0.1)', borderRadius: '6px', padding: '10px 14px', fontSize: '12px', color: '#3b9eff', maxWidth: '360px' }}>
-            <strong>Developer Tip:</strong> Ensure that your Supabase Storage Bucket CORS settings allow requests from <code>{window.location.origin}</code>.
-          </div>
+          {errorMsg && (errorMsg.includes('CORS') || errorMsg.includes('Failed to fetch')) && (
+            <div style={{ marginTop: '16px', background: 'rgba(59, 158, 255, 0.05)', border: '1px solid rgba(59, 158, 255, 0.1)', borderRadius: '6px', padding: '10px 14px', fontSize: '12px', color: '#3b9eff', maxWidth: '360px' }}>
+              <strong>Developer Tip:</strong> Ensure that your Supabase Storage Bucket CORS settings allow requests from <code>{window.location.origin}</code>.
+            </div>
+          )}
         </div>
       )}
 

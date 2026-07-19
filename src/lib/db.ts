@@ -414,9 +414,8 @@ class SupabaseDatabase {
       
       return file_url;
     } catch (err: any) {
-      console.warn("Secure backend upload failed, falling back to local URL:", err);
-      // Fallback object URL so testing still functions if Node server is temporarily offline
-      return URL.createObjectURL(file);
+      console.error("Secure backend upload failed:", err);
+      throw new Error(err.message || "Failed to upload document to secure storage. Ensure backend worker is configured and running.");
     }
   }
 
@@ -449,9 +448,9 @@ class SupabaseDatabase {
       }
       const data = await response.json();
       return data.signedUrl;
-    } catch (err) {
-      console.warn("Failed to get signed URL from backend, using raw path:", err);
-      return filePath;
+    } catch (err: any) {
+      console.error("Failed to get signed URL from backend:", err);
+      throw err;
     }
   }
 

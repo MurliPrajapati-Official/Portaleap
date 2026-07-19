@@ -3,7 +3,7 @@ import { supabase, OWNER_EMAIL } from './supabase';
 if (!import.meta.env.VITE_BACKEND_URL) {
   console.error('CRITICAL: VITE_BACKEND_URL is missing!');
 }
-const BACKEND_URL = import.meta.env.VITE_BACKEND_URL;
+const BACKEND_URL = import.meta.env.VITE_BACKEND_URL?.replace(/\/+$/, '');
 
 export interface User {
   id: string;

@@ -13,3 +13,4 @@ VITE_SUPABASE_URL = "https://elklkhcvokdlsfrryumw.supabase.co"
 # npx wrangler secret put R2_ACCESS_KEY_ID
 # npx wrangler secret put R2_SECRET_ACCESS_KEY
 # npx wrangler secret put R2_BUCKET_NAME
+ALLOWED_ORIGIN = "https://portaleap.pages.dev"

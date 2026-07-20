@@ -71,7 +71,7 @@ export default function HowItWorks() {
 
       {/* Steps */}
       <div className="section-padding" style={{ paddingTop: '24px' }}>
-        <div style={{ maxWidth: '800px', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '0' }}>
+        <div style={{ maxWidth: '100%', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '0' }}>
           {steps.map((step, i) => (
             <div
               key={i}
@@ -167,7 +167,7 @@ export default function HowItWorks() {
           display: 'grid',
           gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))',
           gap: '24px',
-          maxWidth: '700px',
+          maxWidth: '100%',
           margin: '0 auto',
           background: 'var(--surface-card)',
           border: '1px solid var(--hairline-strong)',

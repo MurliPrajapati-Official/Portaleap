@@ -27,7 +27,7 @@ export default function About() {
 
       {/* Founder & Customer Pain Section */}
       <div className="section-padding" style={{ paddingTop: 0 }}>
-        <div style={{ maxWidth: '1000px', margin: '0 auto', position: 'relative', zIndex: 2 }}>
+        <div style={{ maxWidth: '100%', margin: '0 auto', position: 'relative', zIndex: 2 }}>
           <div style={{
             background: 'var(--surface-card)',
             border: '1px solid var(--hairline-strong)',
@@ -96,7 +96,7 @@ export default function About() {
 
       {/* Journey Timeline + Stats */}
       <div className="section-padding" style={{ paddingTop: '16px', paddingBottom: '32px' }}>
-        <div style={{ maxWidth: '1000px', margin: '0 auto' }}>
+        <div style={{ maxWidth: '100%', margin: '0 auto' }}>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '32px', marginBottom: '48px' }}>
             {/* Timeline */}
             <div>
@@ -144,7 +144,7 @@ export default function About() {
 
       {/* The Problem Section */}
       <div className="section-padding" style={{ paddingTop: '32px' }}>
-        <div style={{ maxWidth: '1000px', margin: '0 auto', textAlign: 'center' }}>
+        <div style={{ maxWidth: '100%', margin: '0 auto', textAlign: 'center' }}>
           <div style={{ marginBottom: '48px' }}>
             <span className="section-eyebrow red">The Core Problem</span>
             <h2 className="display-xl" style={{ fontSize: 'clamp(26px, 4vw, 42px)', marginBottom: '16px', lineHeight: '1.25' }}>

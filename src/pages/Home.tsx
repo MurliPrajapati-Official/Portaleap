@@ -389,7 +389,7 @@ export default function Home() {
         </div>
 
         {/* Interactive App Dashboard Simulator */}
-        <div style={{ maxWidth: '1200px', margin: '48px auto 0', position: 'relative', zIndex: 10, overflow: 'hidden' }}>
+        <div style={{ maxWidth: '100%', margin: '48px auto 0', position: 'relative', zIndex: 10, overflow: 'hidden' }}>
           {/* Glow behind the simulator */}
           <div style={{ position: 'absolute', inset: '-30px', background: 'radial-gradient(circle, rgba(255, 128, 31, 0.06) 0%, transparent 75%)', filter: 'blur(40px)', zIndex: -1, pointerEvents: 'none' }} />
           
@@ -862,7 +862,7 @@ export default function Home() {
       </div>
 
       {/* Social Proof Ticker */}
-      <div style={{ maxWidth: '1200px', margin: '0 auto', padding: '24px var(--xl) 48px' }}>
+      <div style={{ maxWidth: '100%', margin: '0 auto', padding: '24px var(--xl) 48px' }}>
         <div className="logo-ticker-wrapper">
           <div className="logo-ticker">
             {['Nexus Design Co.', 'Apex Consulting', 'BlueWave Studios', 'Cedar Strategy', 'Prism Agency', 'Vertex Media', 'Nova Collective', 'Atlas Partners', 'Nexus Design Co.', 'Apex Consulting', 'BlueWave Studios', 'Cedar Strategy', 'Prism Agency', 'Vertex Media', 'Nova Collective', 'Atlas Partners'].map((name, i) => (
@@ -877,7 +877,7 @@ export default function Home() {
 
       {/* Old Way vs New Way */}
       <div className="section-padding" style={{ position: 'relative', overflow: 'hidden' }}>
-        <div style={{ maxWidth: '1200px', margin: '0 auto', textAlign: 'center', zIndex: 2, position: 'relative' }}>
+        <div style={{ maxWidth: '100%', margin: '0 auto', textAlign: 'center', zIndex: 2, position: 'relative' }}>
           <span className="section-eyebrow red">The Reality</span>
           <h2 className="display-xl" style={{ marginBottom: '16px' }}>Old Way vs. New Way</h2>
           <p className="subtitle mute" style={{ maxWidth: '560px', margin: '0 auto 48px' }}>
@@ -985,7 +985,7 @@ export default function Home() {
           </p>
         </div>
 
-        <div className="feature-grid" style={{ maxWidth: '1200px', margin: '0 auto', zIndex: 2, position: 'relative' }}>
+        <div className="feature-grid" style={{ maxWidth: '100%', margin: '0 auto', zIndex: 2, position: 'relative' }}>
           {[
             { 
               step: '01', 
@@ -1054,7 +1054,7 @@ export default function Home() {
             Portaleap keeps you and your clients organized.
           </p>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '20px', maxWidth: '1200px', margin: '0 auto' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '20px', maxWidth: '100%', margin: '0 auto' }}>
             {[
               { label: 'Digital Agencies', desc: 'Manage dozens of accounts under whitelabeled client portals.', emoji: '🏢' },
               { label: 'Freelancers', desc: 'Look highly professional from project proposal to final delivery.', emoji: '💻' },
@@ -1091,7 +1091,7 @@ export default function Home() {
         <p className="subtitle mute" style={{ maxWidth: '560px', margin: '0 auto 48px' }}>
           See why teams trust Portaleap to manage their client relationships.
         </p>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '20px', maxWidth: '1100px', margin: '0 auto' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '20px', maxWidth: '100%', margin: '0 auto' }}>
           {[
             { name: 'Sarah Jennings', role: 'Agency Owner, Nexus Design', quote: 'We replaced DocuSign, Google Forms, and Notion with one tool. Client onboarding went from 3 days to 15 minutes.', color: 'linear-gradient(135deg, var(--accent-orange), #ff5e3a)' },
             { name: 'Michael Torres', role: 'Operations Lead, Cedar Strategy', quote: 'The white-labeling is a game changer. Our clients think we built a custom portal. The audit trail gives us complete peace of mind.', color: 'linear-gradient(135deg, var(--accent-blue), #0066ff)' },
@@ -1160,7 +1160,7 @@ export default function Home() {
           </span>
         </div>
 
-        <div className="feature-grid" style={{ zIndex: 2, maxWidth: '1200px', margin: '0 auto' }}>
+        <div className="feature-grid" style={{ zIndex: 2, maxWidth: '100%', margin: '0 auto' }}>
           {/* Free Plan */}
           <div className="feature-card" style={{ display: 'flex', flexDirection: 'column', height: '100%', justifyContent: 'space-between', background: 'rgba(10, 10, 12, 0.5)', backdropFilter: 'blur(10px)' }}>
             <div>
@@ -1291,7 +1291,7 @@ export default function Home() {
           border: '1px solid var(--hairline-strong)',
           borderRadius: 'var(--rounded-lg)',
           padding: '64px 32px',
-          maxWidth: '800px',
+          maxWidth: '100%',
           margin: '0 auto',
           position: 'relative',
           overflow: 'hidden',
@@ -1338,7 +1338,7 @@ export default function Home() {
           </p>
         </div>
 
-        <div style={{ maxWidth: '700px', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '8px', position: 'relative', zIndex: 2 }}>
+        <div style={{ maxWidth: '100%', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '8px', position: 'relative', zIndex: 2 }}>
           {[
             { q: 'Is my data secure?', a: 'Absolutely. All data is encrypted in transit with TLS 1.3 and at rest in our secure cloud storage. We never read or analyze your document content. Your uploaded files and client signatures are private and only accessible to you.' },
             { q: 'Are my documents protected by Row-Level Security?', a: 'Yes. We use advanced PostgreSQL Row-Level Security (RLS) policies. Every client sign, document upload, and team invitation query is strictly validated against auth scopes so your private contracts can never be leaked to third parties.' },

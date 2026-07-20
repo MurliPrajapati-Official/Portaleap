@@ -133,6 +133,17 @@ function Layout({ children }: { children: React.ReactNode }) {
     }
   }, [showAuthModal]);
 
+  useEffect(() => {
+    if (mobileMenuOpen) {
+      window.document.body.style.overflow = 'hidden';
+    } else {
+      window.document.body.style.overflow = '';
+    }
+    return () => {
+      window.document.body.style.overflow = '';
+    }
+  }, [mobileMenuOpen]);
+
   // Dynamic SEO Page Title & Description Metadata updates
   useEffect(() => {
     let title = "Portaleap — The Operating System For Client Work";

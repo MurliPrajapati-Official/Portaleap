@@ -104,7 +104,7 @@ export default function Features() {
 
       {/* Core Features Grid */}
       <div className="section-padding" style={{ paddingTop: '32px' }}>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '48px', maxWidth: '1100px', margin: '0 auto' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '48px', maxWidth: '100%', margin: '0 auto' }}>
           {features.map((feature, i) => (
             <div 
               key={i}
@@ -165,7 +165,7 @@ export default function Features() {
           </h2>
         </div>
 
-        <div className="feature-grid" style={{ maxWidth: '1100px', margin: '0 auto' }}>
+        <div className="feature-grid" style={{ maxWidth: '100%', margin: '0 auto' }}>
           {additionalFeatures.map((f, i) => (
             <div key={i} className="feature-card" style={{ textAlign: 'center' }}>
               <div style={{

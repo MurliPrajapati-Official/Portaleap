@@ -5,6 +5,7 @@ compatibility_date = "2026-05-27"
 # Public variables
 [vars]
 VITE_SUPABASE_URL = "https://elklkhcvokdlsfrryumw.supabase.co"
+ALLOWED_ORIGIN = "https://portaleap.pages.dev"
 
 # Secure credentials should be configured as secrets on your Cloudflare dashboard, or run:
 # npx wrangler secret put SUPABASE_SERVICE_ROLE_KEY
@@ -13,4 +14,3 @@ VITE_SUPABASE_URL = "https://elklkhcvokdlsfrryumw.supabase.co"
 # npx wrangler secret put R2_ACCESS_KEY_ID
 # npx wrangler secret put R2_SECRET_ACCESS_KEY
 # npx wrangler secret put R2_BUCKET_NAME
-ALLOWED_ORIGIN = "https://portaleap.pages.dev"

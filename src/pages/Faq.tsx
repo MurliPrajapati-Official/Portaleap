@@ -49,7 +49,7 @@ export default function Faq() {
     <div className="page-section active" style={{ minHeight: '80vh', padding: 'var(--section) var(--xl)', position: 'relative' }}>
       <div className="glow-blue"></div>
       
-      <div style={{ maxWidth: '800px', margin: '0 auto', position: 'relative', zIndex: 2 }}>
+      <div style={{ maxWidth: '100%', margin: '0 auto', position: 'relative', zIndex: 2 }}>
         <div style={{ textAlign: 'center', marginBottom: 'var(--xxxl)' }}>
           <span className="section-eyebrow blue animate-slide-up">
             <HelpCircle size={10} /> Support Center

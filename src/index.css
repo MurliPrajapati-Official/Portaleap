@@ -381,7 +381,7 @@ button {
   position: relative;
   padding: var(--band) var(--xl) var(--section);
   text-align: center;
-  max-width: 1200px;
+  max-width: 100%;
   margin: 0 auto;
 }
 .hero-content {
@@ -443,7 +443,7 @@ button {
 /* Grid & Cards */
 .section-padding {
   padding: var(--section) var(--xl);
-  max-width: 1200px;
+  max-width: 100%;
   margin: 0 auto;
   position: relative;
 }
@@ -713,7 +713,7 @@ button {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
   gap: var(--xl);
-  max-width: 1200px;
+  max-width: 100%;
   margin: 0 auto;
 }
 
@@ -834,7 +834,8 @@ button {
   border-left: 1px solid var(--hairline-strong);
   z-index: 200;
   transform: translateX(100%);
-  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+  visibility: hidden;
+  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.35s;
   display: flex;
   flex-direction: column;
   overflow-y: auto;
@@ -842,6 +843,7 @@ button {
 }
 .mobile-drawer.open {
   transform: translateX(0);
+  visibility: visible;
 }
 
 .mobile-drawer-header {

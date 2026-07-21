@@ -80,9 +80,7 @@ export default function Features() {
       <div className="hero-stripe" style={{ paddingBottom: '48px' }}>
         <div className="glow-blue"></div>
         <div className="hero-content">
-          <span className="section-eyebrow blue animate-slide-up">
-            <Sparkles size={12} /> Platform Features
-          </span>
+
           <h1 className="display-xxl animate-slide-up delay-1" style={{ fontSize: 'clamp(32px, 5vw, 56px)' }}>
             Everything you need to<br />manage client work.
           </h1>
@@ -159,7 +157,7 @@ export default function Features() {
       {/* Additional Features Grid */}
       <div className="section-padding">
         <div style={{ textAlign: 'center', marginBottom: '48px' }}>
-          <span className="section-eyebrow orange">And so much more</span>
+
           <h2 className="display-xl" style={{ fontSize: 'clamp(28px, 4vw, 42px)' }}>
             Built for real agency workflows.
           </h2>

@@ -196,14 +196,20 @@ const authMiddleware = async (c: any, next: any) => {
 
 // Strict CORS Configuration (Rule 6: No wildcards in production)
 app.use('/*', cors({
-  origin: (origin, c) => {
+    origin: (origin, c) => {
     const allowedOrigin = c.env.ALLOWED_ORIGIN;
     
     if (!origin) {
       return '';
     }
-    if (allowedOrigin && origin === allowedOrigin) {
-      return allowedOrigin;
+    if (origin.startsWith('http://localhost:')) {
+      return origin; // Always allow local development
+    }
+    if (allowedOrigin) {
+      const origins = allowedOrigin.split(',').map((o: string) => o.trim());
+      if (origins.includes(origin)) {
+        return origin;
+      }
     }
     return '';
   },

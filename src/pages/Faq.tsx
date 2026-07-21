@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ChevronDown, HelpCircle, ArrowRight } from 'lucide-react';
+import { ChevronDown, Search, ArrowRight, MessageCircle } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 
 const faqs = [
@@ -51,9 +51,7 @@ export default function Faq() {
       
       <div style={{ maxWidth: '100%', margin: '0 auto', position: 'relative', zIndex: 2 }}>
         <div style={{ textAlign: 'center', marginBottom: 'var(--xxxl)' }}>
-          <span className="section-eyebrow blue animate-slide-up">
-            <HelpCircle size={10} /> Support Center
-          </span>
+
           <h1 className="display-xl animate-slide-up delay-1" style={{ fontSize: 'clamp(32px, 5vw, 48px)', marginBottom: '16px' }}>Frequently Asked Questions</h1>
           <p className="subtitle mute animate-slide-up delay-2" style={{ maxWidth: '600px', margin: '0 auto' }}>
             Everything you need to know about the product, billing, and legally binding eSignatures.

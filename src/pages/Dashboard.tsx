@@ -29,9 +29,11 @@ import {
   LogOut,
   Home,
   CreditCard,
+  Plus,
   AlertCircle
 } from 'lucide-react';
 import * as pdfjsLib from 'pdfjs-dist';
+import { jsPDF } from 'jspdf';
 
 // Use exact matching unpkg worker for the installed pdfjs-dist version
 pdfjsLib.GlobalWorkerOptions.workerSrc = `https://unpkg.com/pdfjs-dist@${pdfjsLib.version}/build/pdf.worker.min.mjs`;
@@ -553,6 +555,48 @@ export default function Dashboard() {
       setIsUploading(false);
     }
   }, [navigate]);
+
+  const [isCreatingBlank, setIsCreatingBlank] = useState(false);
+
+  const handleCreateBlankDocument = async () => {
+    try {
+      setIsCreatingBlank(true);
+      const user = await db.getUser();
+      if (!user) {
+        showAlert("Please log in to create documents", "error");
+        return;
+      }
+
+      // Generate a blank PDF with jsPDF
+      const docPdf = new jsPDF({
+        orientation: 'portrait',
+        unit: 'px',
+        format: [612, 792] // standard letter size in px at 72dpi
+      });
+      // 1 blank page is already created by default
+      const pdfBlob = docPdf.output('blob');
+      const file = new File([pdfBlob], 'Blank Document.pdf', { type: 'application/pdf' });
+
+      const uploadedUrl = await db.uploadPdf(file);
+      const docTitle = 'Untitled Blank Document';
+
+      const doc = await db.createDocument(user.id, docTitle);
+      await db.updateDocument(doc.id, { file_url: uploadedUrl });
+
+      const newLog = await db.addActivityLog({
+        event: `Created new blank document "${docTitle}"`,
+        type: 'document'
+      });
+      setActivities(prev => [newLog, ...prev]);
+
+      navigate(`/builder/${doc.id}`);
+    } catch (err: any) {
+      console.error(err);
+      showAlert(`Failed to create document: ${err.message || String(err)}`, "error");
+    } finally {
+      setIsCreatingBlank(false);
+    }
+  };
 
   const { getRootProps, getInputProps, isDragActive } = useDropzone({
     onDrop,
@@ -1086,6 +1130,32 @@ export default function Dashboard() {
                 <UploadCloud size={32} className="mute mb-sm" />
                 <h3 className="heading-sm">Upload Document</h3>
                 <p className="caption mute text-center mt-xs">Drag & drop a PDF here, or click to select</p>
+              </>
+            )}
+          </div>
+
+          <div 
+            className="doc-card" 
+            onClick={!isCreatingBlank ? handleCreateBlankDocument : undefined}
+            style={{ 
+              display: 'flex', 
+              flexDirection: 'column', 
+              alignItems: 'center', 
+              justifyContent: 'center', 
+              borderStyle: 'dashed', 
+              borderColor: 'var(--hairline-strong)', 
+              cursor: isCreatingBlank ? 'default' : 'pointer', 
+              background: 'var(--surface-card)',
+              opacity: isCreatingBlank ? 0.7 : 1
+            }}
+          >
+            {isCreatingBlank ? (
+              <p className="mute">Creating...</p>
+            ) : (
+              <>
+                <Plus size={32} className="mute mb-sm" />
+                <h3 className="heading-sm">Create Blank Document</h3>
+                <p className="caption mute text-center mt-xs">Start from a clean slate and add your own text</p>
               </>
             )}
           </div>

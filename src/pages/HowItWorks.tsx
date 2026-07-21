@@ -54,9 +54,7 @@ export default function HowItWorks() {
       <div className="hero-stripe" style={{ paddingBottom: '48px' }}>
         <div className="glow-orange"></div>
         <div className="hero-content">
-          <span className="section-eyebrow orange animate-slide-up">
-            <Sparkles size={12} /> 5-Step Process
-          </span>
+
           <h1 className="display-xxl animate-slide-up delay-1" style={{ fontSize: 'clamp(32px, 5vw, 56px)' }}>
             From upload to signed<br />in under 60 seconds.
           </h1>

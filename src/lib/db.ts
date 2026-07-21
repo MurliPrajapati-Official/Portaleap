@@ -372,6 +372,11 @@ class SupabaseDatabase {
     return data;
   }
 
+  async updateDocument(docId: string, updates: Partial<Document>): Promise<void> {
+    const { error } = await supabase.from('documents').update(updates).eq('id', docId);
+    if (error) throw error;
+  }
+
   async uploadPdf(file: File): Promise<string> {
     const token = await this.getAuthToken();
     const user = await this.getUser();

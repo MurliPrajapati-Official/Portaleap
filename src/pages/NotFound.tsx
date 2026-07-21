@@ -51,17 +51,17 @@ export default function NotFound() {
           <p className="caption mute" style={{ marginBottom: '12px' }}>Maybe you were looking for:</p>
           <div style={{ display: 'flex', gap: '8px', justifyContent: 'center', flexWrap: 'wrap' }}>
             <Link to="/features" style={{ textDecoration: 'none' }}>
-              <span className="section-eyebrow blue" style={{ marginBottom: 0, cursor: 'pointer' }}>
-                <Layers size={10} /> Features
+              <span className="button-ghost" style={{ marginBottom: 0, padding: '4px 12px', fontSize: '12px' }}>
+                <Layers size={10} style={{ marginRight: '6px' }} /> Features
               </span>
             </Link>
             <Link to="/#pricing" style={{ textDecoration: 'none' }}>
-              <span className="section-eyebrow orange" style={{ marginBottom: 0, cursor: 'pointer' }}>
-                <CreditCard size={10} /> Pricing
+              <span className="button-ghost" style={{ marginBottom: 0, padding: '4px 12px', fontSize: '12px' }}>
+                <CreditCard size={10} style={{ marginRight: '6px' }} /> Pricing
               </span>
             </Link>
             <Link to="/dashboard" style={{ textDecoration: 'none' }}>
-              <span className="section-eyebrow green" style={{ marginBottom: 0, cursor: 'pointer' }}>
+              <span className="button-ghost" style={{ marginBottom: 0, padding: '4px 12px', fontSize: '12px' }}>
                 Dashboard
               </span>
             </Link>

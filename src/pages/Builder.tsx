@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { db, Tag } from '../lib/db';
-import { X, ChevronLeft } from 'lucide-react';
+import { X, ChevronLeft, AlignLeft, AlignCenter, AlignRight, Underline, Palette, Type, Eraser, Eye } from 'lucide-react';
 import { OWNER_EMAIL } from '../lib/supabase';
 import { PdfViewer } from '../components/PdfViewer';
 import { generateSignature } from '../lib/utils';
@@ -21,6 +21,11 @@ export default function Builder() {
   // Placed tags dragging / repositioning states
   const [draggedTagId, setDraggedTagId] = useState<string | null>(null);
   const [dragOffset, setDragOffset] = useState({ x: 0, y: 0 });
+
+  // Resizing states
+  const [resizingTagId, setResizingTagId] = useState<string | null>(null);
+  const [resizeDirection, setResizeDirection] = useState<string | null>(null);
+  const [resizeStartBox, setResizeStartBox] = useState<{ x: number, y: number, width: number, height: number, pointerX: number, pointerY: number } | null>(null);
 
   // Custom Send Email states
   const [showEmailModal, setShowEmailModal] = useState(false);
@@ -49,8 +54,18 @@ export default function Builder() {
 
   // Branding states
   const [selectedTagId, setSelectedTagId] = useState<string | null>(null);
+  const [editingTagId, setEditingTagId] = useState<string | null>(null);
+  const [contextMenu, setContextMenu] = useState<{ tagId: string, x: number, y: number } | null>(null);
+  const [isPreviewMode, setIsPreviewMode] = useState(false);
   const [branding, setBranding] = useState({ logoUrl: '', email: '' });
   const [alertConfig, setAlertConfig] = useState<{ show: boolean; title: string; message: string; type: 'success' | 'error' | 'warning' | 'info'; onConfirm?: () => void; isConfirm?: boolean } | null>(null);
+  const [showCenterGuide, setShowCenterGuide] = useState(false);
+
+  useEffect(() => {
+    const closeContextMenu = () => setContextMenu(null);
+    window.addEventListener('click', closeContextMenu);
+    return () => window.removeEventListener('click', closeContextMenu);
+  }, []);
 
   const showAlert = (message: string, type: 'success' | 'error' | 'warning' | 'info' = 'info', title: string = 'Notice') => {
     setAlertConfig({ show: true, title, message, type });
@@ -159,6 +174,7 @@ export default function Builder() {
     if ((e.target as HTMLElement).closest('.delete-btn')) return;
 
     e.preventDefault();
+    e.stopPropagation();
     setDraggedTagId(tagId);
     
     const canvas = window.document.getElementById('builder-document');
@@ -174,31 +190,79 @@ export default function Builder() {
 
   useEffect(() => {
     const handleMouseMove = (e: MouseEvent) => {
-      if (!draggedTagId) return;
       const canvas = window.document.getElementById('builder-document');
       if (!canvas) return;
       
       const rect = canvas.getBoundingClientRect();
       const scale = docDimensions.width / rect.width;
-      let newX = (e.clientX - rect.left - dragOffset.x) * scale;
-      let newY = (e.clientY - rect.top - dragOffset.y) * scale;
-      
-      // Bounding box constraints
-      const tag = tags.find(t => t.id === draggedTagId);
-      const tagWidth = tag?.width || 150;
-      const tagHeight = tag?.height || 40;
-      
-      newX = Math.max(0, Math.min(newX, rect.width - tagWidth));
-      newY = Math.max(0, Math.min(newY, rect.height - tagHeight));
-      
-      setTags(prev => prev.map(t => t.id === draggedTagId ? { ...t, x: newX, y: newY } : t));
+
+      if (resizingTagId && resizeStartBox && resizeDirection) {
+        const deltaX = (e.clientX - resizeStartBox.pointerX) * scale;
+        const deltaY = (e.clientY - resizeStartBox.pointerY) * scale;
+        
+        setTags(prev => prev.map(t => {
+          if (t.id === resizingTagId) {
+            let { x, y, width, height } = resizeStartBox;
+            
+            if (resizeDirection.includes('e')) width = Math.max(20, width + deltaX);
+            if (resizeDirection.includes('s')) height = Math.max(20, height + deltaY);
+            if (resizeDirection.includes('w')) {
+              const newWidth = Math.max(20, width - deltaX);
+              x += width - newWidth;
+              width = newWidth;
+            }
+            if (resizeDirection.includes('n')) {
+              const newHeight = Math.max(20, height - deltaY);
+              y += height - newHeight;
+              height = newHeight;
+            }
+            
+            // Constrain
+            x = Math.max(0, Math.min(x, docDimensions.width - width));
+            y = Math.max(0, Math.min(y, docDimensions.height - height));
+
+            return { ...t, x, y, width, height };
+          }
+          return t;
+        }));
+        return;
+      }
+
+      if (draggedTagId) {
+        let newX = (e.clientX - rect.left - dragOffset.x) * scale;
+        let newY = (e.clientY - rect.top - dragOffset.y) * scale;
+        
+        // Bounding box constraints
+        const tag = tags.find(t => t.id === draggedTagId);
+        const tagWidth = tag?.width || 150;
+        const tagHeight = tag?.height || 40;
+        
+        // Snap to center
+        const centerX = newX + tagWidth / 2;
+        const docCenterX = docDimensions.width / 2;
+        if (Math.abs(centerX - docCenterX) < 15) { // Snap threshold
+          newX = docCenterX - tagWidth / 2;
+          setShowCenterGuide(true);
+        } else {
+          setShowCenterGuide(false);
+        }
+        
+        newX = Math.max(0, Math.min(newX, rect.width - tagWidth));
+        newY = Math.max(0, Math.min(newY, rect.height - tagHeight));
+        
+        setTags(prev => prev.map(t => t.id === draggedTagId ? { ...t, x: newX, y: newY } : t));
+      }
     };
 
     const handleMouseUp = () => {
       setDraggedTagId(null);
+      setResizingTagId(null);
+      setResizeDirection(null);
+      setResizeStartBox(null);
+      setShowCenterGuide(false);
     };
 
-    if (draggedTagId) {
+    if (draggedTagId || resizingTagId) {
       window.addEventListener('mousemove', handleMouseMove);
       window.addEventListener('mouseup', handleMouseUp);
     }
@@ -207,7 +271,22 @@ export default function Builder() {
       window.removeEventListener('mousemove', handleMouseMove);
       window.removeEventListener('mouseup', handleMouseUp);
     };
-  }, [draggedTagId, dragOffset, tags]);
+  }, [draggedTagId, dragOffset, tags, resizingTagId, resizeDirection, resizeStartBox, docDimensions.width, docDimensions.height]);
+
+  const handleResizeMouseDown = (e: React.MouseEvent, tag: Tag, direction: string) => {
+    e.stopPropagation();
+    e.preventDefault();
+    setResizingTagId(tag.id);
+    setResizeDirection(direction);
+    setResizeStartBox({
+      x: tag.x,
+      y: tag.y,
+      width: tag.width,
+      height: tag.height,
+      pointerX: e.clientX,
+      pointerY: e.clientY
+    });
+  };
 
   const handleDragStart = (e: React.DragEvent, type: string) => {
     e.dataTransfer.setData('text/plain', type);
@@ -582,15 +661,29 @@ export default function Builder() {
         >
           <ChevronLeft size={16} /> Back to Dashboard
         </button>
-        <div style={{ marginLeft: '16px', borderLeft: '1px solid var(--hairline)', paddingLeft: '16px' }}>
+        <div style={{ marginLeft: '16px', borderLeft: '1px solid var(--hairline)', paddingLeft: '16px', flex: 1 }}>
           <span style={{ color: 'var(--ink)', fontWeight: 500, fontSize: '14px' }}>{document?.title || 'Document Builder'}</span>
+        </div>
+        <div>
+          <button
+            className={`button-${isPreviewMode ? 'primary' : 'ghost'}`}
+            onClick={() => {
+              setIsPreviewMode(!isPreviewMode);
+              setSelectedTagId(null);
+            }}
+            style={{ display: 'flex', alignItems: 'center', gap: '6px', height: '32px', padding: '0 16px', fontSize: '13px', borderRadius: '4px', border: isPreviewMode ? 'none' : '1px solid var(--hairline)' }}
+          >
+            <Eye size={16} />
+            {isPreviewMode ? 'Exit Preview' : 'Preview'}
+          </button>
         </div>
       </div>
 
-      <div className="builder-layout" style={{ display: 'flex', flex: 1, height: '100%', overflow: 'hidden' }}>
-        <div className="builder-sidebar" style={{ overflowY: 'auto' }}>
-          {totalPages > 1 && (
-            <div className="mb-xl">
+      <div className="builder-layout" style={{ display: 'flex', flex: 1, height: '100%', overflow: 'hidden', background: isPreviewMode ? '#f0f2f5' : 'inherit' }}>
+        {!isPreviewMode && (
+          <div className="builder-sidebar" style={{ overflowY: 'auto' }}>
+            {totalPages > 1 && (
+              <div className="mb-xl">
               <h3 className="caption mute font-medium mb-sm text-uppercase" style={{ letterSpacing: '1px' }}>Document Navigation</h3>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: 'rgba(255,255,255,0.03)', padding: '8px', borderRadius: '8px', border: '1px solid var(--hairline)' }}>
                 <button 
@@ -656,32 +749,6 @@ export default function Builder() {
 
             {ownerPlan === 'Agency' && (
               <>
-                <div className="builder-sidebar-divider" />
-                <div className="builder-section-label">🎨 PDF Editor Tools</div>
-                <button 
-                  type="button"
-                  className="draggable-tag" 
-                  draggable 
-                  onDragStart={(e) => handleDragStart(e, 'whiteout')} 
-                  onClick={() => addTagDirectly('whiteout')}
-                  title="Click or drag to add to document"
-                  style={{ borderColor: 'rgba(59, 158, 255, 0.4)', background: 'rgba(59, 158, 255, 0.05)', color: 'var(--accent-blue)', cursor: 'pointer', display: 'block', width: '100%', textAlign: 'left', font: 'inherit', height: '38px' }}
-                >
-                  ⬜ Eraser Block
-                </button>
-                <button 
-                  type="button"
-                  className="draggable-tag" 
-                  draggable 
-                  onDragStart={(e) => handleDragStart(e, 'text_overlay:Double click to edit:14:Arial:false:false')} 
-                  onClick={() => addTagDirectly('text_overlay:Double click to edit:14:Arial:false:false')}
-                  title="Click or drag to add to document"
-                  style={{ borderColor: 'rgba(59, 158, 255, 0.4)', background: 'rgba(59, 158, 255, 0.05)', color: 'var(--accent-blue)', cursor: 'pointer', display: 'block', width: '100%', textAlign: 'left', font: 'inherit', height: '38px' }}
-                >
-                  ✍️ Text Block
-                </button>
-                
-                <div className="builder-sidebar-divider" />
                 <div className="builder-section-label">🏷️ Custom Smart Tags</div>
                 
                 {customTools.map((t, idx) => (
@@ -930,98 +997,14 @@ export default function Builder() {
                   const isTextOverlay = selectedTag.type.startsWith('text_overlay:');
                   
                   if (isTextOverlay) {
-                    const parts = selectedTag.type.split(':');
-                    const content = parts[1] || '';
-                    const fontSize = parseInt(parts[2], 10) || 14;
-                    const fontFamily = parts[3] || 'Arial';
-                    const isBold = parts[4] === 'true';
-                    const isItalic = parts[5] === 'true';
-                    
-                    const updateTextOverlay = (updatedFields: { content?: string; fontSize?: number; fontFamily?: string; isBold?: boolean; isItalic?: boolean }) => {
-                      const finalContent = updatedFields.content !== undefined ? updatedFields.content : content;
-                      const finalSize = updatedFields.fontSize !== undefined ? updatedFields.fontSize : fontSize;
-                      const finalFamily = updatedFields.fontFamily !== undefined ? updatedFields.fontFamily : fontFamily;
-                      const finalBold = updatedFields.isBold !== undefined ? updatedFields.isBold : isBold;
-                      const finalItalic = updatedFields.isItalic !== undefined ? updatedFields.isItalic : isItalic;
-                      
-                      const newType = `text_overlay:${finalContent}:${finalSize}:${finalFamily}:${finalBold}:${finalItalic}`;
-                      setTags(prev => prev.map(t => t.id === selectedTagId ? { ...t, type: newType } : t));
-                    };
-                    
+
+
                     return (
                       <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                          <label htmlFor="property-text-content" className="caption mute">Text Content</label>
-                          <input 
-                            type="text" 
-                            id="property-text-content"
-                            className="input-text w-full"
-                            style={{ height: '38px', fontSize: '13px', background: 'rgba(255,255,255,0.03)', color: 'var(--ink)' }}
-                            value={content}
-                            onChange={(e) => updateTextOverlay({ content: e.target.value })}
-                            placeholder="Type overlay text..."
-                          />
+                        <div style={{ background: 'rgba(59, 158, 255, 0.05)', padding: '8px 12px', borderRadius: '6px', border: '1px solid rgba(59, 158, 255, 0.15)' }}>
+                          <span className="caption mute" style={{ color: 'var(--accent-blue)', display: 'block', marginBottom: '4px' }}>ℹ️ Formatting Tools Moved</span>
+                          <span style={{ fontSize: '12px', color: 'var(--mute)' }}>Use the new top toolbar above the document to edit text, font, color, and alignment.</span>
                         </div>
-                        
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                          <label htmlFor="property-font-family" className="caption mute">Font Family</label>
-                          <select 
-                            id="property-font-family"
-                            style={{ 
-                              height: '38px', 
-                              fontSize: '13px', 
-                              background: 'var(--surface-card)', 
-                              color: 'var(--ink)',
-                              border: '1px solid var(--hairline-strong)',
-                              borderRadius: '6px',
-                              padding: '0 8px',
-                              outline: 'none',
-                              cursor: 'pointer',
-                              width: '100%'
-                            }}
-                            value={fontFamily}
-                            onChange={(e) => updateTextOverlay({ fontFamily: e.target.value })}
-                          >
-                            <option value="Arial">Arial</option>
-                            <option value="Times New Roman">Times New Roman</option>
-                            <option value="Courier New">Courier New</option>
-                            <option value="Georgia">Georgia</option>
-                          </select>
-                        </div>
-
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                          <span className="caption mute">Font Size: {fontSize}px</span>
-                          <input 
-                            type="range" 
-                            min={10} 
-                            max={26} 
-                            value={fontSize} 
-                            onChange={(e) => updateTextOverlay({ fontSize: parseInt(e.target.value, 10) })}
-                            style={{ width: '100%', cursor: 'pointer' }}
-                          />
-                        </div>
-
-                        <div style={{ display: 'flex', gap: '16px', alignItems: 'center' }}>
-                          <label style={{ display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer', fontSize: '12px' }}>
-                            <input 
-                              type="checkbox" 
-                              checked={isBold} 
-                              onChange={(e) => updateTextOverlay({ isBold: e.target.checked })} 
-                              style={{ width: '14px', height: '14px', accentColor: 'var(--accent-green)' }}
-                            />
-                            Bold
-                          </label>
-                          <label style={{ display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer', fontSize: '12px' }}>
-                            <input 
-                              type="checkbox" 
-                              checked={isItalic} 
-                              onChange={(e) => updateTextOverlay({ isItalic: e.target.checked })} 
-                              style={{ width: '14px', height: '14px', accentColor: 'var(--accent-green)' }}
-                            />
-                            Italic
-                          </label>
-                        </div>
-
                         <div style={{ margin: '8px 0', borderTop: '1px solid var(--hairline)' }} />
 
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
@@ -1168,16 +1151,166 @@ export default function Builder() {
             </button>
             <button className="button-ghost w-full" style={{ border: '1px solid var(--hairline)' }} onClick={() => navigate('/dashboard')}>Cancel</button>
           </div>
-        </div>
+          </div>
+        )}
         
-        <div className="builder-canvas-area" id="builder-canvas-container" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'flex-start' }}>
+        <div style={{ flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+          {!isPreviewMode && ownerPlan === 'Agency' && (
+            <div style={{
+              width: '100%',
+              background: 'var(--surface-card)',
+              borderBottom: '1px solid var(--hairline-strong)',
+              padding: '12px 24px',
+              display: 'flex',
+              gap: '12px',
+              alignItems: 'center',
+              boxShadow: '0 2px 12px rgba(0,0,0,0.05)',
+              zIndex: 10,
+              flexShrink: 0
+            }}>
+              {(() => {
+                const selectedTag = tags.find(t => t.id === selectedTagId);
+                const isTextOverlay = selectedTag?.type.startsWith('text_overlay:');
+                
+                if (isTextOverlay && selectedTag) {
+                  const parts = selectedTag.type.split(':');
+                  const content = parts[1] || '';
+                  const fontSize = parseInt(parts[2], 10) || 14;
+                  const fontFamily = parts[3] || 'Arial';
+                  const isBold = parts[4] === 'true';
+                  const isItalic = parts[5] === 'true';
+                  const isUnderline = parts[6] === 'true';
+                  const color = parts[7] || '#000000';
+                  const align = parts[8] || 'left';
+
+                  const updateText = (updatedFields: any) => {
+                    const finalContent = updatedFields.content !== undefined ? updatedFields.content : content;
+                    const finalSize = updatedFields.fontSize !== undefined ? updatedFields.fontSize : fontSize;
+                    const finalFamily = updatedFields.fontFamily !== undefined ? updatedFields.fontFamily : fontFamily;
+                    const finalBold = updatedFields.isBold !== undefined ? updatedFields.isBold : isBold;
+                    const finalItalic = updatedFields.isItalic !== undefined ? updatedFields.isItalic : isItalic;
+                    const finalUnderline = updatedFields.isUnderline !== undefined ? updatedFields.isUnderline : isUnderline;
+                    const finalColor = updatedFields.color !== undefined ? updatedFields.color : color;
+                    const finalAlign = updatedFields.align !== undefined ? updatedFields.align : align;
+                    
+                    const newType = `text_overlay:${finalContent}:${finalSize}:${finalFamily}:${finalBold}:${finalItalic}:${finalUnderline}:${finalColor}:${finalAlign}`;
+                    setTags(prev => prev.map(t => t.id === selectedTagId ? { ...t, type: newType } : t));
+                  };
+
+                  return (
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '16px', width: '100%', overflowX: 'auto' }}>
+                      {/* Always show the Add tools */}
+                      <div style={{ display: 'flex', gap: '8px', flexShrink: 0 }}>
+                        <button 
+                          className="button-ghost"
+                          onClick={() => addTagDirectly('text_overlay:Enter text here...:14:Arial:false:false:false:#000000:left')}
+                          style={{ height: '32px', padding: '0 12px', fontSize: '13px', display: 'flex', gap: '6px', color: 'var(--accent-blue)', border: '1px solid rgba(59, 158, 255, 0.3)' }}
+                        >
+                          <Type size={16} /> Add Text
+                        </button>
+                        <button 
+                          className="button-ghost"
+                          onClick={() => addTagDirectly('whiteout')}
+                          style={{ height: '32px', padding: '0 12px', fontSize: '13px', display: 'flex', gap: '6px', color: 'var(--mute)', border: '1px solid var(--hairline-strong)' }}
+                        >
+                          <Eraser size={16} /> Eraser Block
+                        </button>
+                      </div>
+
+                      {/* If Text Overlay is selected, show formatting and text input */}
+                      {isTextOverlay && selectedTag && (
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'nowrap', borderLeft: '1px solid var(--hairline-strong)', paddingLeft: '16px' }}>
+                          {/* Text input removed in favor of inline double-click editing */}
+                          
+                          <select 
+                            value={fontFamily}
+                            onChange={e => updateText({ fontFamily: e.target.value })}
+                            style={{ height: '32px', fontSize: '12px', background: 'var(--surface-elevated)', border: '1px solid var(--hairline-strong)', borderRadius: '4px', padding: '0 8px', color: 'var(--ink)' }}
+                          >
+                            <option value="Arial">Arial</option>
+                            <option value="Times New Roman">Times New Roman</option>
+                            <option value="Courier New">Courier New</option>
+                            <option value="Georgia">Georgia</option>
+                          </select>
+
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '4px', background: 'var(--surface-elevated)', border: '1px solid var(--hairline-strong)', borderRadius: '4px', padding: '2px' }}>
+                            <button onClick={() => updateText({ fontSize: Math.max(8, fontSize - 1) })} style={{ width: '26px', height: '26px', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'none', border: 'none', cursor: 'pointer', color: 'var(--ink)' }}>-</button>
+                            <span style={{ fontSize: '12px', minWidth: '24px', textAlign: 'center' }}>{fontSize}</span>
+                            <button onClick={() => updateText({ fontSize: Math.min(72, fontSize + 1) })} style={{ width: '26px', height: '26px', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'none', border: 'none', cursor: 'pointer', color: 'var(--ink)' }}>+</button>
+                          </div>
+
+                          <div style={{ width: '1px', height: '20px', background: 'var(--hairline-strong)', margin: '0 4px' }} />
+
+                          <div style={{ display: 'flex', gap: '2px' }}>
+                            <button onClick={() => updateText({ isBold: !isBold })} style={{ width: '32px', height: '32px', display: 'flex', alignItems: 'center', justifyContent: 'center', background: isBold ? 'rgba(59, 158, 255, 0.1)' : 'transparent', border: 'none', cursor: 'pointer', borderRadius: '4px', color: isBold ? 'var(--accent-blue)' : 'var(--ink)', fontWeight: 'bold' }}>B</button>
+                            <button onClick={() => updateText({ isItalic: !isItalic })} style={{ width: '32px', height: '32px', display: 'flex', alignItems: 'center', justifyContent: 'center', background: isItalic ? 'rgba(59, 158, 255, 0.1)' : 'transparent', border: 'none', cursor: 'pointer', borderRadius: '4px', color: isItalic ? 'var(--accent-blue)' : 'var(--ink)', fontStyle: 'italic', fontFamily: 'serif' }}>I</button>
+                            <button onClick={() => updateText({ isUnderline: !isUnderline })} style={{ width: '32px', height: '32px', display: 'flex', alignItems: 'center', justifyContent: 'center', background: isUnderline ? 'rgba(59, 158, 255, 0.1)' : 'transparent', border: 'none', cursor: 'pointer', borderRadius: '4px', color: isUnderline ? 'var(--accent-blue)' : 'var(--ink)' }}><Underline size={16} /></button>
+                          </div>
+
+                          <div style={{ width: '1px', height: '20px', background: 'var(--hairline-strong)', margin: '0 4px' }} />
+
+                          <div style={{ display: 'flex', gap: '2px' }}>
+                            <button onClick={() => updateText({ align: 'left' })} style={{ width: '32px', height: '32px', display: 'flex', alignItems: 'center', justifyContent: 'center', background: align === 'left' ? 'rgba(59, 158, 255, 0.1)' : 'transparent', border: 'none', cursor: 'pointer', borderRadius: '4px', color: align === 'left' ? 'var(--accent-blue)' : 'var(--ink)' }}><AlignLeft size={16} /></button>
+                            <button onClick={() => updateText({ align: 'center' })} style={{ width: '32px', height: '32px', display: 'flex', alignItems: 'center', justifyContent: 'center', background: align === 'center' ? 'rgba(59, 158, 255, 0.1)' : 'transparent', border: 'none', cursor: 'pointer', borderRadius: '4px', color: align === 'center' ? 'var(--accent-blue)' : 'var(--ink)' }}><AlignCenter size={16} /></button>
+                            <button onClick={() => updateText({ align: 'right' })} style={{ width: '32px', height: '32px', display: 'flex', alignItems: 'center', justifyContent: 'center', background: align === 'right' ? 'rgba(59, 158, 255, 0.1)' : 'transparent', border: 'none', cursor: 'pointer', borderRadius: '4px', color: align === 'right' ? 'var(--accent-blue)' : 'var(--ink)' }}><AlignRight size={16} /></button>
+                          </div>
+
+                          <div style={{ width: '1px', height: '20px', background: 'var(--hairline-strong)', margin: '0 4px' }} />
+
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                            <Palette size={16} className="mute" />
+                            <input 
+                              type="color" 
+                              value={color} 
+                              onChange={(e) => updateText({ color: e.target.value })}
+                              style={{ width: '28px', height: '28px', padding: 0, border: 'none', background: 'transparent', cursor: 'pointer' }}
+                            />
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  );
+                }
+
+                // Default Toolbar state
+                return (
+                  <div style={{ display: 'flex', gap: '12px' }}>
+                    <button 
+                      className="button-ghost"
+                      onClick={() => addTagDirectly('text_overlay:Enter text here...:14:Arial:false:false:false:#000000:left')}
+                      style={{ height: '32px', padding: '0 12px', fontSize: '13px', display: 'flex', gap: '6px', color: 'var(--accent-blue)', border: '1px solid rgba(59, 158, 255, 0.3)' }}
+                    >
+                      <Type size={16} /> Add Text
+                    </button>
+                    <button 
+                      className="button-ghost"
+                      onClick={() => addTagDirectly('whiteout')}
+                      style={{ height: '32px', padding: '0 12px', fontSize: '13px', display: 'flex', gap: '6px', color: 'var(--mute)', border: '1px solid var(--hairline-strong)' }}
+                    >
+                      <Eraser size={16} /> Eraser Block
+                    </button>
+                  </div>
+                );
+              })()}
+            </div>
+          )}
+
           <div 
+            className="builder-canvas-area" 
+            id="builder-canvas-container" 
+            style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'flex-start', overflowY: 'auto', padding: '24px 0 40px 0' }}
+            onMouseDown={() => setSelectedTagId(null)}
+          >
+            <div 
             className="document-page" 
             id="builder-document" 
             style={{ position: 'relative', width: '100%', maxWidth: docDimensions.width, aspectRatio: `${docDimensions.width} / ${docDimensions.height}`, background: 'white', margin: '0 auto', boxShadow: '0 0 0 1px var(--hairline-strong)', overflow: 'hidden', flexShrink: 0 }}
             onDragOver={(e) => e.preventDefault()}
             onDrop={handleDrop}
           >
+            {showCenterGuide && (
+              <div style={{ position: 'absolute', left: '50%', top: 0, bottom: 0, width: '1px', background: 'var(--accent-blue)', zIndex: 100, transform: 'translateX(-50%)', pointerEvents: 'none' }} />
+            )}
             {document?.file_url ? (
               <PdfViewer 
                 url={document.file_url} 
@@ -1238,20 +1371,27 @@ export default function Builder() {
               let borderColor = isBeingDragged ? 'var(--accent-orange)' : isSelected ? 'var(--accent-green)' : 'var(--accent-blue)';
               let background = isBeingDragged ? 'rgba(255, 128, 31, 0.15)' : isSelected ? 'rgba(17, 255, 153, 0.1)' : 'rgba(59, 158, 255, 0.1)';
               
-              if (isWhiteout) {
-                background = '#ffffff';
-                if (!isBeingDragged && !isSelected) {
-                  borderStyle = '1px solid';
-                  borderColor = 'rgba(0, 0, 0, 0.08)';
-                }
-              } else if (isTextOverlay && !isBeingDragged && !isSelected) {
+              if (isPreviewMode) {
                 borderStyle = 'none';
                 borderColor = 'transparent';
                 background = 'transparent';
-              } else if (tag.group_id && !isBeingDragged && !isSelected) {
-                // Style for tags assigned to a group
-                borderColor = 'var(--accent-purple)';
-                background = 'rgba(157, 78, 221, 0.1)';
+                if (isWhiteout) background = '#ffffff';
+              } else {
+                if (isWhiteout) {
+                  background = '#ffffff';
+                  if (!isBeingDragged && !isSelected) {
+                    borderStyle = '1px solid';
+                    borderColor = 'rgba(0, 0, 0, 0.08)';
+                  }
+                } else if (isTextOverlay && !isBeingDragged && !isSelected) {
+                  borderStyle = 'none';
+                  borderColor = 'transparent';
+                  background = 'transparent';
+                } else if (tag.group_id && !isBeingDragged && !isSelected) {
+                  // Style for tags assigned to a group
+                  borderColor = 'var(--accent-purple)';
+                  background = 'rgba(157, 78, 221, 0.1)';
+                }
               }
 
               return (
@@ -1263,18 +1403,33 @@ export default function Builder() {
                     top: `${(tag.y / docDimensions.height) * 100}%`, 
                     width: `${(tag.width / docDimensions.width) * 100}%`, 
                     height: `${(tag.height / docDimensions.height) * 100}%`,
-                    cursor: isBeingDragged ? 'grabbing' : 'grab',
+                    cursor: isPreviewMode ? 'default' : (isBeingDragged ? 'grabbing' : 'grab'),
                     border: borderStyle,
                     borderColor: borderColor,
                     background: background,
-                    boxShadow: (isBeingDragged || isSelected) ? '0 4px 12px rgba(0,0,0,0.15)' : 'none',
+                    boxShadow: (!isPreviewMode && (isBeingDragged || isSelected)) ? '0 4px 12px rgba(0,0,0,0.15)' : 'none',
                     transition: isBeingDragged ? 'none' : 'border-color 0.2s, background 0.2s',
                     zIndex: isBeingDragged ? 99 : 10,
-                    overflow: 'visible'
+                    overflow: 'visible',
+                    pointerEvents: isPreviewMode ? 'none' : 'auto'
                   }}
                   onMouseDown={(e) => {
+                    if (isPreviewMode) return;
+                    e.stopPropagation();
                     handleTagMouseDown(e, tag.id, tag.x, tag.y);
                     setSelectedTagId(tag.id);
+                  }}
+                  onDoubleClick={() => {
+                    if (isPreviewMode) return;
+                    if (isTextOverlay) {
+                      setEditingTagId(tag.id);
+                    }
+                  }}
+                  onContextMenu={(e) => {
+                    if (isPreviewMode) return;
+                    e.preventDefault();
+                    e.stopPropagation();
+                    setContextMenu({ tagId: tag.id, x: e.clientX, y: e.clientY });
                   }}
                 >
                   {(() => {
@@ -1284,20 +1439,20 @@ export default function Builder() {
                           {branding.logoUrl ? (
                             <img src={branding.logoUrl} alt="Logo" style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain', pointerEvents: 'none' }} />
                           ) : (
-                            <span style={{ fontSize: '11px', fontWeight: 600, color: 'var(--mute)' }}>🖼️ Logo</span>
+                            !isPreviewMode && <span style={{ fontSize: '11px', fontWeight: 600, color: 'var(--mute)' }}>🖼️ Logo</span>
                           )}
                         </div>
                       );
                     } else if (tag.type === 'branding_email') {
                       return (
-                        <span style={{ fontSize: '11px', fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', padding: '0 4px' }}>
+                        <span style={{ fontSize: '11px', fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', padding: '0 4px', opacity: isPreviewMode ? 0 : 1 }}>
                           ✉️ {branding.email || 'Agency Email'}
                         </span>
                       );
                     } else if (tag.type === 'whiteout') {
                       return (
                         <div style={{ width: '100%', height: '100%', background: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '10px', fontWeight: 600, color: '#a1a4a5', userSelect: 'none' }}>
-                          ⬜ Eraser Block
+                          {!isPreviewMode && "⬜ Eraser Block"}
                         </div>
                       );
                     } else if (tag.type.startsWith('text_overlay:')) {
@@ -1307,18 +1462,66 @@ export default function Builder() {
                       const fontFamily = parts[3] || 'Arial';
                       const isBold = parts[4] === 'true';
                       const isItalic = parts[5] === 'true';
-                      return (
+                      const isUnderline = parts[6] === 'true';
+                      const color = parts[7] || '#000000';
+                      const align = parts[8] || 'left';
+                      return editingTagId === tag.id ? (
+                        <textarea
+                          autoFocus
+                          onFocus={(e) => e.target.select()}
+                          defaultValue={content}
+                          onBlur={(e) => {
+                            const newContent = e.target.value || 'Double click to edit text';
+                            setTags(tags.map(t => {
+                              if (t.id === tag.id) {
+                                const p = t.type.split(':');
+                                p[1] = newContent;
+                                return { ...t, type: p.join(':') };
+                              }
+                              return t;
+                            }));
+                            setEditingTagId(null);
+                          }}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Escape') {
+                              setEditingTagId(null);
+                            }
+                          }}
+                          onMouseDown={(e) => e.stopPropagation()}
+                          style={{
+                            width: '100%',
+                            height: '100%',
+                            display: 'block',
+                            padding: '0 8px',
+                            fontSize: `${fontSize}px`,
+                            fontFamily: fontFamily,
+                            fontWeight: isBold ? 'bold' : 'normal',
+                            fontStyle: isItalic ? 'italic' : 'normal',
+                            textDecoration: isUnderline ? 'underline' : 'none',
+                            color: color,
+                            textAlign: align as any,
+                            border: 'none',
+                            outline: 'none',
+                            background: 'transparent',
+                            resize: 'none',
+                            lineHeight: '1.2'
+                          }}
+                        />
+                      ) : (
                         <div style={{
                           width: '100%',
                           height: '100%',
                           display: 'flex',
-                          alignItems: 'center',
+                          alignItems: 'flex-start',
+                          justifyContent: align === 'center' ? 'center' : align === 'right' ? 'flex-end' : 'flex-start',
                           padding: '0 8px',
                           fontSize: `${fontSize}px`,
                           fontFamily: fontFamily,
                           fontWeight: isBold ? 'bold' : 'normal',
                           fontStyle: isItalic ? 'italic' : 'normal',
-                          color: '#000000',
+                          textDecoration: isUnderline ? 'underline' : 'none',
+                          color: color,
+                          textAlign: align as any,
                           wordBreak: 'break-word',
                           lineHeight: '1.2',
                           userSelect: 'none',
@@ -1345,31 +1548,75 @@ export default function Builder() {
                       );
                     }
                   })()}
-                  <button 
-                    className="delete-btn" 
-                    title="Delete field"
-                    aria-label="Delete field"
-                    onMouseDown={(e) => {
-                      e.stopPropagation();
-                    }}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      e.preventDefault();
-                      removeTag(tag.id);
-                      if (selectedTagId === tag.id) {
-                        setSelectedTagId(null);
-                      }
-                    }} 
-                    style={{ zIndex: 11, border: 'none', background: 'var(--accent-red)', padding: 0 }}
-                  >
-                    <X size={10} />
-                  </button>
+
+                  {isSelected && !isBeingDragged && (
+                    <>
+                      {/* Corners */}
+                      <div onMouseDown={(e) => handleResizeMouseDown(e, tag, 'nw')} style={{ position: 'absolute', top: -5, left: -5, width: 10, height: 10, background: 'white', border: '1px solid var(--accent-blue)', cursor: 'nwse-resize', zIndex: 12, borderRadius: '50%' }} />
+                      <div onMouseDown={(e) => handleResizeMouseDown(e, tag, 'ne')} style={{ position: 'absolute', top: -5, right: -5, width: 10, height: 10, background: 'white', border: '1px solid var(--accent-blue)', cursor: 'nesw-resize', zIndex: 12, borderRadius: '50%' }} />
+                      <div onMouseDown={(e) => handleResizeMouseDown(e, tag, 'sw')} style={{ position: 'absolute', bottom: -5, left: -5, width: 10, height: 10, background: 'white', border: '1px solid var(--accent-blue)', cursor: 'nesw-resize', zIndex: 12, borderRadius: '50%' }} />
+                      <div onMouseDown={(e) => handleResizeMouseDown(e, tag, 'se')} style={{ position: 'absolute', bottom: -5, right: -5, width: 10, height: 10, background: 'white', border: '1px solid var(--accent-blue)', cursor: 'nwse-resize', zIndex: 12, borderRadius: '50%' }} />
+                      
+                      {/* Edges */}
+                      <div onMouseDown={(e) => handleResizeMouseDown(e, tag, 'n')} style={{ position: 'absolute', top: -3, left: '50%', transform: 'translateX(-50%)', width: 12, height: 6, cursor: 'ns-resize', zIndex: 11 }} />
+                      <div onMouseDown={(e) => handleResizeMouseDown(e, tag, 's')} style={{ position: 'absolute', bottom: -3, left: '50%', transform: 'translateX(-50%)', width: 12, height: 6, cursor: 'ns-resize', zIndex: 11 }} />
+                      <div onMouseDown={(e) => handleResizeMouseDown(e, tag, 'e')} style={{ position: 'absolute', right: -3, top: '50%', transform: 'translateY(-50%)', width: 6, height: 12, cursor: 'ew-resize', zIndex: 11 }} />
+                      <div onMouseDown={(e) => handleResizeMouseDown(e, tag, 'w')} style={{ position: 'absolute', left: -3, top: '50%', transform: 'translateY(-50%)', width: 6, height: 12, cursor: 'ew-resize', zIndex: 11 }} />
+                    </>
+                  )}
                 </div>
               );
             })}
           </div>
+          </div>
         </div>
       </div>
+      {contextMenu && (
+        <div 
+          style={{
+            position: 'fixed',
+            top: contextMenu.y,
+            left: contextMenu.x,
+            background: 'var(--surface-card)',
+            border: '1px solid var(--hairline-strong)',
+            borderRadius: '6px',
+            boxShadow: '0 4px 12px rgba(0,0,0,0.1)',
+            zIndex: 9999,
+            padding: '4px',
+            minWidth: '120px'
+          }}
+          onClick={(e) => e.stopPropagation()}
+        >
+          <button
+            onClick={() => {
+              removeTag(contextMenu.tagId);
+              if (selectedTagId === contextMenu.tagId) {
+                setSelectedTagId(null);
+              }
+              setContextMenu(null);
+            }}
+            style={{
+              width: '100%',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '8px',
+              padding: '8px 12px',
+              background: 'transparent',
+              border: 'none',
+              color: 'var(--accent-red)',
+              cursor: 'pointer',
+              fontSize: '13px',
+              textAlign: 'left',
+              borderRadius: '4px'
+            }}
+            onMouseEnter={(e) => (e.currentTarget.style.background = 'rgba(255,59,48,0.1)')}
+            onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}
+          >
+            <X size={14} />
+            Delete Field
+          </button>
+        </div>
+      )}
 
       {showSaveOptionsModal && (
         <div className="modal-overlay" style={{ background: 'rgba(0,0,0,0.85)', backdropFilter: 'blur(12px)', zIndex: 9999 }} onClick={() => setShowSaveOptionsModal(false)}>

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Mail, MessageSquare, Send, CheckCircle2, MapPin } from 'lucide-react';
+import { Mail, Send, CheckCircle2, MapPin } from 'lucide-react';
 import { SUPPORT_EMAIL } from '../lib/supabase';
 
 export default function Contact() {
@@ -27,9 +27,7 @@ export default function Contact() {
       
       <div style={{ maxWidth: '100%', margin: '0 auto', position: 'relative', zIndex: 2 }}>
         <div style={{ textAlign: 'center', marginBottom: 'var(--xxxl)' }}>
-          <span className="section-eyebrow orange animate-slide-up">
-            <MessageSquare size={10} /> Contact Us
-          </span>
+
           <h1 className="display-xl animate-slide-up delay-1" style={{ fontSize: 'clamp(32px, 5vw, 48px)', marginBottom: '16px' }}>Get in Touch</h1>
           <p className="subtitle mute animate-slide-up delay-2" style={{ maxWidth: '600px', margin: '0 auto' }}>
             Have a question about our platform, enterprise pricing, or need technical support? Our team responds within 24 hours.

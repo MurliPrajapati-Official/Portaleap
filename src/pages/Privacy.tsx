@@ -11,9 +11,7 @@ export default function Privacy() {
       <div className="hero-stripe" style={{ paddingBottom: '48px' }}>
         <div className="glow-blue" style={{ opacity: 0.5 }}></div>
         <div className="hero-content">
-          <span className="section-eyebrow blue animate-slide-up">
-            <Shield size={10} /> Legal
-          </span>
+
           <h1 className="display-xl animate-slide-up delay-1" style={{ fontSize: 'clamp(32px, 5vw, 56px)', marginBottom: '16px' }}>
             Privacy Policy
           </h1>

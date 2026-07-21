@@ -4063,10 +4063,10 @@ var init_index_browser4 = __esm({
   }
 });
 
-// .wrangler/tmp/bundle-1i5zBc/middleware-loader.entry.ts
+// .wrangler/tmp/bundle-9TwNE1/middleware-loader.entry.ts
 init_modules_watch_stub();
 
-// .wrangler/tmp/bundle-1i5zBc/middleware-insertion-facade.js
+// .wrangler/tmp/bundle-9TwNE1/middleware-insertion-facade.js
 init_modules_watch_stub();
 
 // src/index.ts
@@ -43598,8 +43598,14 @@ app.use("/*", cors({
     if (!origin) {
       return "";
     }
-    if (allowedOrigin && origin === allowedOrigin) {
-      return allowedOrigin;
+    if (origin.startsWith("http://localhost:")) {
+      return origin;
+    }
+    if (allowedOrigin) {
+      const origins = allowedOrigin.split(",").map((o2) => o2.trim());
+      if (origins.includes(origin)) {
+        return origin;
+      }
     }
     return "";
   }, "origin"),
@@ -43969,7 +43975,7 @@ var jsonError = /* @__PURE__ */ __name(async (request, env, _ctx, middlewareCtx)
 }, "jsonError");
 var middleware_miniflare3_json_error_default = jsonError;
 
-// .wrangler/tmp/bundle-1i5zBc/middleware-insertion-facade.js
+// .wrangler/tmp/bundle-9TwNE1/middleware-insertion-facade.js
 var __INTERNAL_WRANGLER_MIDDLEWARE__ = [
   middleware_ensure_req_body_drained_default,
   middleware_miniflare3_json_error_default
@@ -44002,7 +44008,7 @@ function __facade_invoke__(request, env, ctx, dispatch, finalMiddleware) {
 }
 __name(__facade_invoke__, "__facade_invoke__");
 
-// .wrangler/tmp/bundle-1i5zBc/middleware-loader.entry.ts
+// .wrangler/tmp/bundle-9TwNE1/middleware-loader.entry.ts
 var __Facade_ScheduledController__ = class ___Facade_ScheduledController__ {
   constructor(scheduledTime, cron, noRetry) {
     this.scheduledTime = scheduledTime;

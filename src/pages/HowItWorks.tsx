@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { 
   Upload, MousePointerClick, Send, PenTool, BarChart3,
-  ArrowRight, Sparkles, ChevronDown
+  ArrowRight, ChevronDown
 } from 'lucide-react';
 
 const steps = [

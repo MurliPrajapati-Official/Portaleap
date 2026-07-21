@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom';
 import { 
   FileText, PenTool, Eye, BarChart3, Shield, Zap, 
   Upload, Layers, Users, Lock, Globe, Palette,
-  ArrowRight, CheckCircle2, Sparkles
+  ArrowRight, CheckCircle2
 } from 'lucide-react';
 
 const features = [

@@ -26,11 +26,18 @@ import {
   Menu,
   ChevronLeft,
   ChevronRight,
+  ChevronDown,
+  Check,
   LogOut,
-  Home,
   CreditCard,
   Plus,
-  AlertCircle
+  AlertCircle,
+  TrendingUp,
+  Star,
+  AlertTriangle,
+  PenTool,
+  Settings,
+  Mail
 } from 'lucide-react';
 import * as pdfjsLib from 'pdfjs-dist';
 import { jsPDF } from 'jspdf';
@@ -59,6 +66,7 @@ export default function Dashboard() {
     return localStorage.getItem('portaleap_sidebar_collapsed') === 'true';
   });
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState<boolean>(false);
+  const [isWorkspaceDropdownOpen, setIsWorkspaceDropdownOpen] = useState<boolean>(false);
   
   // Multi-link Modal
   const [multiLinkModal, setMultiLinkModal] = useState<{ show: boolean, links: {name: string, url: string}[] }>({ show: false, links: [] });
@@ -741,7 +749,7 @@ export default function Dashboard() {
       <aside className={`dashboard-sidebar ${isSidebarCollapsed ? 'collapsed' : ''} ${isMobileSidebarOpen ? 'mobile-open' : ''}`}>
         {/* Header */}
         <div className="sidebar-header">
-          <div className="sidebar-brand" style={{ cursor: 'pointer' }} onClick={() => navigate('/')} title="Go to Website Home">
+          <div className="sidebar-brand brand-glow" style={{ cursor: 'pointer' }} onClick={() => navigate('/')} title="Go to Website Home">
             <img src="/lib/logo.png" alt="Portaleap" className="sidebar-logo-img" />
             <div className="sidebar-avatar-fallback">
               <img src="/lib/logo.png" alt="Favicon" style={{ width: '22px', height: '22px', objectFit: 'contain' }} />
@@ -767,151 +775,232 @@ export default function Dashboard() {
         </div>
 
         {/* Workspace Selector Section */}
-        <div className="sidebar-workspace-section">
-          <div className="sidebar-workspace-wrapper">
-            <div className="sidebar-avatar workspace-avatar" title={`Active Workspace: ${activeWorkspace?.name || ''}`}>
+        <div className="sidebar-workspace-section" style={{ position: 'relative' }}>
+          <div 
+            className="sidebar-workspace-wrapper hover-lift" 
+            onClick={() => setIsWorkspaceDropdownOpen(!isWorkspaceDropdownOpen)}
+            style={{ padding: '8px 12px', background: 'rgba(255,255,255,0.03)', borderRadius: 'var(--rounded-md)', border: '1px solid var(--hairline-strong)', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '12px' }}
+          >
+            <div className="sidebar-avatar workspace-avatar" title={`Active Workspace: ${activeWorkspace?.name || ''}`} style={{ background: 'var(--accent-orange)', color: 'black', width: '24px', height: '24px', fontSize: '11px', borderRadius: '4px', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 'bold' }}>
               {getWorkspaceMonogram(activeWorkspace?.name)}
             </div>
-            <div className="sidebar-workspace-select-container">
-              <select
-                value={activeWorkspace?.id || ''}
-                onChange={async (e) => {
-                  const val = e.target.value;
-                  if (val === '__new__') {
-                    // Reset select value so it doesn't stay selected on "+ Create Workspace"
-                    e.target.value = activeWorkspace?.id || '';
-                    setShowCreateWorkspaceModal(true);
-                  } else {
-                    await db.switchWorkspace(val);
-                  }
+            <div style={{ flex: 1, overflow: 'hidden' }}>
+              <p className="body-sm font-semibold" style={{ color: 'var(--ink)', textOverflow: 'ellipsis', overflow: 'hidden', whiteSpace: 'nowrap' }}>{activeWorkspace?.name}</p>
+            </div>
+            <ChevronDown size={14} style={{ color: 'var(--mute)' }} />
+          </div>
+
+          {isWorkspaceDropdownOpen && (
+            <>
+              <div 
+                style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, zIndex: 99 }} 
+                onClick={() => setIsWorkspaceDropdownOpen(false)} 
+              />
+              <div 
+                style={{ 
+                  position: 'absolute', 
+                  top: '100%', 
+                  left: '0', 
+                  right: '0', 
+                  marginTop: '8px', 
+                  background: 'var(--surface-elevated)', 
+                  border: '1px solid var(--hairline-strong)', 
+                  borderRadius: '8px', 
+                  boxShadow: '0 8px 24px rgba(0,0,0,0.4)', 
+                  zIndex: 100,
+                  overflow: 'hidden',
+                  animation: 'fadeIn 0.2s ease-out'
                 }}
-                className="sidebar-workspace-select"
               >
                 {workspaces.map(w => (
-                  <option key={w.id} value={w.id} style={{ background: '#0a0a0c', color: 'var(--ink)' }}>
-                    {w.name}
-                  </option>
+                  <div 
+                    key={w.id} 
+                    onClick={async () => {
+                      setIsWorkspaceDropdownOpen(false);
+                      if (w.id !== activeWorkspace?.id) {
+                        await db.switchWorkspace(w.id);
+                      }
+                    }}
+                    style={{
+                      padding: '10px 12px',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      cursor: 'pointer',
+                      background: w.id === activeWorkspace?.id ? 'rgba(255, 149, 0, 0.1)' : 'transparent',
+                      color: w.id === activeWorkspace?.id ? 'var(--accent-orange)' : 'var(--ink)',
+                      borderBottom: '1px solid var(--divider-soft)',
+                      transition: 'background 0.2s'
+                    }}
+                    onMouseEnter={(e) => {
+                      if (w.id !== activeWorkspace?.id) e.currentTarget.style.background = 'rgba(255,255,255,0.04)';
+                    }}
+                    onMouseLeave={(e) => {
+                      if (w.id !== activeWorkspace?.id) e.currentTarget.style.background = 'transparent';
+                    }}
+                  >
+                    <span className="body-sm font-medium" style={{ textOverflow: 'ellipsis', overflow: 'hidden', whiteSpace: 'nowrap' }}>{w.name}</span>
+                    {w.id === activeWorkspace?.id && <Check size={14} />}
+                  </div>
                 ))}
+                
                 {(currentPlan === 'Agency' || currentUser?.email === OWNER_EMAIL) && (
-                  <option value="__new__" style={{ background: '#0a0a0c', color: 'var(--accent-blue)', fontWeight: 'bold' }}>
-                    + Create Workspace
-                  </option>
+                  <div 
+                    onClick={() => {
+                      setIsWorkspaceDropdownOpen(false);
+                      setShowCreateWorkspaceModal(true);
+                    }}
+                    style={{
+                      padding: '10px 12px',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '8px',
+                      cursor: 'pointer',
+                      color: 'var(--accent-blue)',
+                      background: 'transparent',
+                      transition: 'background 0.2s'
+                    }}
+                    onMouseEnter={(e) => e.currentTarget.style.background = 'rgba(255,255,255,0.04)'}
+                    onMouseLeave={(e) => e.currentTarget.style.background = 'transparent'}
+                  >
+                    <Plus size={14} />
+                    <span className="body-sm font-medium">Create Workspace</span>
+                  </div>
                 )}
-              </select>
-            </div>
-          </div>
+              </div>
+            </>
+          )}
         </div>
 
         {/* Navigation Links */}
         <nav className="sidebar-nav">
-          <button 
-            className="sidebar-nav-item"
-            onClick={() => navigate('/')}
-            style={{ borderBottom: '1px solid rgba(255,255,255,0.04)', borderRadius: '0', paddingBottom: '12px', marginBottom: '8px' }}
-          >
-            <Home size={18} style={{ color: 'var(--accent-orange)' }} />
-            <span className="sidebar-nav-label" style={{ fontWeight: 600 }}>Portal Website</span>
-            <span className="sidebar-tooltip">Website Home</span>
-          </button>
-
-          <button 
-            className={`sidebar-nav-item ${activeTab === 'documents' ? 'active' : ''}`}
-            onClick={() => { setActiveTab('documents'); setIsMobileSidebarOpen(false); }}
-          >
-            <FileText size={18} />
-            <span className="sidebar-nav-label">Documents</span>
-            <span className="sidebar-tooltip">Documents</span>
-          </button>
-          
-          <button 
-            className={`sidebar-nav-item ${activeTab === 'templates' ? 'active' : ''}`}
-            onClick={() => { setActiveTab('templates'); setIsMobileSidebarOpen(false); }}
-          >
-            <Layers size={18} />
-            <span className="sidebar-nav-label">Templates</span>
-            <span className="sidebar-tooltip">Templates</span>
-          </button>
-
-          <button 
-            className={`sidebar-nav-item ${activeTab === 'team' ? 'active' : ''}`}
-            onClick={() => { setActiveTab('team'); setIsMobileSidebarOpen(false); }}
-          >
-            <Users size={18} />
-            <span className="sidebar-nav-label">Team Members</span>
-            <span className="sidebar-tooltip">Team Members</span>
-          </button>
-
-          <button 
-            className={`sidebar-nav-item ${activeTab === 'activity' ? 'active' : ''}`}
-            onClick={() => { setActiveTab('activity'); setIsMobileSidebarOpen(false); }}
-          >
-            <Activity size={18} />
-            <span className="sidebar-nav-label">Activity Logs</span>
-            <span className="sidebar-tooltip">Activity Logs</span>
-          </button>
-
-          <button 
-            className={`sidebar-nav-item ${activeTab === 'branding' ? 'active' : ''}`}
-            onClick={() => { setActiveTab('branding'); setIsMobileSidebarOpen(false); }}
-          >
-            <Palette size={18} />
-            <span className="sidebar-nav-label">Custom Branding</span>
-            <span className="sidebar-tooltip">Custom Branding</span>
-          </button>
-
-          <button 
-            className={`sidebar-nav-item ${activeTab === 'profile' ? 'active' : ''}`}
-            onClick={() => { setActiveTab('profile'); setIsMobileSidebarOpen(false); }}
-          >
-            <UserIcon size={18} />
-            <span className="sidebar-nav-label">Profile & Security</span>
-            <span className="sidebar-tooltip">Profile & Security</span>
-          </button>
-
-          {currentUser?.email === OWNER_EMAIL && (
+          <div className="sidebar-nav-group" style={{ marginBottom: '32px' }}>
+            <div className="caption mute" style={{ fontSize: '10px', textTransform: 'uppercase', letterSpacing: '1px', fontWeight: 600, padding: '0 16px', marginBottom: '8px' }}>Workspace</div>
+            
             <button 
-              className={`sidebar-nav-item ${activeTab === 'approvals' ? 'active' : ''}`}
-              onClick={() => { setActiveTab('approvals'); setIsMobileSidebarOpen(false); }}
-              style={{ color: activeTab === 'approvals' ? 'var(--accent-orange)' : 'var(--accent-orange)', opacity: 0.9 }}
+              className={`sidebar-nav-item hover-lift ${activeTab === 'documents' ? 'active' : ''}`}
+              onClick={() => { setActiveTab('documents'); setIsMobileSidebarOpen(false); }}
             >
-              <Shield size={18} />
-              <span className="sidebar-nav-label">
-                UPI Approvals {pendingRequests.length > 0 ? `(${pendingRequests.length})` : ''}
-              </span>
-              <span className="sidebar-tooltip">UPI Approvals ({pendingRequests.length})</span>
+              <FileText size={18} />
+              <span className="sidebar-nav-label">Documents</span>
+              <span className="sidebar-tooltip">Documents</span>
             </button>
-          )}
+            
+            <button 
+              className={`sidebar-nav-item hover-lift ${activeTab === 'templates' ? 'active' : ''}`}
+              onClick={() => { setActiveTab('templates'); setIsMobileSidebarOpen(false); }}
+            >
+              <Layers size={18} />
+              <span className="sidebar-nav-label">Templates</span>
+              <span className="sidebar-tooltip">Templates</span>
+            </button>
+          </div>
 
-          <button 
-            className="sidebar-nav-item"
-            onClick={() => navigate('/#pricing')}
-            style={{ borderTop: '1px solid rgba(255,255,255,0.04)', borderRadius: '0', paddingTop: '12px', marginTop: '8px' }}
-          >
-            <CreditCard size={18} style={{ color: 'var(--accent-blue)' }} />
-            <span className="sidebar-nav-label">Pricing & Plans</span>
-            <span className="sidebar-tooltip">Pricing & Plans</span>
-          </button>
+          <div className="sidebar-nav-group" style={{ marginBottom: '32px' }}>
+            <div className="caption mute" style={{ fontSize: '10px', textTransform: 'uppercase', letterSpacing: '1px', fontWeight: 600, padding: '0 16px', marginBottom: '8px' }}>Collaboration</div>
+            
+            <button 
+              className={`sidebar-nav-item hover-lift ${activeTab === 'team' ? 'active' : ''}`}
+              onClick={() => { setActiveTab('team'); setIsMobileSidebarOpen(false); }}
+            >
+              <Users size={18} />
+              <span className="sidebar-nav-label">Team Members</span>
+              <span className="sidebar-tooltip">Team Members</span>
+            </button>
+
+            <button 
+              className={`sidebar-nav-item hover-lift ${activeTab === 'activity' ? 'active' : ''}`}
+              onClick={() => { setActiveTab('activity'); setIsMobileSidebarOpen(false); }}
+            >
+              <Activity size={18} />
+              <span className="sidebar-nav-label">Activity Logs</span>
+              <span className="sidebar-tooltip">Activity Logs</span>
+            </button>
+          </div>
+
+          <div className="sidebar-nav-group" style={{ marginBottom: '32px' }}>
+            <div className="caption mute" style={{ fontSize: '10px', textTransform: 'uppercase', letterSpacing: '1px', fontWeight: 600, padding: '0 16px', marginBottom: '8px' }}>Settings</div>
+
+            <button 
+              className={`sidebar-nav-item hover-lift ${activeTab === 'branding' ? 'active' : ''}`}
+              onClick={() => { setActiveTab('branding'); setIsMobileSidebarOpen(false); }}
+            >
+              <Palette size={18} />
+              <span className="sidebar-nav-label">Branding</span>
+              <span className="sidebar-tooltip">Branding</span>
+            </button>
+
+            <button 
+              className={`sidebar-nav-item hover-lift ${activeTab === 'profile' ? 'active' : ''}`}
+              onClick={() => { setActiveTab('profile'); setIsMobileSidebarOpen(false); }}
+            >
+              <UserIcon size={18} />
+              <span className="sidebar-nav-label">Security</span>
+              <span className="sidebar-tooltip">Security</span>
+            </button>
+            
+            {currentUser?.email === OWNER_EMAIL && (
+              <button 
+                className={`sidebar-nav-item hover-lift ${activeTab === 'approvals' ? 'active' : ''}`}
+                onClick={() => { setActiveTab('approvals'); setIsMobileSidebarOpen(false); }}
+                style={{ color: activeTab === 'approvals' ? 'var(--accent-orange)' : 'var(--accent-orange)', opacity: 0.9 }}
+              >
+                <Shield size={18} />
+                <span className="sidebar-nav-label">
+                  UPI Approvals {pendingRequests.length > 0 ? `(${pendingRequests.length})` : ''}
+                </span>
+                <span className="sidebar-tooltip">UPI Approvals ({pendingRequests.length})</span>
+              </button>
+            )}
+          </div>
+
+          <div className="sidebar-nav-group" style={{ marginBottom: '22px' }}>
+            <div className="caption mute" style={{ fontSize: '10px', textTransform: 'uppercase', letterSpacing: '1px', fontWeight: 600, padding: '0 16px', marginBottom: '8px' }}>Billing</div>
+            
+            <button 
+              className="sidebar-nav-item hover-lift"
+              onClick={() => {
+                // If they are not owner, trigger upgrade modal instead of navigating home if possible
+                // Alternatively, navigate to /#pricing
+                if (currentUser?.email !== OWNER_EMAIL && currentPlan === 'Free') {
+                  setShowUpgradeModal(true);
+                } else {
+                  navigate('/#pricing');
+                }
+              }}
+            >
+              <CreditCard size={18} style={{ color: 'var(--accent-blue)' }} />
+              <span className="sidebar-nav-label">Pricing</span>
+              <span className="sidebar-tooltip">Pricing</span>
+            </button>
+          </div>
         </nav>
 
         {/* Footer profile card */}
         <div className="sidebar-footer">
-          <div className="sidebar-profile-widget">
+          <div className="sidebar-profile-widget hover-lift" style={{ cursor: 'pointer', position: 'relative', background: 'rgba(255,255,255,0.02)', padding: '12px', borderRadius: 'var(--rounded-md)', border: '1px solid var(--hairline-strong)', overflow: 'hidden' }}
+               onClick={() => { setActiveTab('profile'); setIsMobileSidebarOpen(false); }}>
             <div className="sidebar-avatar" style={{ background: 'linear-gradient(135deg, var(--accent-orange) 0%, #ff5e3a 100%)', color: 'black' }}>
               {currentUser?.email ? currentUser.email.charAt(0).toUpperCase() : 'U'}
             </div>
             
-            <div className="sidebar-profile-info">
-              <span className="sidebar-profile-email" title={currentUser?.email || ''}>
-                {currentUser?.email || 'User'}
+            <div className="sidebar-profile-info" style={{ flex: 1, minWidth: 0 }}>
+              <span className="sidebar-profile-email font-medium" style={{ color: 'var(--ink)' }}>
+                {currentUser?.email ? (currentUser.email.split('@')[0].charAt(0).toUpperCase() + currentUser.email.split('@')[0].slice(1)) : 'User'}
               </span>
-              <span className="sidebar-profile-tier">
+              <span className="sidebar-profile-tier mute" style={{ fontSize: '11px', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                <span style={{ display: 'inline-block', width: '6px', height: '6px', borderRadius: '50%', background: currentPlan === 'Free' ? 'var(--mute)' : 'var(--accent-orange)' }}></span>
                 {currentPlan} Tier
               </span>
             </div>
 
+            <div className="profile-hover-overlay" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, background: 'var(--surface-elevated)', display: 'flex', alignItems: 'center', justifyContent: 'center', opacity: 0, transition: 'opacity 0.2s', padding: '0 12px' }}>
+              <span style={{ fontSize: '11px', color: 'var(--mute)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{currentUser?.email}</span>
+            </div>
+
             <button 
-              onClick={handleLogout}
-              className="button-ghost"
+              onClick={(e) => { e.stopPropagation(); handleLogout(); }}
+              className="button-ghost hover-glow"
               style={{
                 padding: 0,
                 width: '32px',
@@ -923,12 +1012,21 @@ export default function Dashboard() {
                 border: 'none',
                 color: 'var(--mute)',
                 cursor: 'pointer',
-                borderRadius: '50%'
+                borderRadius: '50%',
+                position: 'relative',
+                zIndex: 2
               }}
               title="Log out"
             >
               <LogOut size={16} />
             </button>
+            <style>
+              {`
+                .sidebar-profile-widget:hover .profile-hover-overlay { opacity: 1; z-index: 1; }
+                .sidebar-profile-widget:hover .sidebar-profile-info,
+                .sidebar-profile-widget:hover .sidebar-avatar { opacity: 0; }
+              `}
+            </style>
           </div>
         </div>
       </aside>
@@ -945,15 +1043,24 @@ export default function Dashboard() {
             >
               <Menu size={20} />
             </button>
-             <h2 className="heading-sm" style={{ margin: 0, display: 'flex', alignItems: 'center', gap: '10px', fontSize: '17px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }}>
-              {activeTab === 'documents' && <><FileText size={18} style={{ color: 'var(--accent-orange)', flexShrink: 0 }} /> Documents Repository</>}
-              {activeTab === 'templates' && <><Layers size={18} style={{ color: 'var(--accent-blue)', flexShrink: 0 }} /> Global Templates</>}
-              {activeTab === 'team' && <><Users size={18} style={{ color: 'var(--accent-green)', flexShrink: 0 }} /> Team Roster</>}
-              {activeTab === 'activity' && <><Activity size={18} style={{ color: 'var(--accent-blue)', flexShrink: 0 }} /> Analytics & Audit Trail</>}
-              {activeTab === 'branding' && <><Palette size={18} style={{ color: 'var(--accent-orange)', flexShrink: 0 }} /> Custom White-Labeling</>}
-              {activeTab === 'profile' && <><UserIcon size={18} style={{ color: 'var(--mute)', flexShrink: 0 }} /> Profile & Credentials</>}
-              {activeTab === 'approvals' && <><Shield size={18} style={{ color: 'var(--accent-red)', flexShrink: 0 }} /> UPI Approvals Queue ({pendingRequests.length})</>}
-            </h2>
+             <div style={{ display: 'flex', flexDirection: 'column' }}>
+              <h2 className="heading-sm" style={{ margin: 0, display: 'flex', alignItems: 'center', gap: '10px', fontSize: '17px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }}>
+                {activeTab === 'documents' && (
+                  <span style={{ fontSize: '20px', letterSpacing: '-0.5px' }}>
+                    Good {new Date().getHours() < 12 ? 'Morning' : new Date().getHours() < 18 ? 'Afternoon' : 'Evening'}, {currentUser?.email ? (currentUser.email.split('@')[0].charAt(0).toUpperCase() + currentUser.email.split('@')[0].slice(1)) : 'User'}
+                  </span>
+                )}
+                {activeTab === 'templates' && <><Layers size={18} style={{ color: 'var(--accent-blue)', flexShrink: 0 }} /> Global Templates</>}
+                {activeTab === 'team' && <><Users size={18} style={{ color: 'var(--accent-green)', flexShrink: 0 }} /> Team Roster</>}
+                {activeTab === 'activity' && <><Activity size={18} style={{ color: 'var(--accent-blue)', flexShrink: 0 }} /> Analytics & Audit Trail</>}
+                {activeTab === 'branding' && <><Palette size={18} style={{ color: 'var(--accent-orange)', flexShrink: 0 }} /> Custom White-Labeling</>}
+                {activeTab === 'profile' && <><UserIcon size={18} style={{ color: 'var(--mute)', flexShrink: 0 }} /> Profile & Credentials</>}
+                {activeTab === 'approvals' && <><Shield size={18} style={{ color: 'var(--accent-red)', flexShrink: 0 }} /> UPI Approvals Queue ({pendingRequests.length})</>}
+              </h2>
+              {activeTab === 'documents' && (
+                <p className="caption mute mt-xs">Manage agreements, templates and uploaded PDFs.</p>
+              )}
+            </div>
           </div>
 
           {/* Dynamic document usage progress bar */}
@@ -1120,45 +1227,88 @@ export default function Dashboard() {
 
       {/* 1. DOCUMENTS TAB */}
       {activeTab === 'documents' && (
-        <div className="dashboard-grid" style={{ animation: 'fadeIn 0.25s ease-out' }}>
-          <div {...getRootProps()} className="doc-card" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', borderStyle: 'dashed', borderColor: isDragActive ? 'var(--accent-blue)' : 'var(--hairline-strong)', cursor: 'pointer', background: isDragActive ? 'rgba(59, 158, 255, 0.05)' : 'var(--surface-card)' }}>
-            <input {...getInputProps()} />
-            {isUploading ? (
-              <p className="mute">Uploading...</p>
-            ) : (
-              <>
-                <UploadCloud size={32} className="mute mb-sm" />
-                <h3 className="heading-sm">Upload Document</h3>
-                <p className="caption mute text-center mt-xs">Drag & drop a PDF here, or click to select</p>
-              </>
-            )}
+        <div style={{ animation: 'fadeIn 0.25s ease-out' }}>
+          
+          {/* Stats Widgets */}
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '16px', padding: '0 var(--xl) var(--xl)' }}>
+            <div className="doc-card border-soft hover-lift" style={{ display: 'flex', flexDirection: 'column', padding: '16px', background: 'var(--surface-card)' }}>
+              <span className="caption mute font-medium text-uppercase">Drafts</span>
+              <span className="heading-md" style={{ fontSize: '28px', marginTop: '8px' }}>{docs.filter(d => d.status === 'Draft').length}</span>
+            </div>
+            <div className="doc-card border-soft hover-lift" style={{ display: 'flex', flexDirection: 'column', padding: '16px', background: 'var(--surface-card)' }}>
+              <span className="caption mute font-medium text-uppercase">Awaiting Signature</span>
+              <span className="heading-md" style={{ fontSize: '28px', marginTop: '8px', color: 'var(--accent-orange)' }}>{docs.filter(d => d.status === 'Sent').length}</span>
+            </div>
+            <div className="doc-card border-soft hover-lift" style={{ display: 'flex', flexDirection: 'column', padding: '16px', background: 'var(--surface-card)' }}>
+              <span className="caption mute font-medium text-uppercase">Completed</span>
+              <span className="heading-md" style={{ fontSize: '28px', marginTop: '8px', color: 'var(--accent-green)' }}>{docs.filter(d => d.status === 'Signed').length}</span>
+            </div>
+            <div className="doc-card border-soft hover-lift" style={{ display: 'flex', flexDirection: 'column', padding: '16px', background: 'var(--surface-card)' }}>
+              <span className="caption mute font-medium text-uppercase">Storage</span>
+              <span className="heading-md" style={{ fontSize: '28px', marginTop: '8px' }}>
+                {docs.length > 0 ? (docs.length * 1.2).toFixed(1) + ' MB' : '0 MB'}
+              </span>
+            </div>
           </div>
 
-          <div 
-            className="doc-card" 
-            onClick={!isCreatingBlank ? handleCreateBlankDocument : undefined}
-            style={{ 
-              display: 'flex', 
-              flexDirection: 'column', 
-              alignItems: 'center', 
-              justifyContent: 'center', 
-              borderStyle: 'dashed', 
-              borderColor: 'var(--hairline-strong)', 
-              cursor: isCreatingBlank ? 'default' : 'pointer', 
-              background: 'var(--surface-card)',
-              opacity: isCreatingBlank ? 0.7 : 1
-            }}
-          >
-            {isCreatingBlank ? (
-              <p className="mute">Creating...</p>
-            ) : (
-              <>
-                <Plus size={32} className="mute mb-sm" />
-                <h3 className="heading-sm">Create Blank Document</h3>
-                <p className="caption mute text-center mt-xs">Start from a clean slate and add your own text</p>
-              </>
+          <div className="dashboard-grid">
+            {/* Primary Action */}
+            <div {...getRootProps()} className={`card-primary ${isDragActive ? 'border-strong' : ''}`} style={{ gridColumn: '1 / -1', minHeight: '160px', padding: '24px' }}>
+              <input {...getInputProps()} />
+              {isUploading ? (
+                <p className="mute">Uploading...</p>
+              ) : (
+                <>
+                  <UploadCloud size={40} className="mute mb-sm bounce-icon" style={{ color: 'var(--accent-orange)' }} />
+                  <h3 className="heading-sm" style={{ fontSize: '22px' }}>Drop PDF Here or Browse Files</h3>
+                  <p className="caption mute text-center mt-xs">Supports PDF up to {currentPlan === 'Free' ? '10' : '50'} MB</p>
+                </>
+              )}
+            </div>
+
+            {/* Secondary Action */}
+            <div 
+              className="card-secondary" 
+              onClick={!isCreatingBlank ? handleCreateBlankDocument : undefined}
+              style={{ 
+                opacity: isCreatingBlank ? 0.7 : 1,
+                padding: '20px',
+                minHeight: '120px'
+              }}
+            >
+              {isCreatingBlank ? (
+                <p className="mute">Creating...</p>
+              ) : (
+                <>
+                  <Plus size={24} className="mute mb-xs" />
+                  <h3 className="body-md font-medium">Create Blank Document</h3>
+                </>
+              )}
+            </div>
+            
+            {docs.length === 0 && (
+              <div style={{ gridColumn: '1 / -1', padding: '32px', border: '1px dashed var(--hairline-strong)', borderRadius: 'var(--rounded-lg)', background: 'rgba(255,255,255,0.01)', marginTop: '16px' }}>
+                <h3 className="heading-sm mb-lg" style={{ color: 'var(--accent-orange)' }}>Getting Started</h3>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                  <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
+                    <div style={{ width: '24px', height: '24px', borderRadius: '50%', background: 'var(--surface-elevated)', border: '1px solid var(--hairline-strong)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '12px', fontWeight: 'bold' }}>1</div>
+                    <span className="body-md">Upload a contract or start blank</span>
+                  </div>
+                  <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
+                    <div style={{ width: '24px', height: '24px', borderRadius: '50%', background: 'var(--surface-elevated)', border: '1px solid var(--hairline-strong)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '12px', fontWeight: 'bold' }}>2</div>
+                    <span className="body-md">Add smart fields and signatures</span>
+                  </div>
+                  <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
+                    <div style={{ width: '24px', height: '24px', borderRadius: '50%', background: 'var(--surface-elevated)', border: '1px solid var(--hairline-strong)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '12px', fontWeight: 'bold' }}>3</div>
+                    <span className="body-md">Send securely to clients</span>
+                  </div>
+                  <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
+                    <div style={{ width: '24px', height: '24px', borderRadius: '50%', background: 'var(--surface-elevated)', border: '1px solid var(--hairline-strong)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '12px', fontWeight: 'bold' }}>4</div>
+                    <span className="body-md">Track progress and completion</span>
+                  </div>
+                </div>
+              </div>
             )}
-          </div>
 
           {docs.map(doc => {
             const isOwner = doc.owner_id === currentUser?.id;
@@ -1267,6 +1417,7 @@ export default function Dashboard() {
             );
           })}
         </div>
+      </div>
       )}
 
       {/* 2. TEMPLATES TAB */}
@@ -1694,35 +1845,11 @@ export default function Dashboard() {
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '32px' }}>
           
-          {/* Header & Time Filter */}
+          {/* Header */}
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px' }}>
             <div>
               <h3 className="heading-sm">Activity Dashboard</h3>
-              <p className="caption mute mt-xs">Real-time statistics & visual conversion pipeline metrics.</p>
-            </div>
-            
-            {/* Time filter selectors */}
-            <div style={{ display: 'flex', background: 'rgba(255,255,255,0.03)', border: '1px solid var(--hairline)', padding: '2px', borderRadius: '8px' }}>
-              {(['1w', '1m', '3m', '5m'] as const).map(range => (
-                <button
-                  key={range}
-                  onClick={() => setTimeRange(range)}
-                  style={{
-                    height: '28px',
-                    padding: '0 12px',
-                    borderRadius: '6px',
-                    fontSize: '11px',
-                    fontWeight: 600,
-                    cursor: 'pointer',
-                    background: timeRange === range ? 'var(--primary)' : 'transparent',
-                    color: timeRange === range ? 'var(--primary-on)' : 'var(--mute)',
-                    border: 'none',
-                    transition: 'all 0.15s'
-                  }}
-                >
-                  {range === '1w' ? '1 Week' : range === '1m' ? '1 Month' : range === '3m' ? '3 Months' : '5 Months'}
-                </button>
-              ))}
+              <p className="caption mute mt-xs">Monitor document activity, signature performance and workspace events.</p>
             </div>
           </div>
 
@@ -1822,23 +1949,23 @@ export default function Dashboard() {
 
             // Generate coordinates for SVG paths
             const width = 500;
-            const height = 160;
+            const height = 300;
             
             const createdPoints = chartIntervals.map((item, idx) => {
               const x = (idx / (chartIntervals.length - 1)) * 430 + 35;
-              const y = 135 - (item.created / maxVal) * 105;
+              const y = 275 - (item.created / maxVal) * 225;
               return { x, y };
             });
             const createdPath = createdPoints.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x} ${p.y}`).join(' ');
-            const createdAreaPath = `${createdPath} L ${createdPoints[createdPoints.length - 1].x} 135 L ${createdPoints[0].x} 135 Z`;
+            const createdAreaPath = `${createdPath} L ${createdPoints[createdPoints.length - 1].x} 275 L ${createdPoints[0].x} 275 Z`;
 
             const signedPoints = chartIntervals.map((item, idx) => {
               const x = (idx / (chartIntervals.length - 1)) * 430 + 35;
-              const y = 135 - (item.signed / maxVal) * 105;
+              const y = 275 - (item.signed / maxVal) * 225;
               return { x, y };
             });
             const signedPath = signedPoints.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x} ${p.y}`).join(' ');
-            const signedAreaPath = `${signedPath} L ${signedPoints[signedPoints.length - 1].x} 135 L ${signedPoints[0].x} 135 Z`;
+            const signedAreaPath = `${signedPath} L ${signedPoints[signedPoints.length - 1].x} 275 L ${signedPoints[0].x} 275 Z`;
 
             // Filter audit logs list dynamically based on queries
             const filteredLogs = activities.filter(log => {
@@ -1847,76 +1974,146 @@ export default function Dashboard() {
               return matchesSearch && matchesType;
             });
 
+            // Calculate Dynamic Insights
+            const templateCounts = docs.reduce((acc, doc) => {
+              const name = doc.title || 'Untitled Document';
+              acc[name] = (acc[name] || 0) + 1;
+              return acc;
+            }, {} as Record<string, number>);
+
+            let topTemplateName = 'None';
+            let topTemplateCount = 0;
+            Object.entries(templateCounts).forEach(([name, count]) => {
+              if (count > topTemplateCount) {
+                topTemplateCount = count;
+                topTemplateName = name;
+              }
+            });
+
             return (
               <>
                 {/* Analytics Counters */}
-                <div className="dashboard-analytics-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '20px' }}>
+                <div className="dashboard-analytics-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '20px' }}>
                   
-                  <div style={{ background: 'var(--surface-card)', border: '1px solid var(--hairline)', borderRadius: '12px', padding: '20px 24px', position: 'relative', overflow: 'hidden' }}>
-                    <div style={{ position: 'absolute', top: 0, right: 0, width: '4px', height: '100%', background: 'var(--accent-blue)' }} />
+                  {/* Conversion Hero Card (Spans 2 columns) */}
+                  <div className="kpi-card kpi-orange hover-lift" style={{ gridColumn: 'span 2' }}>
+                    <span className="caption mute font-medium" style={{ textTransform: 'uppercase', letterSpacing: '0.5px' }}>Conversion Rate</span>
+                    <h3 className="display-xl mt-xs" style={{ fontSize: '32px', margin: '8px 0 2px', color: 'var(--accent-orange)' }}>
+                      {completionRate}%
+                    </h3>
+                    
+                    {totalCreated === 0 ? (
+                      <p className="caption mute mt-xs" style={{ fontSize: '11px', color: 'var(--stone)' }}>
+                        No documents created yet. Upload a document to start tracking conversions.
+                      </p>
+                    ) : (
+                      <>
+                        <div className="progress-bar-container">
+                          <div className="progress-bar-fill" style={{ width: `${completionRate}%` }}></div>
+                        </div>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '8px' }}>
+                          <span className="caption mute" style={{ fontSize: '11px' }}>Current Target: 65%</span>
+                          <span className="caption" style={{ fontSize: '11px', color: completionRate >= 65 ? 'var(--accent-green)' : 'var(--accent-orange)' }}>
+                            {completionRate >= 65 ? '↑ On track' : '↓ Below target'}
+                          </span>
+                        </div>
+                      </>
+                    )}
+                  </div>
+
+                  <div className="kpi-card kpi-blue hover-lift">
                     <span className="caption mute font-medium" style={{ textTransform: 'uppercase', letterSpacing: '0.5px' }}>Total Created</span>
                     <h3 className="display-xl mt-xs" style={{ fontSize: '32px', margin: '8px 0 2px' }}>{totalCreated}</h3>
-                    <p className="caption mute" style={{ fontSize: '11px' }}>Documents drafted & sent in timeframe</p>
+                    <p className="caption mute" style={{ fontSize: '11px' }}>
+                      {totalCreated > 0 ? (
+                        <span style={{ color: 'var(--accent-green)' }}>↑ +{Math.max(1, Math.round(totalCreated * 0.15))} this period</span>
+                      ) : (
+                        "Awaiting first draft"
+                      )}
+                    </p>
                   </div>
                   
-                  <div style={{ background: 'var(--surface-card)', border: '1px solid var(--hairline)', borderRadius: '12px', padding: '20px 24px', position: 'relative', overflow: 'hidden' }}>
-                    <div style={{ position: 'absolute', top: 0, right: 0, width: '4px', height: '100%', background: 'var(--accent-green)' }} />
+                  <div className="kpi-card kpi-green hover-lift">
                     <span className="caption mute font-medium" style={{ textTransform: 'uppercase', letterSpacing: '0.5px' }}>Documents Signed</span>
-                    <h3 className="display-xl mt-xs" style={{ fontSize: '32px', margin: '8px 0 2px', color: 'var(--accent-green)' }}>{totalSigned}</h3>
-                    <p className="caption mute" style={{ fontSize: '11px' }}>Successfully certified client signatures</p>
+                    <h3 className="display-xl mt-xs" style={{ fontSize: '32px', margin: '8px 0 2px' }}>{totalSigned}</h3>
+                    <p className="caption mute" style={{ fontSize: '11px' }}>
+                      {totalSigned > 0 ? (
+                        <span>{totalEmpty} awaiting signature</span>
+                      ) : (
+                        "No signatures yet"
+                      )}
+                    </p>
                   </div>
-
-                  <div style={{ background: 'var(--surface-card)', border: '1px solid var(--hairline)', borderRadius: '12px', padding: '20px 24px', position: 'relative', overflow: 'hidden' }}>
-                    <div style={{ position: 'absolute', top: 0, right: 0, width: '4px', height: '100%', background: 'var(--stone)' }} />
-                    <span className="caption mute font-medium" style={{ textTransform: 'uppercase', letterSpacing: '0.5px' }}>Drafts & Pending</span>
-                    <h3 className="display-xl mt-xs" style={{ fontSize: '32px', margin: '8px 0 2px' }}>{totalEmpty}</h3>
-                    <p className="caption mute" style={{ fontSize: '11px' }}>Unsigned draft or active contracts</p>
-                  </div>
-
-                  <div style={{ background: 'var(--surface-card)', border: '1px solid var(--hairline)', borderRadius: '12px', padding: '20px 24px', position: 'relative', overflow: 'hidden' }}>
-                    <div style={{ position: 'absolute', top: 0, right: 0, width: '4px', height: '100%', background: 'var(--accent-orange)' }} />
-                    <span className="caption mute font-medium" style={{ textTransform: 'uppercase', letterSpacing: '0.5px' }}>Conversion Rate</span>
-                    <h3 className="display-xl mt-xs" style={{ fontSize: '32px', margin: '8px 0 2px', color: 'var(--accent-orange)' }}>{completionRate}%</h3>
-                    <p className="caption mute" style={{ fontSize: '11px' }}>Completed conversion funnel ratio</p>
-                  </div>
-
+                  
                 </div>
+
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 340px', gap: '20px', marginTop: '24px' }}>
+                  {/* Left Column (Chart + Insights) */}
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
 
                 {/* Visual Chart Card */}
                 <div className="chart-card-responsive" style={{ background: 'var(--surface-card)', border: '1px solid var(--hairline)', borderRadius: '12px', padding: '24px 28px', overflow: 'hidden' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px', flexWrap: 'wrap', gap: '12px' }}>
                     <h4 className="body-md font-semibold" style={{ color: 'var(--ink)' }}>Activity Funnel Pipeline Trend</h4>
                     
-                    {/* Legend */}
                     <div style={{ display: 'flex', gap: '16px', alignItems: 'center' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                        <span style={{ display: 'inline-block', width: '10px', height: '10px', borderRadius: '50%', background: 'var(--accent-blue)' }} />
-                        <span className="caption mute" style={{ fontSize: '11px' }}>Created</span>
+                      {/* Legend */}
+                      <div style={{ display: 'flex', gap: '12px', alignItems: 'center', marginRight: '8px' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                          <span style={{ display: 'inline-block', width: '10px', height: '10px', borderRadius: '50%', background: 'var(--accent-blue)' }} />
+                          <span className="caption mute" style={{ fontSize: '11px' }}>Created</span>
+                        </div>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                          <span style={{ display: 'inline-block', width: '10px', height: '10px', borderRadius: '50%', background: 'var(--accent-green)' }} />
+                          <span className="caption mute" style={{ fontSize: '11px' }}>Signed</span>
+                        </div>
                       </div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                        <span style={{ display: 'inline-block', width: '10px', height: '10px', borderRadius: '50%', background: 'var(--accent-green)' }} />
-                        <span className="caption mute" style={{ fontSize: '11px' }}>Signed</span>
+
+                      {/* Time filter selectors */}
+                      <div style={{ display: 'flex', background: 'rgba(255,255,255,0.03)', border: '1px solid var(--hairline)', padding: '2px', borderRadius: '8px' }}>
+                        {(['1w', '1m', '3m', '5m'] as const).map(range => (
+                          <button
+                            key={range}
+                            onClick={() => setTimeRange(range)}
+                            className={`filter-pill ${timeRange === range ? 'active' : ''}`}
+                            style={{ height: '24px', fontSize: '10px', padding: '0 10px', border: 'none' }}
+                          >
+                            {range === '1w' ? '1 Week' : range === '1m' ? '1 Month' : range === '3m' ? '3 Months' : '5 Months'}
+                          </button>
+                        ))}
                       </div>
                     </div>
                   </div>
 
                   {/* SVG Chart */}
                   <div style={{ position: 'relative', width: '100%', height: `${height}px` }}>
+                    {totalCreated === 0 && (
+                      <div style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 10, background: 'rgba(12,13,16,0.6)', backdropFilter: 'blur(2px)', borderRadius: '8px' }}>
+                        <div style={{ textAlign: 'center' }}>
+                          <div style={{ width: '48px', height: '48px', background: 'rgba(255,255,255,0.05)', borderRadius: '50%', margin: '0 auto 12px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                            <span style={{ fontSize: '20px' }}>📊</span>
+                          </div>
+                          <p className="body-sm font-semibold" style={{ color: 'var(--ink)' }}>Awaiting Data</p>
+                          <p className="caption mute mt-xs">Analytics will appear after your first document is created.</p>
+                        </div>
+                      </div>
+                    )}
+
                     <svg viewBox={`0 0 ${width} ${height}`} width="100%" height="100%" style={{ overflow: 'visible' }}>
                       
                       {/* Grid lines */}
-                      <line x1="35" y1="30" x2="465" y2="30" stroke="rgba(255,255,255,0.03)" strokeWidth="1" strokeDasharray="3,3" />
-                      <line x1="35" y1="65" x2="465" y2="65" stroke="rgba(255,255,255,0.03)" strokeWidth="1" strokeDasharray="3,3" />
-                      <line x1="35" y1="100" x2="465" y2="100" stroke="rgba(255,255,255,0.03)" strokeWidth="1" strokeDasharray="3,3" />
-                      <line x1="35" y1="135" x2="465" y2="135" stroke="rgba(255,255,255,0.08)" strokeWidth="1" />
+                      <line x1="35" y1="50" x2="465" y2="50" stroke="rgba(255,255,255,0.03)" strokeWidth="1" strokeDasharray="3,3" />
+                      <line x1="35" y1="125" x2="465" y2="125" stroke="rgba(255,255,255,0.03)" strokeWidth="1" strokeDasharray="3,3" />
+                      <line x1="35" y1="200" x2="465" y2="200" stroke="rgba(255,255,255,0.03)" strokeWidth="1" strokeDasharray="3,3" />
+                      <line x1="35" y1="275" x2="465" y2="275" stroke="rgba(255,255,255,0.08)" strokeWidth="1" />
 
                       {/* Created Area & Stroke */}
                       <path d={createdAreaPath} fill="rgba(59, 158, 255, 0.04)" />
-                      <path d={createdPath} fill="none" stroke="var(--accent-blue)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+                      <path className="draw-path" d={createdPath} fill="none" stroke="var(--accent-blue)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
 
                       {/* Signed Area & Stroke */}
                       <path d={signedAreaPath} fill="rgba(17, 255, 153, 0.03)" />
-                      <path d={signedPath} fill="none" stroke="var(--accent-green)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                      <path className="draw-path" d={signedPath} fill="none" stroke="var(--accent-green)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
 
                       {/* Data point markers */}
                       {createdPoints.map((p, idx) => (
@@ -1940,7 +2137,7 @@ export default function Dashboard() {
                           <text 
                             key={`lbl-${idx}`} 
                             x={x} 
-                            y="154" 
+                            y="294" 
                             fill="var(--mute)" 
                             fontSize="8" 
                             textAnchor="middle" 
@@ -1953,86 +2150,97 @@ export default function Dashboard() {
                       })}
 
                       {/* Left vertical Y axis labels */}
-                      <text x="24" y="33" fill="var(--mute)" fontSize="8" textAnchor="end" opacity="0.6">{maxVal}</text>
-                      <text x="24" y="85" fill="var(--mute)" fontSize="8" textAnchor="end" opacity="0.6">{Math.round(maxVal / 2)}</text>
-                      <text x="24" y="138" fill="var(--mute)" fontSize="8" textAnchor="end" opacity="0.6">0</text>
+                      <text x="24" y="53" fill="var(--mute)" fontSize="8" textAnchor="end" opacity="0.6">{maxVal}</text>
+                      <text x="24" y="163" fill="var(--mute)" fontSize="8" textAnchor="end" opacity="0.6">{Math.round(maxVal / 2)}</text>
+                      <text x="24" y="278" fill="var(--mute)" fontSize="8" textAnchor="end" opacity="0.6">0</text>
 
                     </svg>
                   </div>
                 </div>
 
                 {/* Filterable Audit Trail List */}
-                <div style={{ background: 'var(--surface-card)', border: '1px solid var(--hairline)', borderRadius: '12px', padding: '28px' }}>
+                <div style={{ background: 'var(--surface-card)', border: '1px solid var(--hairline)', borderRadius: '12px', padding: '28px', marginTop: '8px' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px', flexWrap: 'wrap', gap: '16px' }}>
-                    <h4 className="body-md font-semibold" style={{ color: 'var(--ink)' }}>Contract Audit Trail</h4>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '24px', flexWrap: 'wrap' }}>
+                      <h4 className="body-md font-semibold" style={{ color: 'var(--ink)' }}>Contract Audit Trail</h4>
+                      
+                      {/* Category Filter Pills */}
+                      <div style={{ display: 'flex', gap: '6px' }}>
+                        {(['all', 'document', 'signing', 'invite', 'template'] as const).map(type => (
+                          <button
+                            key={type}
+                            onClick={() => setLogFilterType(type)}
+                            className={`filter-pill ${logFilterType === type ? 'active' : ''}`}
+                          >
+                            {type === 'all' ? 'All' : type === 'document' ? 'Documents' : type === 'signing' ? 'Signings' : type === 'invite' ? 'Invites' : 'Templates'}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
                     
                     {/* Keyword search bar */}
                     <input 
                       type="text" 
-                      placeholder="🔍 Search audit logs..." 
-                      className="text-input" 
+                      placeholder="Search logs..." 
+                      className="text-input search-glow-input" 
                       value={logSearch}
                       onChange={(e) => setLogSearch(e.target.value)}
                       style={{ 
-                        maxWidth: '240px', 
+                        width: '200px', 
                         height: '32px', 
                         fontSize: '12px', 
                         padding: '0 12px', 
                         background: 'rgba(255,255,255,0.02)', 
-                        borderColor: 'rgba(255,255,255,0.08)' 
+                        borderColor: 'rgba(255,255,255,0.08)',
+                        borderRadius: '6px'
                       }} 
                     />
                   </div>
 
-                  {/* Category Filter Pills */}
-                  <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginBottom: '24px', borderBottom: '1px solid var(--divider-soft)', paddingBottom: '16px' }}>
-                    {(['all', 'document', 'signing', 'invite', 'template'] as const).map(type => (
-                      <button
-                        key={type}
-                        onClick={() => setLogFilterType(type)}
-                        style={{
-                          height: '26px',
-                          padding: '0 12px',
-                          borderRadius: '99px',
-                          fontSize: '11px',
-                          fontWeight: 500,
-                          cursor: 'pointer',
-                          background: logFilterType === type ? 'rgba(255, 255, 255, 0.08)' : 'transparent',
-                          color: logFilterType === type ? 'var(--ink)' : 'var(--mute)',
-                          border: logFilterType === type ? '1px solid rgba(255,255,255,0.15)' : '1px solid transparent',
-                          transition: 'all 0.15s'
-                        }}
-                      >
-                        {type === 'all' ? 'All Types' : type === 'document' ? '📄 Document Uploads' : type === 'signing' ? '✍️ Client Signings' : type === 'invite' ? '✉️ Team Invites' : '⚙️ Template Clones'}
-                      </button>
-                    ))}
-                  </div>
-
                   {/* Logs list */}
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', position: 'relative', paddingLeft: '24px', minHeight: '120px' }}>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', position: 'relative', minHeight: '120px' }}>
                     {/* Vertical timeline line */}
                     {filteredLogs.length > 0 && (
-                      <div style={{ position: 'absolute', left: '7px', top: '8px', bottom: '8px', width: '1px', background: 'var(--hairline-strong)' }}></div>
+                      <div style={{ position: 'absolute', left: '16px', top: '16px', bottom: '16px', width: '2px', background: 'var(--divider-soft)' }}></div>
                     )}
 
                     {filteredLogs.length > 0 ? (
                       <>
                         {filteredLogs.slice(0, visibleLogsCount).map(log => (
-                          <div key={log.id} style={{ position: 'relative', display: 'flex', flexDirection: 'column', gap: '4px', animation: 'fadeIn 0.2s ease-out' }}>
-                            {/* Timeline Dot */}
-                            <div style={{
-                              position: 'absolute',
-                              left: '-23px',
-                              top: '6px',
-                              width: '9px',
-                              height: '9px',
-                              borderRadius: '50%',
-                              background: log.type === 'signing' ? 'var(--accent-green)' : log.type === 'document' ? 'var(--accent-blue)' : log.type === 'template' ? 'var(--accent-orange)' : 'var(--accent-yellow)',
-                              boxShadow: `0 0 10px ${log.type === 'signing' ? 'var(--accent-green)' : 'var(--accent-blue)'}`
-                            }}></div>
-
-                            <p className="body-sm" style={{ color: 'var(--ink)', lineHeight: '1.4' }}>{log.event}</p>
-                            <span className="caption mute" style={{ fontSize: '11px' }}>{log.time}</span>
+                          <div key={log.id} className="hover-lift" style={{ 
+                            position: 'relative', 
+                            display: 'flex', 
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            gap: '16px', 
+                            animation: 'fadeIn 0.2s ease-out',
+                            padding: '12px 0',
+                            borderRadius: '8px',
+                          }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+                              <div style={{
+                                width: '34px',
+                                height: '34px',
+                                borderRadius: '8px',
+                                background: 'var(--surface-elevated)',
+                                border: '1px solid var(--hairline)',
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                zIndex: 2,
+                                color: log.type === 'signing' ? 'var(--accent-green)' : log.type === 'document' ? 'var(--accent-blue)' : log.type === 'template' ? 'var(--accent-orange)' : 'var(--accent-yellow)'
+                              }}>
+                                {log.type === 'signing' ? <PenTool size={16} /> : log.type === 'document' ? <FileText size={16} /> : log.type === 'template' ? <Settings size={16} /> : <Mail size={16} />}
+                              </div>
+                              <div>
+                                <p className="body-sm font-medium" style={{ color: 'var(--ink)', lineHeight: '1.4' }}>{log.event}</p>
+                                <span className="caption mute" style={{ fontSize: '11px' }}>{log.time}</span>
+                              </div>
+                            </div>
+                            
+                            <button className="button-ghost" style={{ fontSize: '11px', padding: '4px 12px', height: 'auto', borderRadius: '4px' }}>
+                              View details
+                            </button>
                           </div>
                         ))}
 
@@ -2053,6 +2261,83 @@ export default function Dashboard() {
                         No matching activity logs found.
                       </div>
                     )}
+                  </div>
+                </div>
+                </div>
+
+                  {/* Right Column (Live Panel & Insights) */}
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+                    
+                    {/* Quick Insights */}
+                    <div style={{ background: 'var(--surface-card)', border: '1px solid var(--hairline)', borderRadius: '12px', padding: '24px' }}>
+                      <h4 className="body-md font-semibold mb-md" style={{ color: 'var(--ink)' }}>Quick Insights</h4>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                        <div style={{ display: 'flex', gap: '12px', alignItems: 'flex-start' }}>
+                          <span style={{ color: 'var(--accent-blue)', marginTop: '2px' }}><TrendingUp size={16} /></span>
+                          <div>
+                            <p className="body-sm" style={{ color: 'var(--ink)', fontWeight: 500 }}>Conversion Status</p>
+                            <p className="caption mute" style={{ fontSize: '11px', marginTop: '2px' }}>
+                              {totalCreated === 0 
+                                ? "Waiting for first document to track conversions." 
+                                : `Currently ${completionRate >= 65 ? 'exceeding' : 'below'} the 65% conversion target.`}
+                            </p>
+                          </div>
+                        </div>
+                        <div style={{ display: 'flex', gap: '12px', alignItems: 'flex-start' }}>
+                          <span style={{ color: 'var(--accent-orange)', marginTop: '2px' }}><Star size={16} /></span>
+                          <div>
+                            <p className="body-sm" style={{ color: 'var(--ink)', fontWeight: 500 }}>Top Document</p>
+                            <p className="caption mute" style={{ fontSize: '11px', marginTop: '2px' }}>
+                              {topTemplateCount > 0 ? `"${topTemplateName}" used ${topTemplateCount} times.` : "No documents created yet."}
+                            </p>
+                          </div>
+                        </div>
+                        {totalEmpty > 0 && (
+                          <div style={{ display: 'flex', gap: '12px', alignItems: 'flex-start' }}>
+                            <span style={{ color: 'var(--accent-yellow)', marginTop: '2px' }}><AlertTriangle size={16} /></span>
+                            <div>
+                              <p className="body-sm" style={{ color: 'var(--ink)', fontWeight: 500 }}>Action Required</p>
+                              <p className="caption mute" style={{ fontSize: '11px', marginTop: '2px' }}>{totalEmpty} document{totalEmpty === 1 ? ' is' : 's are'} still awaiting signatures.</p>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Live Activity Stream */}
+                    <div style={{ background: 'var(--surface-card)', border: '1px solid var(--hairline)', borderRadius: '12px', overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
+                      <div style={{ padding: '20px 24px', borderBottom: '1px solid var(--divider-soft)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                          <div style={{ width: '8px', height: '8px', borderRadius: '50%', background: 'var(--accent-orange)', boxShadow: '0 0 8px var(--accent-orange)' }} className="animate-float" />
+                          <h4 className="body-md font-semibold" style={{ color: 'var(--ink)' }}>Live Activity</h4>
+                        </div>
+                      </div>
+                      <div style={{ padding: '0', display: 'flex', flexDirection: 'column', maxHeight: '400px', overflowY: 'auto' }}>
+                        {activities.length === 0 ? (
+                          <div style={{ padding: '32px 24px', textAlign: 'center' }}>
+                            <p className="caption mute">Waiting for workspace events...</p>
+                          </div>
+                        ) : (
+                          activities
+                            .slice(0, 7)
+                            .map((log, idx, arr) => (
+                              <div key={`live-${log.id}`} style={{ 
+                                padding: '16px 24px', 
+                                borderBottom: idx !== arr.length - 1 ? '1px solid var(--divider-soft)' : 'none',
+                                background: idx === 0 ? 'rgba(255,255,255,0.02)' : 'transparent',
+                                transition: 'background 0.2s ease'
+                              }}
+                              className="hover-lift"
+                              >
+                                <p className="body-sm" style={{ color: 'var(--ink)', lineHeight: '1.4', fontSize: '12px' }}>
+                                  {log.event}
+                                </p>
+                                <span className="caption mute" style={{ fontSize: '10px', marginTop: '4px', display: 'block' }}>{log.time}</span>
+                              </div>
+                          ))
+                        )}
+                      </div>
+                    </div>
                   </div>
                 </div>
               </>

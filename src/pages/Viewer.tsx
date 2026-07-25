@@ -483,6 +483,9 @@ export default function Viewer() {
             const fontFamily = parts[3] || 'Arial';
             const isBold = parts[4] === 'true';
             const isItalic = parts[5] === 'true';
+            const isUnderline = parts[6] === 'true';
+            const color = parts[7] || '#000000';
+            const align = parts[8] || 'left';
             return (
               <div 
                 key={tag.id} 
@@ -494,22 +497,30 @@ export default function Viewer() {
                   height: pctHeight,
                   border: 'none',
                   background: 'transparent',
-                  display: 'flex',
-                  alignItems: 'center',
+                  display: 'block',
                   padding: '0 8px',
                   fontSize: `${fontSize}px`,
                   fontFamily: fontFamily,
                   fontWeight: isBold ? 'bold' : 'normal',
                   fontStyle: isItalic ? 'italic' : 'normal',
-                  color: '#000000',
+                  textDecoration: isUnderline ? 'underline' : 'none',
+                  color: color,
+                  textAlign: align as any,
                   wordBreak: 'break-word',
+                  whiteSpace: 'pre-wrap',
                   lineHeight: '1.2',
                   zIndex: 9,
                   pointerEvents: 'none',
-                  userSelect: 'none'
+                  userSelect: 'none',
+                  overflow: 'hidden'
                 }}
               >
-                {content}
+                {content.split('\n').map((line, i, arr) => (
+                  <span key={i}>
+                    {line}
+                    {i < arr.length - 1 && <br />}
+                  </span>
+                ))}
               </div>
             );
           } else {

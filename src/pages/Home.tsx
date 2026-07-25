@@ -367,25 +367,74 @@ export default function Home() {
       </button>
     );
   };
+  const [mousePos, setMousePos] = useState({ x: 50, y: 50 });
+
+  const handleHeroMouseMove = (e: React.MouseEvent) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const x = ((e.clientX - rect.left) / rect.width) * 100;
+    const y = ((e.clientY - rect.top) / rect.height) * 100;
+    setMousePos({ x, y });
+  };
 
   return (
-    <section className="page-section active">
-      <div className="hero-stripe" style={{ paddingBottom: '24px' }}>
-        <div className="glow-red"></div>
-        <div className="hero-content">
+    <section className="page-section active" style={{ position: 'relative' }} onMouseMove={handleHeroMouseMove}>
+      <div style={{ position: 'absolute', top: `${mousePos.y}%`, left: `${mousePos.x}%`, transform: 'translate(-50%, -50%)', width: '600px', height: '600px', background: 'radial-gradient(circle, rgba(255, 128, 31, 0.08) 0%, transparent 70%)', filter: 'blur(80px)', zIndex: -1, pointerEvents: 'none', transition: 'top 0.4s ease-out, left 0.4s ease-out' }}></div>
+      <div className="hero-stripe" style={{ paddingBottom: '24px', paddingTop: '100px' }}>
+        <div className="hero-content" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
 
-          <h1 className="display-xxl animate-slide-up delay-1" style={{ fontSize: 'clamp(38px, 6vw, 64px)', lineHeight: 1.1 }}>Stop using 5 tools<br />to manage 1 client.</h1>
-          <p className="subtitle animate-slide-up delay-2" style={{ maxWidth: '640px', margin: '20px auto 0', lineHeight: 1.5 }}>
-            Onboard clients, collect information, sign agreements, track progress, and manage everything from one secure portal.
+          {/* Announcement Pill */}
+          <div className="animate-slide-up" style={{ 
+            background: 'rgba(255, 128, 31, 0.1)', 
+            border: '1px solid rgba(255, 128, 31, 0.2)', 
+            borderRadius: '100px', 
+            padding: '4px 12px', 
+            fontSize: '12px', 
+            color: 'var(--accent-orange)', 
+            fontWeight: 500, 
+            marginBottom: '40px',
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '6px'
+          }}>
+            <Sparkles size={12} /> New Workflow Automation is Live <ArrowRight size={12} />
+          </div>
+
+          <h1 className="display-xxl animate-slide-up delay-1" style={{ fontSize: 'clamp(44px, 7vw, 76px)', lineHeight: 1.05, maxWidth: '700px', margin: '0 auto 30px' }}>
+            Stop using <span style={{ background: 'linear-gradient(90deg, #ff801f, #ffc53d)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>5 tools</span><br/>
+            to manage<br/>
+            <span style={{ background: 'linear-gradient(90deg, #fcfdff, #c1c5c6)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>1 client.</span>
+          </h1>
+
+          <p className="subtitle animate-slide-up delay-2" style={{ maxWidth: '640px', margin: '0 auto 44px', lineHeight: 1.6, fontSize: '18px', color: 'var(--charcoal)', fontWeight: 500 }}>
+            Onboard clients, collect information, sign agreements and manage projects.<br />
+            Everything inside one secure workspace.
           </p>
-          <div className="hero-actions animate-slide-up delay-3">
-            <button className="button-primary" onClick={() => navigate('/dashboard')} style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+
+          <div className="hero-actions animate-slide-up delay-3" style={{ marginBottom: '52px', display: 'flex', gap: '16px' }}>
+            <button className="button-primary" onClick={() => navigate('/dashboard')} style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '12px 24px', height: '48px', fontSize: '15px' }}>
               Start Free — No Credit Card
             </button>
-            <button className="button-ghost" onClick={() => navigate('/how-it-works')}>
+            <button className="button-ghost" onClick={() => navigate('/how-it-works')} style={{ height: '48px', padding: '0 24px', fontSize: '15px' }}>
               See How It Works
             </button>
           </div>
+          
+          {/* Social Proof */}
+          <div className="animate-slide-up delay-4" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '12px', marginBottom: '80px' }}>
+            <div style={{ display: 'flex', color: 'var(--accent-orange)', gap: '4px', letterSpacing: '4px', fontSize: '16px' }}>
+              ★★★★★
+            </div>
+            <div style={{ fontSize: '14px', color: 'var(--ash)', fontWeight: 500 }}>
+              <strong style={{ color: 'var(--mute)' }}>430</strong> Agencies &nbsp;•&nbsp; <strong style={{ color: 'var(--mute)' }}>17,000</strong> Agreements &nbsp;•&nbsp; <strong style={{ color: 'var(--mute)' }}>₹12Cr</strong> Processed
+            </div>
+          </div>
+
+
+
+          <div className="animate-slide-up delay-5" style={{ fontSize: '11px', color: 'var(--ash)', textTransform: 'uppercase', letterSpacing: '1px', marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '6px' }}>
+            <span style={{ color: 'var(--accent-orange)', animation: 'float 2s ease-in-out infinite' }}>▼</span> Interactive Demo
+          </div>
+
         </div>
 
         {/* Interactive App Dashboard Simulator */}
@@ -394,7 +443,7 @@ export default function Home() {
           <div style={{ position: 'absolute', inset: '-30px', background: 'radial-gradient(circle, rgba(255, 128, 31, 0.06) 0%, transparent 75%)', filter: 'blur(40px)', zIndex: -1, pointerEvents: 'none' }} />
           
           {/* Simulator Card Container */}
-          <div style={{
+          <div className="browser-mockup" style={{
             background: 'rgba(8, 8, 10, 0.65)',
             backdropFilter: 'blur(20px)',
             border: '1px solid var(--hairline-strong)',
@@ -422,13 +471,20 @@ export default function Home() {
                 background: 'rgba(255,255,255,0.04)',
                 border: '1px solid var(--hairline)',
                 borderRadius: '6px',
-                padding: '2px 32px',
+                padding: '4px 64px',
                 fontSize: '11px',
                 color: 'var(--mute)',
-                fontFamily: 'var(--font-mono)',
-                letterSpacing: '0.2px'
+                fontFamily: 'var(--font-sans)',
+                letterSpacing: '0.2px',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '8px'
               }}>
-                portaleap.co/demo/interactive_sandbox
+                <span style={{ color: 'var(--ink)', fontWeight: 600 }}>Portaleap</span>
+                <span style={{ opacity: 0.3 }}>|</span>
+                <span>Live Demo</span>
+                <span className="blinking-caret" style={{ display: 'inline-block', width: '2px', height: '10px', background: 'var(--accent-orange)' }}></span>
               </div>
               <div style={{ width: '52px' }} /> {/* Spacing spacer */}
             </div>
@@ -485,9 +541,9 @@ export default function Home() {
                       </h4>
                       <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
                         {[
-                          { id: 'sig', label: '🖊️ Signature Block', color: 'rgba(59, 158, 255, 0.1)', border: 'rgba(59, 158, 255, 0.2)' },
-                          { id: 'date', label: '📅 Date Auto-fill', color: 'rgba(255, 128, 31, 0.1)', border: 'rgba(255, 128, 31, 0.2)' },
-                          { id: 'text', label: '✍️ Client Text Input', color: 'rgba(17, 255, 153, 0.1)', border: 'rgba(17, 255, 153, 0.2)' }
+                          { id: 'sig', label: '🖊️ Signature Block', desc: 'Place anywhere in agreement', color: 'rgba(59, 158, 255, 0.1)', border: 'rgba(59, 158, 255, 0.2)' },
+                          { id: 'date', label: '📅 Date Auto-fill', desc: 'Auto-populates current date', color: 'rgba(255, 128, 31, 0.1)', border: 'rgba(255, 128, 31, 0.2)' },
+                          { id: 'text', label: '✍️ Client Text Input', desc: 'Custom input field', color: 'rgba(17, 255, 153, 0.1)', border: 'rgba(17, 255, 153, 0.2)' }
                         ].map(field => {
                           const isPlaced = simPlacedFields.some(f => f.type === field.id);
                           return (
@@ -514,10 +570,14 @@ export default function Home() {
                                 opacity: isPlaced ? 0.6 : 1,
                                 cursor: 'pointer',
                                 transition: 'all 0.2s ease',
-                                width: '100%'
+                                width: '100%',
+                                padding: '10px 12px'
                               }}
                             >
-                              <span>{field.label}</span>
+                              <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                                <span>{field.label}</span>
+                                <span style={{ fontSize: '10px', color: 'var(--ash)', fontWeight: 'normal' }}>{field.desc}</span>
+                              </div>
                               {isPlaced && <span style={{ fontSize: '10px', color: 'var(--accent-green)', fontWeight: 'bold' }}>Added ✓</span>}
                             </button>
                           );
@@ -547,7 +607,7 @@ export default function Home() {
                     onTouchMove={handleCanvasDragMove}
                     onTouchEnd={handleCanvasDragEnd}
                     style={{
-                      background: '#ffffff',
+                      background: '#fafafa',
                       borderRadius: '10px',
                       border: '1px solid var(--hairline-strong)',
                       padding: '24px',
@@ -565,7 +625,10 @@ export default function Home() {
                     <div style={{ textAlign: 'left' }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', borderBottom: '1px solid #e0e0e0', paddingBottom: '12px' }}>
                         <span style={{ fontSize: '10px', fontWeight: 'bold', color: '#666', fontFamily: 'var(--font-mono)' }}>AGREEMENT: retainer_services.pdf</span>
-                        <span style={{ fontSize: '9px', color: '#ff801f', fontWeight: 'bold', border: '1px solid #ff801f', padding: '1px 5px', borderRadius: '4px' }}>DRAFT PREVIEW</span>
+                        <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                          <span style={{ fontSize: '9px', color: '#888', fontWeight: 'bold', border: '1px solid #ccc', padding: '1px 5px', borderRadius: '4px' }}>Progress 72%</span>
+                          <span style={{ fontSize: '9px', color: '#ff801f', fontWeight: 'bold', border: '1px solid #ff801f', padding: '1px 5px', borderRadius: '4px' }}>DRAFT PREVIEW</span>
+                        </div>
                       </div>
                       <h3 style={{ fontSize: '16px', fontWeight: 'bold', color: '#000', marginBottom: '8px' }}>Creative Retainer Agreement</h3>
                       <p style={{ fontSize: '10px', color: '#444', lineHeight: '1.6' }}>

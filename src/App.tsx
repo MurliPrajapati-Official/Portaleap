@@ -17,9 +17,9 @@ import Contact from './pages/Contact';
 import Cookies from './pages/Cookies';
 import Features from './pages/Features';
 import HowItWorks from './pages/HowItWorks';
-import { supabase, OWNER_EMAIL } from './lib/supabase';
+import { supabase } from './lib/supabase';
 import { db } from './lib/db';
-import { X, Mail, Lock, Eye, EyeOff, AlertCircle, CheckCircle2, Menu, LayoutDashboard, Info, Shield, ScrollText, CreditCard, Sparkles, Layers, HelpCircle, MessageSquare, Home as HomeIcon } from 'lucide-react';
+import { X, Mail, Lock, Eye, EyeOff, AlertCircle, CheckCircle2, Menu, LayoutDashboard, Info, Shield, ScrollText, CreditCard, Sparkles, Layers, MessageSquare, Home as HomeIcon } from 'lucide-react';
 
 function Layout({ children }: { children: React.ReactNode }) {
   const [isLoggedIn, setIsLoggedIn] = useState(false);
@@ -207,7 +207,7 @@ function Layout({ children }: { children: React.ReactNode }) {
     }
 
     document.title = title;
-    
+
     // Set meta description dynamically
     let metaDesc = document.querySelector('meta[name="description"]');
     if (!metaDesc) {
@@ -366,7 +366,7 @@ function Layout({ children }: { children: React.ReactNode }) {
         <div className="nav-container">
           <div className="nav-left">
             <Link to="/" className="brand-logo" style={{ display: 'flex', alignItems: 'center' }}>
-              <img src="/lib/logo.png" alt="Portaleap" style={{ maxWidth: '160px', height: 'auto', objectFit: 'contain' }} />
+              <img src="/lib/logo.png" alt="Portaleap" style={{ maxWidth: '120px', height: '28px', objectFit: 'contain' }} />
             </Link>
           </div>
           <div className="nav-center" id="nav-links">
@@ -375,11 +375,7 @@ function Layout({ children }: { children: React.ReactNode }) {
             <Link to="/how-it-works" className="nav-link">How it Works</Link>
             <Link to="/#pricing" className="nav-link">Pricing</Link>
             <Link to="/about" className="nav-link">About</Link>
-            <Link to="/faq" className="nav-link">FAQ</Link>
             <Link to="/contact" className="nav-link">Contact</Link>
-            {isLoggedIn && (
-              <Link to="/dashboard" className="nav-link">Dashboard</Link>
-            )}
           </div>
           <div className="nav-right" style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
             {!isLoggedIn ? (
@@ -405,40 +401,12 @@ function Layout({ children }: { children: React.ReactNode }) {
                     setShowAuthModal(true);
                   }}
                 >
-                  Get started
+                  Start Free
                 </button>
               </>
             ) : (
               <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                {userEmail === OWNER_EMAIL && (
-                  <span className="caption font-medium" style={{
-                    background: 'rgba(255, 128, 31, 0.08)',
-                    color: 'var(--accent-orange)',
-                    border: '1px solid rgba(255, 128, 31, 0.2)',
-                    padding: '4px 8px',
-                    borderRadius: '6px',
-                    fontSize: '11px',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '4px',
-                    fontWeight: 600
-                  }}>
-                    👑 Owner
-                  </span>
-                )}
-                <span className="caption font-medium" style={{
-                  background: activePlan === 'Free' ? 'rgba(255,255,255,0.05)' : activePlan === 'Starter' ? 'rgba(59, 158, 255, 0.1)' : activePlan === 'Agency' ? 'rgba(255, 128, 31, 0.15)' : 'rgba(17, 255, 153, 0.15)',
-                  color: activePlan === 'Free' ? 'var(--mute)' : activePlan === 'Starter' ? 'var(--accent-blue)' : activePlan === 'Agency' ? 'var(--accent-orange)' : 'var(--accent-green)',
-                  border: `1px solid ${activePlan === 'Free' ? 'var(--hairline)' : activePlan === 'Starter' ? 'rgba(59, 158, 255, 0.25)' : activePlan === 'Agency' ? 'rgba(255, 128, 31, 0.3)' : 'rgba(17, 255, 153, 0.3)'}`,
-                  padding: '4px 10px',
-                  borderRadius: '99px',
-                  fontSize: '11px',
-                  textTransform: 'uppercase',
-                  letterSpacing: '0.5px'
-                }}>
-                  {activePlan} Tier
-                </span>
-                <button className="button-ghost" onClick={handleLogout} style={{ height: '32px', padding: '0 12px', fontSize: '13px' }}>Log out</button>
+                <Link to="/dashboard" className="button-primary" style={{ padding: '6px 16px', height: '34px', fontSize: '13px' }}>Dashboard</Link>
               </div>
             )}
           </div>
@@ -481,7 +449,6 @@ function Layout({ children }: { children: React.ReactNode }) {
 
           {/* Support */}
           <p className="caption font-semibold" style={{ padding: '4px 20px 4px', color: 'var(--mute)', fontSize: '10px', textTransform: 'uppercase', letterSpacing: '0.8px' }}>Support</p>
-          <Link to="/faq" onClick={closeMobileMenu}><HelpCircle size={16} /> FAQ</Link>
           <Link to="/contact" onClick={closeMobileMenu}><MessageSquare size={16} /> Contact Us</Link>
           <Link to="/about" onClick={closeMobileMenu}><Info size={16} /> About Us</Link>
 
@@ -704,8 +671,8 @@ function Layout({ children }: { children: React.ReactNode }) {
                       <Lock size={12} /> Password
                     </label>
                     {authMode === 'signin' && (
-                      <button 
-                        type="button" 
+                      <button
+                        type="button"
                         onClick={() => { setAuthMode('forgot_password'); setAuthError(null); setAuthMessage(null); }}
                         style={{ background: 'none', border: 'none', padding: 0, color: 'var(--ink)', fontSize: '12px', cursor: 'pointer', textDecoration: 'underline' }}
                       >
@@ -743,9 +710,9 @@ function Layout({ children }: { children: React.ReactNode }) {
 
               {authMode === 'signup' && (
                 <div style={{ display: 'flex', alignItems: 'flex-start', gap: '10px', marginTop: '4px' }}>
-                  <input 
-                    type="checkbox" 
-                    id="agreeTerms" 
+                  <input
+                    type="checkbox"
+                    id="agreeTerms"
                     checked={agreeTerms}
                     onChange={(e) => setAgreeTerms(e.target.checked)}
                     disabled={authLoading}
@@ -817,17 +784,17 @@ function App() {
           <Route path="/about" element={<About />} />
           <Route path="/features" element={<Features />} />
           <Route path="/how-it-works" element={<HowItWorks />} />
-          
+
           {/* Legal routes */}
           <Route path="/legal/terms-of-service" element={<Terms />} />
           <Route path="/legal/privacy-policy" element={<Privacy />} />
           <Route path="/legal/acceptable-use-policy" element={<AcceptableUse />} />
           <Route path="/legal/trust-center" element={<TrustCenter />} />
-          
+
           {/* Legacy route redirects for backward compatibility */}
           <Route path="/terms" element={<Navigate to="/legal/terms-of-service" replace />} />
           <Route path="/privacy" element={<Navigate to="/legal/privacy-policy" replace />} />
-          
+
           <Route path="/faq" element={<Faq />} />
           <Route path="/contact" element={<Contact />} />
           <Route path="/cookies" element={<Cookies />} />

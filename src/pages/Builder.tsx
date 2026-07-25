@@ -1500,6 +1500,8 @@ export default function Builder() {
                             textDecoration: isUnderline ? 'underline' : 'none',
                             color: color,
                             textAlign: align as any,
+                            wordBreak: 'break-word',
+                            whiteSpace: 'pre-wrap',
                             border: 'none',
                             outline: 'none',
                             background: 'transparent',
@@ -1511,9 +1513,7 @@ export default function Builder() {
                         <div style={{
                           width: '100%',
                           height: '100%',
-                          display: 'flex',
-                          alignItems: 'flex-start',
-                          justifyContent: align === 'center' ? 'center' : align === 'right' ? 'flex-end' : 'flex-start',
+                          display: 'block',
                           padding: '0 8px',
                           fontSize: `${fontSize}px`,
                           fontFamily: fontFamily,
@@ -1523,11 +1523,17 @@ export default function Builder() {
                           color: color,
                           textAlign: align as any,
                           wordBreak: 'break-word',
+                          whiteSpace: 'pre-wrap',
                           lineHeight: '1.2',
                           userSelect: 'none',
                           overflow: 'hidden'
                         }}>
-                          {content}
+                          {content.split('\n').map((line, i, arr) => (
+                            <span key={i}>
+                              {line}
+                              {i < arr.length - 1 && <br />}
+                            </span>
+                          ))}
                         </div>
                       );
                     } else if (tag.type.startsWith('custom_tag:')) {

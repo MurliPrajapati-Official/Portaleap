@@ -2,7 +2,8 @@ import { useState, useEffect, useRef } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { X } from 'lucide-react';
 // @ts-ignore - Bypass missing default export typing in CommonJS package
-import SignatureCanvas from 'react-signature-canvas';
+import SignatureCanvasLib from 'react-signature-canvas';
+const SignatureCanvas = (SignatureCanvasLib as any).default || SignatureCanvasLib;
 import { db, Tag, Document } from '../lib/db';
 import { emailService } from '../lib/email';
 import { PdfViewer } from '../components/PdfViewer';

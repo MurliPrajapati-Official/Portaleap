@@ -140,47 +140,25 @@ class SupabaseDatabase {
     return session?.access_token || null;
   }
 
+
+  async fetchBackend(url: string, options: RequestInit = {}) {
+    const token = await this.getAuthToken();
+    const headers = new Headers(options.headers || {});
+    if (token) headers.set('Authorization', `Bearer ${token}`);
+    if (!options.body) headers.set('Content-Type', 'application/json');
+    
+    const res = await fetch(`${BACKEND_URL}${url}`, { ...options, headers });
+    if (!res.ok) {
+      let err = 'API error';
+      try { err = (await res.json()).error; } catch(e) {}
+      throw new Error(err);
+    }
+    return res.json();
+  }
+
   // Workspaces support
   async getWorkspaces(): Promise<Workspace[]> {
-    const user = await this.getUser();
-    if (!user) return [];
-
-    // Query workspaces where the user is an active member
-    const { data: memberships, error: err1 } = await supabase
-      .from('workspace_members')
-      .select('workspace_id')
-      .eq('email', user.email)
-      .eq('status', 'Active');
-
-    if (err1) throw err1;
-
-    const wsIds = new Set<string>();
-    if (memberships) {
-      memberships.forEach((m: any) => wsIds.add(m.workspace_id));
-    }
-
-    // Also include workspaces owned by the user
-    const { data: owned, error: err2 } = await supabase
-      .from('workspaces')
-      .select('id')
-      .eq('owner_id', user.id);
-
-    if (err2) throw err2;
-    
-    if (owned) {
-      owned.forEach((w: any) => wsIds.add(w.id));
-    }
-
-    if (wsIds.size === 0) return [];
-
-    // Fetch the workspaces corresponding to those IDs
-    const { data, error } = await supabase
-      .from('workspaces')
-      .select('*')
-      .in('id', Array.from(wsIds));
-
-    if (error) throw error;
-    return data || [];
+    try { return await this.fetchBackend('/api/workspaces'); } catch (err) { console.error(err); return []; }
   }
 
   async createWorkspace(name: string): Promise<Workspace> {
@@ -358,18 +336,12 @@ class SupabaseDatabase {
   }
 
   // Document management (scoped to workspaces)
-  async createDocument(userId: string, title = "Untitled Document", file_url?: string): Promise<Document> {
+  async createDocument(_userId: string, title = "Untitled Document", _file_url?: string): Promise<Document> {
     const ws = await this.getActiveWorkspace();
-    
-    const { data, error } = await supabase.from('documents').insert({
-      owner_id: userId, 
-      workspace_id: ws?.id,
-      title, 
-      status: 'Draft', 
-      file_url
-    }).select().single();
-    if (error) throw error;
-    return data;
+    return this.fetchBackend('/api/documents', {
+      method: 'POST',
+      body: JSON.stringify({ workspace_id: ws?.id, title, status: 'Draft' })
+    });
   }
 
   async updateDocument(docId: string, updates: Partial<Document>): Promise<void> {
@@ -384,7 +356,7 @@ class SupabaseDatabase {
     
     try {
       // 1. Get the signed upload URL from the Cloudflare Worker backend
-      const response = await fetch(`${BACKEND_URL}/api/upload-pdf`, {
+      const response = await fetch(`${BACKEND_URL}/api/upload`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -460,56 +432,9 @@ class SupabaseDatabase {
   }
 
   async getDocuments(): Promise<Document[]> {
-    const user = await this.getUser();
-    if (!user) return [];
-    
     const ws = await this.getActiveWorkspace();
     if (!ws) return [];
-    
-    // Fetch documents owned by the active workspace OR orphaned documents owned by the user (workspace_id IS NULL)
-    const { data: ownedDocs, error: err1 } = await supabase
-      .from('documents')
-      .select('*')
-      .or(`workspace_id.eq.${ws.id},and(workspace_id.is.null,owner_id.eq.${user.id})`);
-      
-    if (err1) throw err1;
-      
-    // Fetch documents where the user is a recipient and document is not a draft
-    const { data: recs, error: err2 } = await supabase
-      .from('recipients')
-      .select('document_id, token')
-      .eq('email', user.email);
-      
-    if (err2) throw err2;
-      
-    let receivedDocs: Document[] = [];
-    if (recs && recs.length > 0) {
-      const docIds = recs.map(r => r.document_id);
-      const { data: rDocs, error: err3 } = await supabase
-        .from('documents')
-        .select('*')
-        .in('id', docIds)
-        .neq('status', 'Draft');
-        
-      if (err3) throw err3;
-      
-      if (rDocs) {
-        receivedDocs = rDocs.map(d => {
-          const recMatch = recs.find(r => r.document_id === d.id);
-          return {
-            ...d,
-            recipient_token: recMatch?.token
-          };
-        });
-      }
-    }
-    
-    const allDocs = [...(ownedDocs || []), ...receivedDocs];
-    const uniqueDocs = allDocs.filter((value, index, self) =>
-      self.findIndex(t => t.id === value.id) === index
-    );
-    
-    return uniqueDocs.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+    try { return await this.fetchBackend(`/api/documents?workspace_id=${ws.id}`); } catch (err) { console.error(err); return []; }
   }
 
   async canEditDocument(docOwnerId: string, docId?: string): Promise<boolean> {
@@ -669,28 +594,14 @@ class SupabaseDatabase {
   }
 
   async getTeamMembers(): Promise<TeamMember[]> {
-    try {
-      const ws = await this.getActiveWorkspace();
-      if (!ws) return [];
-      const { data, error } = await supabase
-        .from('workspace_members')
-        .select('*')
-        .eq('workspace_id', ws.id)
-        .order('email');
-      if (error) throw error;
-      if (!data || data.length === 0) {
-      }
-      return data.map((m: any) => ({
-        id: m.id,
-        name: m.email.split('@')[0],
-        email: m.email,
-        role: m.role,
-        status: m.status
+    const ws = await this.getActiveWorkspace();
+    if (!ws) return [];
+    try { 
+      const raw = await this.fetchBackend(`/api/team?workspace_id=${ws.id}`);
+      return raw.map((m: any) => ({
+        id: m.id, name: m.email.split('@')[0], email: m.email, role: m.role, status: m.status
       }));
-    } catch (err) {
-      console.warn("Supabase team members query failed. Falling back to local roster:", err);
-      return [];
-    }
+    } catch (err) { console.error(err); return []; }
   }
 
   async addTeamMember(member: Omit<TeamMember, 'id'>): Promise<TeamMember> {

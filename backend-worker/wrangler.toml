@@ -14,3 +14,8 @@ ALLOWED_ORIGIN = "https://portaleap.pages.dev"
 # npx wrangler secret put R2_ACCESS_KEY_ID
 # npx wrangler secret put R2_SECRET_ACCESS_KEY
 # npx wrangler secret put R2_BUCKET_NAME
+
+[[ratelimits]]
+name = "MY_RATE_LIMITER"
+namespace_id = "1001"
+simple = { limit = 60, period = 60 }

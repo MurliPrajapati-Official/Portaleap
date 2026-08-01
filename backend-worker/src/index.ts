@@ -11,7 +11,7 @@ type Bindings = {
   RESEND_API_KEY: string;
   SENDER_EMAIL?: string;
   ALLOWED_ORIGIN?: string;
-  RATE_LIMIT_KV?: any;
+  MY_RATE_LIMITER?: any;
   R2_ACCOUNT_ID?: string;
   R2_ACCESS_KEY_ID?: string;
   R2_SECRET_ACCESS_KEY?: string;
@@ -35,62 +35,25 @@ const MAX_CACHE_ENTRIES = 50;
 // Track authorized pending uploads to secure the local mock upload endpoint (Rule 8)
 const pendingUploads = new Map<string, { expires: number; plan: string }>();
 
-// Simple memory-based rate limiter for Serverless Cloudflare Worker context (Rule 2)
-const ipRequestCounts = new Map<string, { count: number; resetTime: number }>();
-
-const workerRateLimiter = (limit: number, windowMs: number) => {
+// Native Cloudflare Rate Limiter Binding wrapper
+const workerRateLimiter = () => {
   return async (c: any, next: any) => {
     const ip = c.req.header('CF-Connecting-IP') || '127.0.0.1';
-    const now = Date.now();
     
-    // Check if KV is bound and available for global distributed rate limiting
-    const kv = c.env.RATE_LIMIT_KV;
-    if (kv) {
+    // Use Cloudflare Rate Limiter if bound
+    const limiter = c.env.MY_RATE_LIMITER;
+    if (limiter) {
       try {
-        const key = `rl:${ip}`;
-        const recordStr = await kv.get(key);
-        let record = recordStr ? JSON.parse(recordStr) : null;
-        if (!record || now > record.resetTime) {
-          record = { count: 1, resetTime: now + windowMs };
-        } else {
-          record.count += 1;
-        }
-        
-        // Save record to KV with TTL corresponding to resetTime
-        const ttl = Math.ceil((record.resetTime - now) / 1000);
-        if (ttl > 0) {
-          await kv.put(key, JSON.stringify(record), { expirationTtl: ttl });
-        }
-        
-        if (record.count > limit) {
-          c.header('Retry-After', ttl.toString());
+        const { success } = await limiter.limit({ key: ip });
+        if (!success) {
+          c.header('Retry-After', '60');
           return c.json({ error: 'Too many requests. Rate limit exceeded.' }, 429);
         }
       } catch (err) {
-        console.warn('[Rate Limit KV Error]', err);
-        // Fallback to in-memory on KV communication error
+        console.warn('[Rate Limiter Binding Error]', err);
       }
     }
     
-    // Fallback: In-Memory Rate Limiter
-    const record = ipRequestCounts.get(ip);
-    if (!record || now > record.resetTime) {
-      ipRequestCounts.set(ip, { count: 1, resetTime: now + windowMs });
-      // Prune expired entries to prevent memory growth (Rule 2)
-      if (ipRequestCounts.size > 200) {
-        for (const [k, v] of ipRequestCounts.entries()) {
-          if (now > v.resetTime) {
-            ipRequestCounts.delete(k);
-          }
-        }
-      }
-    } else {
-      record.count += 1;
-      if (record.count > limit) {
-        c.header('Retry-After', Math.ceil((record.resetTime - now) / 1000).toString());
-        return c.json({ error: 'Too many requests. Rate limit exceeded.' }, 429);
-      }
-    }
     await next();
   };
 };
@@ -224,7 +187,7 @@ app.use('/*', cors({
 app.get('/', (c) => c.text('Portaleap Serverless Cloudflare Worker API is active!'));
 
 // Route 1: Secure Upload Preparation (Generates signed upload URL for direct-to-storage upload, bypassing Worker memory limits)
-app.post('/api/upload-pdf', workerRateLimiter(5, 60 * 1000), authMiddleware, async (c) => {
+app.post('/api/upload', workerRateLimiter(), authMiddleware, async (c) => {
   try {
     const { filename, fileSize } = await c.req.json();
     const user = c.get('user');
@@ -257,12 +220,18 @@ app.post('/api/upload-pdf', workerRateLimiter(5, 60 * 1000), authMiddleware, asy
 
     // Extension check
     const ext = filename.substring(filename.lastIndexOf('.')).toLowerCase();
-    if (ext !== '.pdf') {
-      return c.json({ error: 'Invalid file extension. Only PDF files are allowed.' }, 400);
+    const allowedExtensions = ['.pdf', '.png', '.jpg', '.jpeg', '.webp'];
+    if (!allowedExtensions.includes(ext)) {
+      return c.json({ error: 'Invalid file extension. Only PDF and Image files are allowed.' }, 400);
     }
 
+    let contentType = 'application/pdf';
+    if (ext === '.png') contentType = 'image/png';
+    else if (ext === '.jpg' || ext === '.jpeg') contentType = 'image/jpeg';
+    else if (ext === '.webp') contentType = 'image/webp';
+
     // Rule 8: Rename uploaded files to a secure random UUID immediately
-    const secureFilename = `${crypto.randomUUID()}.pdf`;
+    const secureFilename = `${crypto.randomUUID()}${ext}`;
 
     if (c.env.R2_ACCOUNT_ID && c.env.R2_ACCESS_KEY_ID && c.env.R2_SECRET_ACCESS_KEY && c.env.R2_BUCKET_NAME) {
       const s3Client = new S3Client({
@@ -277,7 +246,7 @@ app.post('/api/upload-pdf', workerRateLimiter(5, 60 * 1000), authMiddleware, asy
       const command = new PutObjectCommand({
         Bucket: c.env.R2_BUCKET_NAME,
         Key: secureFilename,
-        ContentType: 'application/pdf',
+        ContentType: contentType,
       });
 
       const signedUrl = await getSignedUrl(s3Client, command, { expiresIn: 3600 });
@@ -323,7 +292,7 @@ app.post('/api/upload-pdf', workerRateLimiter(5, 60 * 1000), authMiddleware, asy
 // Mock routes removed for production readiness.
 
 // Route 2: Signed URL Generation (Rate limited to 60 requests / min, authorized or token validated)
-app.get('/api/documents/signed-url', workerRateLimiter(60, 60 * 1000), async (c) => {
+app.get('/api/documents/signed-url', workerRateLimiter(), async (c) => {
   const filePath = c.req.query('filePath');
   const recipientToken = c.req.query('recipientToken');
   const authHeader = c.req.header('Authorization');
@@ -519,8 +488,178 @@ const renderEmailTemplate = (templateType: string, params: { docTitle?: string; 
   return '';
 };
 
+
+// ==========================================
+// Data Fetching API Routes (Rate Limited)
+// ==========================================
+
+const getSupabase = (c: any) => {
+  const supabaseUrl = c.env.VITE_SUPABASE_URL;
+  const supabaseServiceKey = c.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!supabaseUrl || !supabaseServiceKey) throw new Error("Supabase config missing");
+  return createClient(supabaseUrl, supabaseServiceKey, {
+    auth: { persistSession: false, autoRefreshToken: false }
+  });
+};
+
+app.get('/api/workspaces', workerRateLimiter(), authMiddleware, async (c) => {
+  const user = c.get('user');
+  const supabase = getSupabase(c);
+  
+  try {
+    const { data: memberships } = await supabase.from('workspace_members').select('workspace_id').eq('email', user.email).eq('status', 'Active');
+    const wsIds = new Set<string>();
+    if (memberships) memberships.forEach((m: any) => wsIds.add(m.workspace_id));
+    
+    const { data: owned } = await supabase.from('workspaces').select('id').eq('owner_id', user.id);
+    if (owned) owned.forEach((w: any) => wsIds.add(w.id));
+    
+    if (wsIds.size === 0) return c.json([]);
+    
+    const { data: workspaces, error } = await supabase.from('workspaces').select('*').in('id', Array.from(wsIds));
+    if (error) throw error;
+    
+    return c.json(workspaces);
+  } catch (err: any) {
+    console.error('API /workspaces error:', err.message);
+    return c.json({ error: 'Failed to fetch workspaces' }, 500);
+  }
+});
+
+app.get('/api/documents', workerRateLimiter(), authMiddleware, async (c) => {
+  const user = c.get('user');
+  const supabase = getSupabase(c);
+  const workspaceId = c.req.query('workspace_id');
+  
+  if (!workspaceId) return c.json({ error: 'Missing workspace_id' }, 400);
+
+  try {
+    const { data: ownedDocs, error: err1 } = await supabase
+      .from('documents')
+      .select('*')
+      .or(`workspace_id.eq.${workspaceId},and(workspace_id.is.null,owner_id.eq.${user.id})`);
+      
+    if (err1) throw err1;
+      
+    const { data: recs, error: err2 } = await supabase
+      .from('recipients')
+      .select('document_id, token')
+      .eq('email', user.email);
+      
+    if (err2) throw err2;
+    
+    const docIds = new Set<string>();
+    if (recs) recs.forEach((r: any) => docIds.add(r.document_id));
+    
+    let sharedDocs: any[] = [];
+    if (docIds.size > 0) {
+      const { data: sDocs, error: err3 } = await supabase
+        .from('documents')
+        .select('*')
+        .in('id', Array.from(docIds))
+        .neq('status', 'Draft');
+      if (err3) throw err3;
+      sharedDocs = sDocs || [];
+    }
+    
+    const allDocs = [...(ownedDocs || []), ...sharedDocs];
+    const uniqueDocs = Array.from(new Map(allDocs.map(d => [d.id, d])).values());
+    
+    // Sort logic
+    uniqueDocs.sort((a: any, b: any) => {
+      if (a.status === 'Draft' && b.status !== 'Draft') return -1;
+      if (b.status === 'Draft' && a.status !== 'Draft') return 1;
+      return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+    });
+    
+    return c.json(uniqueDocs);
+  } catch (err: any) {
+    console.error('API /documents error:', err.message);
+    return c.json({ error: 'Failed to fetch documents' }, 500);
+  }
+});
+
+app.get('/api/templates', workerRateLimiter(), authMiddleware, async (c) => {
+  const supabase = getSupabase(c);
+  const workspaceId = c.req.query('workspace_id');
+  
+  try {
+    const query = supabase.from('templates').select('*');
+    if (workspaceId && workspaceId !== 'null') {
+      query.or(`workspace_id.is.null,workspace_id.eq.${workspaceId}`);
+    } else {
+      query.is('workspace_id', null);
+    }
+    const { data, error } = await query;
+    if (error) throw error;
+    return c.json(data || []);
+  } catch (err: any) {
+    return c.json({ error: 'Failed to fetch templates' }, 500);
+  }
+});
+
+app.get('/api/team', workerRateLimiter(), authMiddleware, async (c) => {
+  const supabase = getSupabase(c);
+  const workspaceId = c.req.query('workspace_id');
+  
+  if (!workspaceId) return c.json({ error: 'Missing workspace_id' }, 400);
+
+  try {
+    const { data, error } = await supabase.from('workspace_members').select('*').eq('workspace_id', workspaceId);
+    if (error) throw error;
+    return c.json(data || []);
+  } catch (err: any) {
+    return c.json({ error: 'Failed to fetch team members' }, 500);
+  }
+});
+
+app.get('/api/activity', workerRateLimiter(), authMiddleware, async (c) => {
+  const supabase = getSupabase(c);
+  const workspaceId = c.req.query('workspace_id');
+  
+  if (!workspaceId) return c.json({ error: 'Missing workspace_id' }, 400);
+
+  try {
+    const { data, error } = await supabase
+      .from('activity_logs')
+      .select('*')
+      .eq('workspace_id', workspaceId)
+      .order('timestamp', { ascending: false })
+      .limit(50);
+    if (error) throw error;
+    return c.json(data || []);
+  } catch (err: any) {
+    return c.json({ error: 'Failed to fetch activity logs' }, 500);
+  }
+});
+
+app.post('/api/documents', workerRateLimiter(), authMiddleware, async (c) => {
+  const user = c.get('user');
+  const supabase = getSupabase(c);
+  
+  try {
+    const body = await c.req.json();
+    const { workspace_id, title, status } = body;
+    
+    if (!title) return c.json({ error: 'Missing title' }, 400);
+    
+    const { data, error } = await supabase.from('documents').insert({
+      owner_id: user.id,
+      workspace_id: workspace_id || null,
+      title,
+      status: status || 'Draft'
+    }).select().single();
+    
+    if (error) throw error;
+    return c.json(data);
+  } catch (err: any) {
+    return c.json({ error: 'Failed to create document' }, 500);
+  }
+});
+
+
 // Route 3: Resend Email Relay (Rate limited to 10 sends / min, authenticated, validated sender, keys server-side only)
-app.post('/api/send-email', workerRateLimiter(10, 60 * 1000), authMiddleware, async (c) => {
+app.post('/api/send-email', workerRateLimiter(), authMiddleware, async (c) => {
   try {
     const { to, subject, templateType, actionUrl, docTitle, recipientName } = await c.req.json();
     const resendApiKey = c.env.RESEND_API_KEY;

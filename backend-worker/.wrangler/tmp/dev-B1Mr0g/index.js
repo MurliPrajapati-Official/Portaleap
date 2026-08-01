@@ -43964,21 +43964,30 @@ app.get("/api/workspaces", workerRateLimiter(), authMiddleware, async (c2) => {
   try {
     const userEmail = user?.email || "";
     const userId = user?.id || "";
-    const wsIds = /* @__PURE__ */ new Set();
-    if (userEmail) {
-      const { data: memberships, error: memErr } = await supabase.from("workspace_members").select("workspace_id").eq("email", userEmail).eq("status", "Active");
-      if (memErr) console.warn("[Worker /workspaces] Membership error:", memErr);
-      if (memberships) memberships.forEach((m2) => wsIds.add(m2.workspace_id));
-    }
+    let ownedWorkspaces = [];
     if (userId) {
-      const { data: owned, error: ownedErr } = await supabase.from("workspaces").select("id").eq("owner_id", userId);
+      const { data: owned, error: ownedErr } = await supabase.from("workspaces").select("*").eq("owner_id", userId);
       if (ownedErr) console.warn("[Worker /workspaces] Owned error:", ownedErr);
-      if (owned) owned.forEach((w2) => wsIds.add(w2.id));
+      if (owned) ownedWorkspaces = owned;
     }
-    if (wsIds.size === 0) return c2.json([]);
-    const { data: workspaces, error } = await supabase.from("workspaces").select("*").in("id", Array.from(wsIds));
-    if (error) throw error;
-    return c2.json(workspaces || []);
+    let memberWorkspaces = [];
+    if (userEmail) {
+      const { data: memberships } = await supabase.from("workspace_members").select("workspace_id").eq("email", userEmail).eq("status", "Active");
+      const ownedIds = new Set(ownedWorkspaces.map((w2) => w2.id));
+      const memberWsIds = (memberships || []).map((m2) => m2.workspace_id).filter((id) => !ownedIds.has(id));
+      if (memberWsIds.length > 0) {
+        const batchSize = 30;
+        for (let i2 = 0; i2 < memberWsIds.length; i2 += batchSize) {
+          const chunk = memberWsIds.slice(i2, i2 + batchSize);
+          const { data: chunkWs } = await supabase.from("workspaces").select("*").in("id", chunk);
+          if (chunkWs) memberWorkspaces.push(...chunkWs);
+        }
+      }
+    }
+    const allWorkspaces = [...ownedWorkspaces, ...memberWorkspaces];
+    const uniqueMap = /* @__PURE__ */ new Map();
+    allWorkspaces.forEach((w2) => uniqueMap.set(w2.id, w2));
+    return c2.json(Array.from(uniqueMap.values()));
   } catch (err) {
     console.error("API /workspaces error:", err);
     return c2.json({ error: err?.message || "Failed to fetch workspaces" }, 500);

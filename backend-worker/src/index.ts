@@ -525,39 +525,48 @@ app.get('/api/workspaces', workerRateLimiter(), authMiddleware, async (c) => {
     const userEmail = user?.email || '';
     const userId = user?.id || '';
 
-    const wsIds = new Set<string>();
+    let ownedWorkspaces: any[] = [];
+    if (userId) {
+      const { data: owned, error: ownedErr } = await supabase
+        .from('workspaces')
+        .select('*')
+        .eq('owner_id', userId);
+        
+      if (ownedErr) console.warn('[Worker /workspaces] Owned error:', ownedErr);
+      if (owned) ownedWorkspaces = owned;
+    }
 
+    let memberWorkspaces: any[] = [];
     if (userEmail) {
-      const { data: memberships, error: memErr } = await supabase
+      const { data: memberships } = await supabase
         .from('workspace_members')
         .select('workspace_id')
         .eq('email', userEmail)
         .eq('status', 'Active');
         
-      if (memErr) console.warn('[Worker /workspaces] Membership error:', memErr);
-      if (memberships) memberships.forEach((m: any) => wsIds.add(m.workspace_id));
+      const ownedIds = new Set(ownedWorkspaces.map(w => w.id));
+      const memberWsIds = (memberships || [])
+        .map(m => m.workspace_id)
+        .filter(id => !ownedIds.has(id));
+
+      if (memberWsIds.length > 0) {
+        const batchSize = 30;
+        for (let i = 0; i < memberWsIds.length; i += batchSize) {
+          const chunk = memberWsIds.slice(i, i + batchSize);
+          const { data: chunkWs } = await supabase
+            .from('workspaces')
+            .select('*')
+            .in('id', chunk);
+          if (chunkWs) memberWorkspaces.push(...chunkWs);
+        }
+      }
     }
+
+    const allWorkspaces = [...ownedWorkspaces, ...memberWorkspaces];
+    const uniqueMap = new Map();
+    allWorkspaces.forEach(w => uniqueMap.set(w.id, w));
     
-    if (userId) {
-      const { data: owned, error: ownedErr } = await supabase
-        .from('workspaces')
-        .select('id')
-        .eq('owner_id', userId);
-        
-      if (ownedErr) console.warn('[Worker /workspaces] Owned error:', ownedErr);
-      if (owned) owned.forEach((w: any) => wsIds.add(w.id));
-    }
-    
-    if (wsIds.size === 0) return c.json([]);
-    
-    const { data: workspaces, error } = await supabase
-      .from('workspaces')
-      .select('*')
-      .in('id', Array.from(wsIds));
-      
-    if (error) throw error;
-    
-    return c.json(workspaces || []);
+    return c.json(Array.from(uniqueMap.values()));
   } catch (err: any) {
     console.error('API /workspaces error:', err);
     return c.json({ error: err?.message || 'Failed to fetch workspaces' }, 500);

@@ -168,31 +168,43 @@ class SupabaseDatabase {
     const user = await this.getUser();
     if (!user) return [];
     
+    // Fetch owned workspaces directly by owner_id to avoid massive URL query strings
+    const { data: ownedWorkspaces, error: err1 } = await supabase
+      .from('workspaces')
+      .select('*')
+      .eq('owner_id', user.id);
+
+    if (err1) throw err1;
+
+    // Fetch member workspace IDs if user is a member of external workspaces
     const { data: memberships } = await supabase
       .from('workspace_members')
       .select('workspace_id')
       .eq('email', user.email)
       .eq('status', 'Active');
-      
-    const wsIds = new Set<string>();
-    if (memberships) memberships.forEach(m => wsIds.add(m.workspace_id));
-    
-    const { data: owned } = await supabase
-      .from('workspaces')
-      .select('id')
-      .eq('owner_id', user.id);
-      
-    if (owned) owned.forEach(w => wsIds.add(w.id));
-    
-    if (wsIds.size === 0) return [];
-    
-    const { data: workspaces, error } = await supabase
-      .from('workspaces')
-      .select('*')
-      .in('id', Array.from(wsIds));
-      
-    if (error) throw error;
-    return workspaces || [];
+
+    const ownedIds = new Set((ownedWorkspaces || []).map(w => w.id));
+    const memberWsIds = (memberships || [])
+      .map(m => m.workspace_id)
+      .filter(id => !ownedIds.has(id));
+
+    let memberWorkspaces: Workspace[] = [];
+    if (memberWsIds.length > 0) {
+      const batchSize = 30;
+      for (let i = 0; i < memberWsIds.length; i += batchSize) {
+        const chunk = memberWsIds.slice(i, i + batchSize);
+        const { data: chunkWs } = await supabase
+          .from('workspaces')
+          .select('*')
+          .in('id', chunk);
+        if (chunkWs) memberWorkspaces.push(...chunkWs);
+      }
+    }
+
+    const allWorkspaces = [...(ownedWorkspaces || []), ...memberWorkspaces];
+    const uniqueMap = new Map<string, Workspace>();
+    allWorkspaces.forEach(w => uniqueMap.set(w.id, w));
+    return Array.from(uniqueMap.values());
   }
 
   async createWorkspace(name: string, silent = false): Promise<Workspace> {

@@ -43664,15 +43664,21 @@ var authMiddleware = /* @__PURE__ */ __name(async (c2, next) => {
         auth: {
           persistSession: false,
           autoRefreshToken: false
+        },
+        global: {
+          headers: {
+            apikey: supabaseKey
+          }
         }
       });
       const { data, error } = await supabase.auth.getUser(token);
       if (error || !data.user) {
-        return c2.json({ error: "Unauthorized: Invalid authentication session" }, 401);
+        console.error("[Worker Auth Error]", error);
+        return c2.json({ error: error?.message || "Unauthorized: Invalid authentication session" }, 401);
       }
       user = data.user;
     } catch (err) {
-      console.error("[Worker Auth Error]", err);
+      console.error("[Worker Auth Exception]", err);
       return c2.json({ error: "Unauthorized: Authentication service failed" }, 401);
     }
   } else {
@@ -43940,26 +43946,42 @@ var getSupabase = /* @__PURE__ */ __name((c2) => {
   const supabaseUrl = c2.env.VITE_SUPABASE_URL;
   const supabaseKey = c2.env.SUPABASE_SERVICE_ROLE_KEY || c2.env.VITE_SUPABASE_ANON_KEY;
   if (!supabaseUrl || !supabaseKey) throw new Error("Supabase config missing");
+  const authHeader = c2.req.header("Authorization");
+  const headers = {
+    apikey: supabaseKey
+  };
+  if (authHeader) {
+    headers["Authorization"] = authHeader;
+  }
   return createClient(supabaseUrl, supabaseKey, {
-    auth: { persistSession: false, autoRefreshToken: false }
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: { headers }
   });
 }, "getSupabase");
 app.get("/api/workspaces", workerRateLimiter(), authMiddleware, async (c2) => {
   const user = c2.get("user");
   const supabase = getSupabase(c2);
   try {
-    const { data: memberships } = await supabase.from("workspace_members").select("workspace_id").eq("email", user.email).eq("status", "Active");
+    const userEmail = user?.email || "";
+    const userId = user?.id || "";
     const wsIds = /* @__PURE__ */ new Set();
-    if (memberships) memberships.forEach((m2) => wsIds.add(m2.workspace_id));
-    const { data: owned } = await supabase.from("workspaces").select("id").eq("owner_id", user.id);
-    if (owned) owned.forEach((w2) => wsIds.add(w2.id));
+    if (userEmail) {
+      const { data: memberships, error: memErr } = await supabase.from("workspace_members").select("workspace_id").eq("email", userEmail).eq("status", "Active");
+      if (memErr) console.warn("[Worker /workspaces] Membership error:", memErr);
+      if (memberships) memberships.forEach((m2) => wsIds.add(m2.workspace_id));
+    }
+    if (userId) {
+      const { data: owned, error: ownedErr } = await supabase.from("workspaces").select("id").eq("owner_id", userId);
+      if (ownedErr) console.warn("[Worker /workspaces] Owned error:", ownedErr);
+      if (owned) owned.forEach((w2) => wsIds.add(w2.id));
+    }
     if (wsIds.size === 0) return c2.json([]);
     const { data: workspaces, error } = await supabase.from("workspaces").select("*").in("id", Array.from(wsIds));
     if (error) throw error;
-    return c2.json(workspaces);
+    return c2.json(workspaces || []);
   } catch (err) {
-    console.error("API /workspaces error:", err.message);
-    return c2.json({ error: "Failed to fetch workspaces" }, 500);
+    console.error("API /workspaces error:", err);
+    return c2.json({ error: err?.message || "Failed to fetch workspaces" }, 500);
   }
 });
 app.get("/api/documents", workerRateLimiter(), authMiddleware, async (c2) => {

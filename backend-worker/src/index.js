@@ -435,8 +435,12 @@ const getSupabase = (c) => {
     const supabaseKey = c.env.SUPABASE_SERVICE_ROLE_KEY || c.env.VITE_SUPABASE_ANON_KEY;
     if (!supabaseUrl || !supabaseKey)
         throw new Error("Supabase config missing");
+    const authHeader = c.req.header('Authorization');
     return createClient(supabaseUrl, supabaseKey, {
-        auth: { persistSession: false, autoRefreshToken: false }
+        auth: { persistSession: false, autoRefreshToken: false },
+        global: {
+            headers: authHeader ? { Authorization: authHeader } : {}
+        }
     });
 };
 app.get('/api/workspaces', workerRateLimiter(), authMiddleware, async (c) => {

@@ -160,11 +160,39 @@ class SupabaseDatabase {
   async getWorkspaces(): Promise<Workspace[]> {
     try {
       const data = await this.fetchBackend('/api/workspaces');
-      return Array.isArray(data) ? data : [];
+      if (Array.isArray(data)) return data;
     } catch (err) {
-      console.error("[getWorkspaces Error]", err);
-      throw err; // Throw error so getActiveWorkspace doesn't falsely assume user has 0 workspaces
+      console.warn("[getWorkspaces Worker Fallback to Supabase SDK]", err);
     }
+
+    const user = await this.getUser();
+    if (!user) return [];
+    
+    const { data: memberships } = await supabase
+      .from('workspace_members')
+      .select('workspace_id')
+      .eq('email', user.email)
+      .eq('status', 'Active');
+      
+    const wsIds = new Set<string>();
+    if (memberships) memberships.forEach(m => wsIds.add(m.workspace_id));
+    
+    const { data: owned } = await supabase
+      .from('workspaces')
+      .select('id')
+      .eq('owner_id', user.id);
+      
+    if (owned) owned.forEach(w => wsIds.add(w.id));
+    
+    if (wsIds.size === 0) return [];
+    
+    const { data: workspaces, error } = await supabase
+      .from('workspaces')
+      .select('*')
+      .in('id', Array.from(wsIds));
+      
+    if (error) throw error;
+    return workspaces || [];
   }
 
   async createWorkspace(name: string, silent = false): Promise<Workspace> {
@@ -357,10 +385,28 @@ class SupabaseDatabase {
   // Document management (scoped to workspaces)
   async createDocument(_userId: string, title = "Untitled Document", _file_url?: string): Promise<Document> {
     const ws = await this.getActiveWorkspace();
-    return this.fetchBackend('/api/documents', {
-      method: 'POST',
-      body: JSON.stringify({ workspace_id: ws?.id, title, status: 'Draft' })
-    });
+    try {
+      const doc = await this.fetchBackend('/api/documents', {
+        method: 'POST',
+        body: JSON.stringify({ workspace_id: ws?.id, title, status: 'Draft' })
+      });
+      if (doc && doc.id) return doc;
+    } catch (err) {
+      console.warn("[createDocument Worker Fallback to Supabase SDK]", err);
+    }
+
+    const user = await this.getUser();
+    if (!user) throw new Error("Unauthenticated");
+
+    const { data, error } = await supabase.from('documents').insert({
+      owner_id: user.id,
+      workspace_id: ws?.id || null,
+      title,
+      status: 'Draft'
+    }).select().single();
+
+    if (error) throw error;
+    return data;
   }
 
   async updateDocument(docId: string, updates: Partial<Document>): Promise<void> {
@@ -452,8 +498,56 @@ class SupabaseDatabase {
 
   async getDocuments(): Promise<Document[]> {
     const ws = await this.getActiveWorkspace();
-    if (!ws) return [];
-    try { return await this.fetchBackend(`/api/documents?workspace_id=${ws.id}`); } catch (err) { console.error(err); return []; }
+    if (ws) {
+      try {
+        const data = await this.fetchBackend(`/api/documents?workspace_id=${ws.id}`);
+        if (Array.isArray(data)) return data;
+      } catch (err) {
+        console.warn("[getDocuments Worker Fallback to Supabase SDK]", err);
+      }
+    }
+
+    const user = await this.getUser();
+    if (!user) return [];
+
+    const { data: ownedDocs, error: err1 } = await supabase
+      .from('documents')
+      .select('*')
+      .or(ws ? `workspace_id.eq.${ws.id},and(workspace_id.is.null,owner_id.eq.${user.id})` : `owner_id.eq.${user.id}`);
+
+    if (err1) throw err1;
+
+    const { data: recs, error: err2 } = await supabase
+      .from('recipients')
+      .select('document_id')
+      .eq('email', user.email);
+
+    if (err2) throw err2;
+
+    const docIds = new Set<string>();
+    if (recs) recs.forEach(r => docIds.add(r.document_id));
+
+    let sharedDocs: any[] = [];
+    if (docIds.size > 0) {
+      const { data: sDocs, error: err3 } = await supabase
+        .from('documents')
+        .select('*')
+        .in('id', Array.from(docIds))
+        .neq('status', 'Draft');
+      if (err3) throw err3;
+      sharedDocs = sDocs || [];
+    }
+
+    const allDocs = [...(ownedDocs || []), ...sharedDocs];
+    const uniqueDocs = Array.from(new Map(allDocs.map(d => [d.id, d])).values());
+
+    uniqueDocs.sort((a, b) => {
+      if (a.status === 'Draft' && b.status !== 'Draft') return -1;
+      if (b.status === 'Draft' && a.status !== 'Draft') return 1;
+      return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+    });
+
+    return uniqueDocs;
   }
 
   async canEditDocument(docOwnerId: string, docId?: string): Promise<boolean> {

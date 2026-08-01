@@ -333,7 +333,12 @@ function Layout({ children }: { children: React.ReactNode }) {
       }
     } catch (err: any) {
       console.error('Auth error:', err);
-      setAuthError(err.message || 'Authentication failed. Please try again.');
+      let errMsg = err?.message || err?.error_description || 'Authentication failed. Please try again.';
+      if (typeof errMsg === 'object') errMsg = JSON.stringify(errMsg);
+      if (errMsg === '{}' || errMsg === '[]' || errMsg === '[object Object]') {
+        errMsg = 'Authentication failed. Please verify your credentials and try again.';
+      }
+      setAuthError(errMsg);
     } finally {
       setAuthLoading(false);
     }

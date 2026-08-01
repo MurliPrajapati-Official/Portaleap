@@ -283,11 +283,7 @@ CREATE POLICY "System admins can manage workspace subscriptions" ON workspace_su
 -- System Admins Policies
 CREATE POLICY "System admins can select system admins" ON system_admins
   FOR SELECT USING (
-    system_admins.email = auth.jwt() ->> 'email' OR
-    EXISTS (
-      SELECT 1 FROM system_admins sa
-      WHERE sa.email = auth.jwt() ->> 'email'
-    )
+    email = auth.jwt() ->> 'email'
   );
 
 -- Subscription Requests Policies

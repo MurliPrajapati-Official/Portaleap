@@ -133,7 +133,12 @@ export default function Join() {
 
     } catch (err: any) {
       console.error('Join Error:', err);
-      setErrorMsg(err.message || 'Failed to accept invitation. Please verify your credentials and try again.');
+      let errMsg = err?.message || err?.error_description || 'Failed to accept invitation. Please verify your credentials and try again.';
+      if (typeof errMsg === 'object') errMsg = JSON.stringify(errMsg);
+      if (errMsg === '{}' || errMsg === '[]' || errMsg === '[object Object]') {
+        errMsg = 'Failed to accept invitation. Please verify your credentials and try again.';
+      }
+      setErrorMsg(errMsg);
     } finally {
       setIsLoading(false);
     }

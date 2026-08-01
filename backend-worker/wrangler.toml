@@ -5,6 +5,7 @@ compatibility_date = "2026-05-27"
 # Public variables
 [vars]
 VITE_SUPABASE_URL = "https://elklkhcvokdlsfrryumw.supabase.co"
+VITE_SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVsa2xraGN2b2tkbHNmcnJ5dW13Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzk3NzYxMzAsImV4cCI6MjA5NTM1MjEzMH0.EPNj3RtYMEJJG5oeyidZ9aMpefqCLtvzpbIdZIidSJI"
 ALLOWED_ORIGIN = "https://portaleap.pages.dev"
 
 # Secure credentials should be configured as secrets on your Cloudflare dashboard, or run:

@@ -96,11 +96,11 @@ const authMiddleware = async (c, next) => {
     }
     const token = authHeader.split(' ')[1];
     const supabaseUrl = c.env.VITE_SUPABASE_URL;
-    const supabaseServiceKey = c.env.SUPABASE_SERVICE_ROLE_KEY;
+    const supabaseKey = c.env.SUPABASE_SERVICE_ROLE_KEY || c.env.VITE_SUPABASE_ANON_KEY;
     let user = null;
-    if (supabaseUrl && supabaseServiceKey) {
+    if (supabaseUrl && supabaseKey) {
         try {
-            const supabase = createClient(supabaseUrl, supabaseServiceKey, {
+            const supabase = createClient(supabaseUrl, supabaseKey, {
                 auth: {
                     persistSession: false,
                     autoRefreshToken: false,
@@ -432,10 +432,10 @@ const renderEmailTemplate = (templateType, params) => {
 // ==========================================
 const getSupabase = (c) => {
     const supabaseUrl = c.env.VITE_SUPABASE_URL;
-    const supabaseServiceKey = c.env.SUPABASE_SERVICE_ROLE_KEY;
-    if (!supabaseUrl || !supabaseServiceKey)
+    const supabaseKey = c.env.SUPABASE_SERVICE_ROLE_KEY || c.env.VITE_SUPABASE_ANON_KEY;
+    if (!supabaseUrl || !supabaseKey)
         throw new Error("Supabase config missing");
-    return createClient(supabaseUrl, supabaseServiceKey, {
+    return createClient(supabaseUrl, supabaseKey, {
         auth: { persistSession: false, autoRefreshToken: false }
     });
 };

@@ -7,7 +7,8 @@ import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 
 type Bindings = {
   VITE_SUPABASE_URL: string;
-  SUPABASE_SERVICE_ROLE_KEY: string;
+  VITE_SUPABASE_ANON_KEY?: string;
+  SUPABASE_SERVICE_ROLE_KEY?: string;
   RESEND_API_KEY: string;
   SENDER_EMAIL?: string;
   ALLOWED_ORIGIN?: string;
@@ -129,12 +130,12 @@ const authMiddleware = async (c: any, next: any) => {
   const token = authHeader.split(' ')[1];
   
   const supabaseUrl = c.env.VITE_SUPABASE_URL;
-  const supabaseServiceKey = c.env.SUPABASE_SERVICE_ROLE_KEY;
+  const supabaseKey = c.env.SUPABASE_SERVICE_ROLE_KEY || c.env.VITE_SUPABASE_ANON_KEY;
   
   let user = null;
-  if (supabaseUrl && supabaseServiceKey) {
+  if (supabaseUrl && supabaseKey) {
     try {
-      const supabase = createClient(supabaseUrl, supabaseServiceKey, {
+      const supabase = createClient(supabaseUrl, supabaseKey, {
         auth: {
           persistSession: false,
           autoRefreshToken: false,
@@ -495,9 +496,9 @@ const renderEmailTemplate = (templateType: string, params: { docTitle?: string; 
 
 const getSupabase = (c: any) => {
   const supabaseUrl = c.env.VITE_SUPABASE_URL;
-  const supabaseServiceKey = c.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!supabaseUrl || !supabaseServiceKey) throw new Error("Supabase config missing");
-  return createClient(supabaseUrl, supabaseServiceKey, {
+  const supabaseKey = c.env.SUPABASE_SERVICE_ROLE_KEY || c.env.VITE_SUPABASE_ANON_KEY;
+  if (!supabaseUrl || !supabaseKey) throw new Error("Supabase config missing");
+  return createClient(supabaseUrl, supabaseKey, {
     auth: { persistSession: false, autoRefreshToken: false }
   });
 };

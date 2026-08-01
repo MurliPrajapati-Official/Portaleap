@@ -158,17 +158,26 @@ class SupabaseDatabase {
 
   // Workspaces support
   async getWorkspaces(): Promise<Workspace[]> {
-    try { return await this.fetchBackend('/api/workspaces'); } catch (err) { console.error(err); return []; }
+    try {
+      const data = await this.fetchBackend('/api/workspaces');
+      return Array.isArray(data) ? data : [];
+    } catch (err) {
+      console.error("[getWorkspaces Error]", err);
+      throw err; // Throw error so getActiveWorkspace doesn't falsely assume user has 0 workspaces
+    }
   }
 
-  async createWorkspace(name: string): Promise<Workspace> {
+  async createWorkspace(name: string, silent = false): Promise<Workspace> {
     const user = await this.getUser();
     if (!user) throw new Error("Unauthenticated");
     
-    // Enforce workspace creation limit: must be on Agency plan to create additional workspaces
-    const wsList = await this.getWorkspaces();
-    const myOwnedWorkspaces = wsList.filter(w => w.owner_id === user.id);
-    if (myOwnedWorkspaces.length > 0) {
+    // Direct check on owned workspaces to avoid recursive getWorkspaces loop
+    const { data: existingOwned } = await supabase
+      .from('workspaces')
+      .select('id')
+      .eq('owner_id', user.id);
+
+    if (existingOwned && existingOwned.length > 0) {
       const plan = await this.getUserPlan(user.id);
       const isOwner = user.email === OWNER_EMAIL;
       if (plan !== 'Agency' && !isOwner) {
@@ -184,15 +193,25 @@ class SupabaseDatabase {
     if (error) throw error;
     
     localStorage.setItem('portaleap_active_workspace_id', data.id);
-    window.dispatchEvent(new Event('workspace-switched'));
+    if (!silent) {
+      window.dispatchEvent(new Event('workspace-switched'));
+    }
     return data;
   }
 
   async getActiveWorkspace(): Promise<Workspace | null> {
-    let list = await this.getWorkspaces();
-    if (list.length === 0) {
+    let list: Workspace[] = [];
+    try {
+      list = await this.getWorkspaces();
+    } catch (err) {
+      console.error("[getActiveWorkspace] Could not fetch workspaces:", err);
+      return null; // Stop execution on error instead of falsely auto-creating a workspace
+    }
+
+    if (!list || list.length === 0) {
       try {
-        const defaultWs = await this.createWorkspace("Personal Workspace");
+        // Pass silent = true to prevent dispatching workspace-switched event loop
+        const defaultWs = await this.createWorkspace("Personal Workspace", true);
         list = [defaultWs];
       } catch (err) {
         console.error("Failed to automatically create default workspace:", err);

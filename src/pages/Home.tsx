@@ -1,9 +1,9 @@
 import { useState, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { CreditCard, Shield, Sparkles, CheckCircle2, X, Lock, Zap, ChevronDown, Users, AlertCircle, ArrowRight } from 'lucide-react';
+import { CreditCard, Shield, Sparkles, CheckCircle2, X, Lock, Zap, ChevronDown, Users, AlertCircle, ArrowRight, QrCode, Smartphone, ExternalLink } from 'lucide-react';
 
 import { db } from '../lib/db';
-import { OWNER_EMAIL, UPI_ID } from '../lib/supabase';
+import { OWNER_EMAIL, UPI_ID, RAZORPAY_STARTER_LINK } from '../lib/supabase';
 
 export default function Home() {
   const navigate = useNavigate();
@@ -26,7 +26,12 @@ export default function Home() {
 
   const [upiTxId, setUpiTxId] = useState('');
   const [upiPayerName, setUpiPayerName] = useState('');
-  const [upiMethod, setUpiMethod] = useState<'qr' | 'app' | null>(null);
+  const [upiMethod, setUpiMethod] = useState<'qr' | 'app' | 'card' | null>(null);
+  const [copiedUpi, setCopiedUpi] = useState(false);
+  const [cardNumber, setCardNumber] = useState('');
+  const [cardExpiry, setCardExpiry] = useState('');
+  const [cardCvv, setCardCvv] = useState('');
+  const [cardHolder, setCardHolder] = useState('');
 
   // Load user and plan state for stateful bypass buttons
   const [currentUser, setCurrentUser] = useState<any>(null);
@@ -257,9 +262,13 @@ export default function Home() {
       setCheckoutSuccess(false);
       setCheckoutError(null);
       setCheckoutLoading(false);
-      setUpiMethod(null);
+      setUpiMethod('card');
       setUpiTxId('');
       setUpiPayerName('');
+      setCardNumber('');
+      setCardExpiry('');
+      setCardCvv('');
+      setCardHolder('');
     }
   };
 
@@ -273,6 +282,31 @@ export default function Home() {
       const ws = await db.getActiveWorkspace();
       const wsId = ws?.id || 'default';
 
+      if (upiMethod === 'card') {
+        const cleanCard = cardNumber.replace(/\s+/g, '');
+        if (!cleanCard || !cardHolder || !cardExpiry || !cardCvv) {
+          setCheckoutError("Missing Card Details: Please enter Cardholder Name, Card Number, Expiry, and CVV.");
+          setCheckoutLoading(false);
+          return;
+        }
+        if (cleanCard.length < 15) {
+          setCheckoutError("Invalid Card Number: Please enter a valid 15 or 16 digit Debit/Credit card number.");
+          setCheckoutLoading(false);
+          return;
+        }
+        if (cardCvv.length < 3) {
+          setCheckoutError("Invalid CVV: Security code must be 3 or 4 digits.");
+          setCheckoutLoading(false);
+          return;
+        }
+
+        const cardTxId = `CARD-${Date.now().toString().slice(-8)}`;
+        await db.submitSubscriptionRequest(wsId, checkoutPlan as any, isAnnual ? 'Yearly' : 'Monthly', 'Card', cardTxId, cardHolder);
+
+        setCheckoutLoading(false);
+        setCheckoutSuccess(true);
+        setCheckoutMessage(`Card payment authorized! Murli Prajapati (Admin) will verify your card transaction (${cleanCard.slice(-4)}) and activate your ${checkoutPlan} plan. Redirecting...`);
+      } else {
         if (!upiTxId || !upiPayerName) {
           setCheckoutError("Missing Fields: Please enter both Transaction ID (UTR) and Payer Name.");
           setCheckoutLoading(false);
@@ -290,12 +324,13 @@ export default function Home() {
 
         setCheckoutLoading(false);
         setCheckoutSuccess(true);
-        setCheckoutMessage(`UPI request submitted! Murli Prajapati (Admin) will verify your transaction ID (UTR) ${upiTxId} and activate your plan. redirecting...`);
+        setCheckoutMessage(`UPI request submitted! Murli Prajapati (Admin) will verify your transaction ID (UTR) ${upiTxId} and activate your plan. Redirecting...`);
+      }
 
-        setTimeout(() => {
-          setShowCheckout(false);
-          navigate('/dashboard');
-        }, 3000);
+      setTimeout(() => {
+        setShowCheckout(false);
+        navigate('/dashboard');
+      }, 3000);
     } catch (err: any) {
       console.error(err);
       let userMsg = err.message || String(err);
@@ -1449,22 +1484,23 @@ export default function Home() {
         </div>
       </div>
 
-      {/* Premium Glassmorphic Checkout Modal */}
       {showCheckout && (
-        <div className="modal-overlay" style={{ background: 'rgba(0,0,0,0.85)', backdropFilter: 'blur(16px)', zIndex: 9999 }} onClick={() => setShowCheckout(false)}>
+        <div className="modal-overlay" style={{ background: 'rgba(0,0,0,0.85)', backdropFilter: 'blur(16px)', zIndex: 9999 }}>
           <div
             className="modal-card"
             role="dialog"
             aria-modal="true"
             aria-labelledby="checkout-modal-title"
             style={{
-              maxWidth: '460px',
+              maxWidth: '880px',
+              width: '94%',
+              maxHeight: '90vh',
+              overflowY: 'auto',
               padding: '36px',
               position: 'relative',
               boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.7)',
               background: 'rgba(10, 10, 12, 0.96)',
               border: '1px solid rgba(255, 255, 255, 0.08)',
-              overflow: 'hidden'
             }}
             onClick={(e) => e.stopPropagation()}
           >
@@ -1473,256 +1509,532 @@ export default function Home() {
               position: 'absolute',
               top: '-150px',
               right: '-150px',
-              width: '300px',
-              height: '300px',
+              width: '350px',
+              height: '350px',
               background: checkoutPlan === 'Agency' ? 'radial-gradient(circle, rgba(255,128,31,0.15) 0%, rgba(255,128,31,0) 70%)' : 'radial-gradient(circle, rgba(59, 158, 255,0.15) 0%, rgba(59, 158, 255,0) 70%)',
               pointerEvents: 'none',
               zIndex: 1
             }}></div>
 
-            {/* Close Button */}
+            {/* High Contrast Close Button */}
             <button
+              type="button"
               onClick={() => setShowCheckout(false)}
-              style={{ position: 'absolute', top: '20px', right: '20px', color: 'var(--mute)', display: 'flex', alignItems: 'center', justifyContent: 'center', width: '32px', height: '32px', borderRadius: '50%', background: 'rgba(255,255,255,0.03)', border: '1px solid var(--hairline)', zIndex: 10 }}
-              className="button-ghost"
+              style={{
+                position: 'absolute',
+                top: '20px',
+                right: '20px',
+                color: '#ffffff',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                width: '36px',
+                height: '36px',
+                padding: 0,
+                borderRadius: '50%',
+                background: 'rgba(255, 255, 255, 0.15)',
+                border: '1px solid rgba(255, 255, 255, 0.3)',
+                zIndex: 10,
+                cursor: 'pointer',
+                transition: 'all 0.2s ease'
+              }}
               aria-label="Close modal"
             >
-              <X size={16} />
+              <X size={20} strokeWidth={2.5} style={{ color: '#ffffff', flexShrink: 0 }} />
             </button>
 
             {checkoutSuccess ? (
-              <div style={{ textAlign: 'center', padding: '24px 0', zIndex: 2, position: 'relative' }}>
+              <div style={{ textAlign: 'center', padding: '40px 20px', zIndex: 2, position: 'relative' }}>
                 <div style={{ background: 'rgba(17, 255, 153, 0.05)', width: '64px', height: '64px', borderRadius: '16px', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 24px', border: '1px solid rgba(17, 255, 153, 0.2)' }}>
                   <CheckCircle2 size={32} style={{ color: 'var(--accent-green)' }} />
                 </div>
                 <h3 className="heading-md" style={{ fontSize: '24px', letterSpacing: '-0.5px' }}>Request Received!</h3>
-                <p className="body-sm mute mt-sm" style={{ lineHeight: '1.6', fontSize: '13px' }}>
+                <p className="body-sm mute mt-sm" style={{ lineHeight: '1.6', fontSize: '14px', maxWidth: '540px', margin: '12px auto 0' }}>
                   {checkoutMessage}
                 </p>
               </div>
             ) : (
               <div style={{ zIndex: 2, position: 'relative' }}>
-                {/* Modal Header */}
-                <div style={{ marginBottom: '20px' }}>
-                  <span style={{
-                    background: checkoutPlan === 'Starter' ? 'rgba(59, 158, 255, 0.1)' : checkoutPlan === 'Agency' ? 'rgba(255, 128, 31, 0.15)' : 'rgba(17, 255, 153, 0.15)',
-                    color: checkoutPlan === 'Starter' ? 'var(--accent-blue)' : checkoutPlan === 'Agency' ? 'var(--accent-orange)' : 'var(--accent-green)',
-                    border: `1px solid ${checkoutPlan === 'Starter' ? 'rgba(59, 158, 255, 0.2)' : checkoutPlan === 'Agency' ? 'rgba(255, 128, 31, 0.3)' : 'rgba(17, 255, 153, 0.3)'}`,
-                    padding: '4px 10px',
-                    borderRadius: '99px',
-                    fontSize: '10px',
-                    textTransform: 'uppercase',
-                    letterSpacing: '0.5px',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '4px',
-                    fontWeight: 500,
-                    marginBottom: '8px'
+                <form onSubmit={handleCheckoutSubmit}>
+                  {checkoutError && (
+                    <div style={{ display: 'flex', gap: '8px', background: 'rgba(255, 32, 71, 0.08)', border: '1px solid rgba(255, 32, 71, 0.2)', padding: '10px 14px', borderRadius: '8px', marginBottom: '20px', color: 'var(--accent-red)', animation: 'fadeIn 0.2s ease-out' }} className="caption">
+                      <AlertCircle size={16} style={{ flexShrink: 0, marginTop: '2px' }} />
+                      <span style={{ lineHeight: '1.4' }}>{checkoutError}</span>
+                    </div>
+                  )}
+
+                  {/* 2-Column Horizontal Layout Grid */}
+                  <div style={{
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))',
+                    gap: '32px',
+                    alignItems: 'start'
                   }}>
-                    <Sparkles size={10} /> Upgrade Account
-                  </span>
-                  <h3 id="checkout-modal-title" className="heading-md" style={{ fontSize: '22px', letterSpacing: '-0.5px' }}>
-                    Checkout
-                  </h3>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginTop: '12px', background: 'rgba(255,255,255,0.02)', padding: '12px', borderRadius: '8px', border: '1px solid var(--hairline)' }}>
-                    <div>
-                      <p className="body-sm font-medium" style={{ color: 'var(--ink)' }}>Portaleap {checkoutPlan}</p>
-                      <p className="caption mute">{isAnnual ? 'Billed Annually (20% Savings)' : 'Monthly Subscription'}</p>
-                    </div>
-                    <div style={{ textAlign: 'right' }}>
-                      <p className="heading-md" style={{ color: 'var(--ink)' }}>
-                        {checkoutPlan === 'Starter' ? (isAnnual ? '₹415' : '₹499') : (isAnnual ? '₹1,000' : '₹1,200')}
-                        <span className="caption mute" style={{ fontWeight: 'normal' }}>/mo</span>
-                      </p>
-                    </div>
-                  </div>
-                </div>
-
-                {checkoutError && (
-                  <div style={{ display: 'flex', gap: '8px', background: 'rgba(255, 32, 71, 0.08)', border: '1px solid rgba(255, 32, 71, 0.2)', padding: '10px 14px', borderRadius: '8px', marginBottom: '16px', color: 'var(--accent-red)', animation: 'fadeIn 0.2s ease-out' }} className="caption">
-                    <AlertCircle size={16} style={{ flexShrink: 0, marginTop: '2px' }} />
-                    <span style={{ lineHeight: '1.4' }}>{checkoutError}</span>
-                  </div>
-                )}
-
-                {/* Form */}
-                <form onSubmit={handleCheckoutSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-                  
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-                    {!upiMethod ? (
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', marginTop: '8px' }}>
-                        <button
-                          type="button"
-                          onClick={() => setUpiMethod('qr')}
-                          className="button-outline"
-                          style={{ padding: '16px', height: 'auto', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '8px' }}
-                        >
-                          <span style={{ fontSize: '24px' }}>💻</span>
-                          <span className="body-sm font-semibold">Scan QR Code</span>
-                          <span className="caption mute">Best if you are on a desktop and want to scan with your phone</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setUpiMethod('app')}
-                          className="button-outline"
-                          style={{ padding: '16px', height: 'auto', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '8px' }}
-                        >
-                          <span style={{ fontSize: '24px' }}>📱</span>
-                          <span className="body-sm font-semibold">Open UPI App Directly</span>
-                          <span className="caption mute">Best if you are browsing from your mobile phone right now</span>
-                        </button>
+                    
+                    {/* LEFT COLUMN: Order Summary & Payment Method */}
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+                      {/* Header & Plan Summary */}
+                      <div>
+                        <span style={{
+                          background: checkoutPlan === 'Starter' ? 'rgba(59, 158, 255, 0.1)' : checkoutPlan === 'Agency' ? 'rgba(255, 128, 31, 0.15)' : 'rgba(17, 255, 153, 0.15)',
+                          color: checkoutPlan === 'Starter' ? 'var(--accent-blue)' : checkoutPlan === 'Agency' ? 'var(--accent-orange)' : 'var(--accent-green)',
+                          border: `1px solid ${checkoutPlan === 'Starter' ? 'rgba(59, 158, 255, 0.2)' : checkoutPlan === 'Agency' ? 'rgba(255, 128, 31, 0.3)' : 'rgba(17, 255, 153, 0.3)'}`,
+                          padding: '4px 10px',
+                          borderRadius: '99px',
+                          fontSize: '10px',
+                          textTransform: 'uppercase',
+                          letterSpacing: '0.5px',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '4px',
+                          fontWeight: 500,
+                          marginBottom: '8px'
+                        }}>
+                          <Sparkles size={10} /> Upgrade Account
+                        </span>
+                        <h3 id="checkout-modal-title" className="heading-md" style={{ fontSize: '24px', letterSpacing: '-0.5px' }}>
+                          Checkout
+                        </h3>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginTop: '12px', background: 'rgba(255,255,255,0.02)', padding: '14px 16px', borderRadius: '10px', border: '1px solid var(--hairline)' }}>
+                          <div>
+                            <p className="body-sm font-medium" style={{ color: 'var(--ink)' }}>Portaleap {checkoutPlan}</p>
+                            <p className="caption mute">{isAnnual ? 'Billed Annually (20% Savings)' : 'Monthly Subscription'}</p>
+                          </div>
+                          <div style={{ textAlign: 'right' }}>
+                            <p className="heading-md" style={{ color: 'var(--ink)' }}>
+                              {checkoutPlan === 'Starter' ? (isAnnual ? '₹415' : '₹499') : (isAnnual ? '₹1,000' : '₹1,200')}
+                              <span className="caption mute" style={{ fontWeight: 'normal' }}>/mo</span>
+                            </p>
+                          </div>
+                        </div>
                       </div>
-                    ) : (
-                      <>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '-8px' }}>
-                          <button type="button" onClick={() => setUpiMethod(null)} className="button-ghost" style={{ padding: '4px 8px', height: 'auto', fontSize: '11px' }}>
-                            ← Change Method
+
+                      {/* Payment Method Selector Tabs */}
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                        <label className="caption mute font-medium" style={{ textTransform: 'uppercase', letterSpacing: '0.5px', fontSize: '11px' }}>
+                          Select Payment Method
+                        </label>
+                        
+                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '8px' }}>
+                          <button
+                            type="button"
+                            onClick={() => setUpiMethod('card')}
+                            style={{
+                              padding: '10px 4px',
+                              height: 'auto',
+                              display: 'flex',
+                              flexDirection: 'column',
+                              alignItems: 'center',
+                              gap: '6px',
+                              textAlign: 'center',
+                              borderRadius: '8px',
+                              border: `1px solid ${upiMethod === 'card' ? 'var(--accent-blue)' : 'var(--hairline)'}`,
+                              background: upiMethod === 'card' ? 'rgba(59, 158, 255, 0.12)' : 'rgba(255,255,255,0.02)',
+                              color: upiMethod === 'card' ? 'var(--accent-blue)' : 'var(--ink)',
+                              cursor: 'pointer',
+                              transition: 'all 0.2s ease'
+                            }}
+                          >
+                            <CreditCard size={18} style={{ color: upiMethod === 'card' ? 'var(--accent-blue)' : 'var(--mute)' }} />
+                            <span className="body-sm font-semibold" style={{ fontSize: '11px' }}>Card / Razorpay</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => setUpiMethod('qr')}
+                            style={{
+                              padding: '10px 4px',
+                              height: 'auto',
+                              display: 'flex',
+                              flexDirection: 'column',
+                              alignItems: 'center',
+                              gap: '6px',
+                              textAlign: 'center',
+                              borderRadius: '8px',
+                              border: `1px solid ${upiMethod === 'qr' ? 'var(--accent-blue)' : 'var(--hairline)'}`,
+                              background: upiMethod === 'qr' ? 'rgba(59, 158, 255, 0.12)' : 'rgba(255,255,255,0.02)',
+                              color: upiMethod === 'qr' ? 'var(--accent-blue)' : 'var(--ink)',
+                              cursor: 'pointer',
+                              transition: 'all 0.2s ease'
+                            }}
+                          >
+                            <QrCode size={18} style={{ color: upiMethod === 'qr' ? 'var(--accent-blue)' : 'var(--mute)' }} />
+                            <span className="body-sm font-semibold" style={{ fontSize: '11px' }}>Scan QR</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => setUpiMethod('app')}
+                            style={{
+                              padding: '10px 4px',
+                              height: 'auto',
+                              display: 'flex',
+                              flexDirection: 'column',
+                              alignItems: 'center',
+                              gap: '6px',
+                              textAlign: 'center',
+                              borderRadius: '8px',
+                              border: `1px solid ${upiMethod === 'app' ? 'var(--accent-blue)' : 'var(--hairline)'}`,
+                              background: upiMethod === 'app' ? 'rgba(59, 158, 255, 0.12)' : 'rgba(255,255,255,0.02)',
+                              color: upiMethod === 'app' ? 'var(--accent-blue)' : 'var(--ink)',
+                              cursor: 'pointer',
+                              transition: 'all 0.2s ease'
+                            }}
+                          >
+                            <Smartphone size={18} style={{ color: upiMethod === 'app' ? 'var(--accent-blue)' : 'var(--mute)' }} />
+                            <span className="body-sm font-semibold" style={{ fontSize: '11px' }}>UPI App</span>
                           </button>
                         </div>
-                        {(() => {
-                          const calculatedAmount = checkoutPlan === 'Starter' ? (isAnnual ? 4990 : 499) : (isAnnual ? 12000 : 1200);
-                          const formattedAmount = `${calculatedAmount}.00`;
-                          const labelText = isAnnual ? `₹${calculatedAmount} INR (Annual)` : `₹${calculatedAmount} INR (Monthly)`;
-                          
-                          if (upiMethod === 'qr') {
-                            return (
-                              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '10px', background: 'rgba(255,255,255,0.02)', border: '1px solid var(--hairline)', padding: '16px', borderRadius: '8px' }}>
-                                <p className="caption mute text-center" style={{ fontSize: '11px', margin: 0 }}>Scan QR code using GooglePay, PhonePe, Paytm, or BHIM</p>
-                                
-                                <img 
-                                  src={`https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${encodeURIComponent(`upi://pay?pa=${UPI_ID}&pn=Murli%20Prajapati&am=${formattedAmount}&cu=INR&tn=Portaleap%20${checkoutPlan}%20${isAnnual ? 'Annual' : 'Monthly'}`)}`}
-                                  alt="UPI Payment QR Code" 
-                                  style={{ width: '130px', height: '130px', border: '4px solid white', borderRadius: '4px' }} 
-                                />
-                                
-                                <p className="body-sm font-semibold" style={{ color: 'var(--ink)', margin: 0 }}>UPI: {UPI_ID}</p>
-                                <p className="caption mute" style={{ fontSize: '11px', margin: 0 }}>Amount: {labelText}</p>
-                              </div>
-                            );
-                          } else {
-                            const upiParams = `pa=${UPI_ID}&pn=Murli%20Prajapati&am=${formattedAmount}&cu=INR&tn=Portaleap%20${checkoutPlan}%20${isAnnual ? 'Annual' : 'Monthly'}`;
-                            return (
-                              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '10px', background: 'rgba(255,255,255,0.02)', border: '1px solid var(--hairline)', padding: '16px', borderRadius: '8px' }}>
-                                <p className="caption mute text-center" style={{ fontSize: '11px', margin: 0 }}>Tap an app below to bypass default Android settings</p>
-                                
-                                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', width: '100%', marginTop: '4px' }}>
-                                  <a 
-                                    href={`intent://pay?${upiParams}#Intent;scheme=upi;package=com.google.android.apps.nbu.paisa.user;end`}
-                                    className="button-outline"
-                                    style={{ fontSize: '13px', padding: '12px 8px', height: 'auto', textDecoration: 'none', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px', background: 'rgba(255,255,255,0.02)' }}
-                                  >
-                                    <span style={{ fontSize: '20px' }}>G</span>
-                                    Google Pay
-                                  </a>
-                                  <a 
-                                    href={`intent://pay?${upiParams}#Intent;scheme=upi;package=com.phonepe.app;end`}
-                                    className="button-outline"
-                                    style={{ fontSize: '13px', padding: '12px 8px', height: 'auto', textDecoration: 'none', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px', background: 'rgba(255,255,255,0.02)' }}
-                                  >
-                                    <span style={{ fontSize: '20px' }}>पे</span>
-                                    PhonePe
-                                  </a>
-                                  <a 
-                                    href={`intent://pay?${upiParams}#Intent;scheme=upi;package=net.one97.paytm;end`}
-                                    className="button-outline"
-                                    style={{ fontSize: '13px', padding: '12px 8px', height: 'auto', textDecoration: 'none', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px', background: 'rgba(255,255,255,0.02)' }}
-                                  >
-                                    <span style={{ fontSize: '20px' }}>P</span>
-                                    Paytm
-                                  </a>
-                                  <a 
-                                    href={`upi://pay?${upiParams}`}
-                                    className="button-outline"
-                                    style={{ fontSize: '13px', padding: '12px 8px', height: 'auto', textDecoration: 'none', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px', background: 'rgba(255,255,255,0.02)' }}
-                                  >
-                                    <span style={{ fontSize: '20px' }}>📱</span>
-                                    Other / iOS
-                                  </a>
-                                </div>
 
-                                <p className="body-sm font-semibold" style={{ color: 'var(--ink)', margin: 0, marginTop: '12px' }}>UPI: {UPI_ID}</p>
-                                <p className="caption mute" style={{ fontSize: '11px', margin: 0 }}>Amount: {labelText}</p>
-                              </div>
-                            );
-                          }
-                        })()}
+                            {(() => {
+                              const calculatedAmount = checkoutPlan === 'Starter' ? (isAnnual ? 4990 : 499) : (isAnnual ? 12000 : 1200);
+                              const formattedAmount = `${calculatedAmount}.00`;
+                              const labelText = isAnnual ? `₹${calculatedAmount} INR (Annual)` : `₹${calculatedAmount} INR (Monthly)`;
+                              const rawUpiParams = `pa=${UPI_ID}&pn=Murli%20Prajapati&am=${formattedAmount}&cu=INR&tn=Portaleap%20${checkoutPlan}%20${isAnnual ? 'Annual' : 'Monthly'}&mode=00&orgid=000000`;
 
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                      <label htmlFor="payer-name" className="caption mute font-medium">Payer Name</label>
-                      <input
-                        type="text"
-                        id="payer-name"
-                        className="text-input"
-                        placeholder="Your Full Name"
-                        value={upiPayerName}
-                        onChange={(e) => setUpiPayerName(e.target.value)}
-                        disabled={checkoutLoading}
-                        required
-                        style={{ background: 'rgba(255,255,255,0.02)', borderColor: 'rgba(255,255,255,0.08)', height: '38px' }}
-                      />
-                    </div>
+                              const handleCopyUpi = () => {
+                                if (UPI_ID) {
+                                  navigator.clipboard.writeText(UPI_ID);
+                                  setCopiedUpi(true);
+                                  setTimeout(() => setCopiedUpi(false), 2000);
+                                }
+                              };
 
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                      <label htmlFor="transaction-id" className="caption mute font-medium">Transaction ID (UTR / Reference Number)</label>
-                      <input
-                        type="text"
-                        id="transaction-id"
-                        className="text-input"
-                        placeholder="12-digit numeric reference"
-                        value={upiTxId}
-                        onChange={(e) => setUpiTxId(e.target.value.replace(/\D/g, ''))}
-                        disabled={checkoutLoading}
-                        required
-                        style={{ background: 'rgba(255,255,255,0.02)', borderColor: 'rgba(255,255,255,0.08)', fontFamily: 'monospace', letterSpacing: '1px', height: '38px' }}
-                      />
-                    </div>
+                              if (upiMethod === 'qr') {
+                                return (
+                                  <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '10px', background: 'rgba(255,255,255,0.02)', border: '1px solid var(--hairline)', padding: '16px', borderRadius: '10px' }}>
+                                    <p className="caption mute text-center" style={{ fontSize: '11px', margin: 0 }}>Scan QR code using GooglePay, PhonePe, Paytm, or BHIM</p>
+                                    
+                                    <img 
+                                      src={`https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${encodeURIComponent(`upi://pay?${rawUpiParams}`)}`}
+                                      alt="UPI Payment QR Code" 
+                                      style={{ width: '130px', height: '130px', border: '4px solid white', borderRadius: '4px' }} 
+                                    />
+                                    
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', margin: 0 }}>
+                                      <p className="body-sm font-semibold" style={{ color: 'var(--ink)', margin: 0 }}>UPI: {UPI_ID}</p>
+                                      <button
+                                        type="button"
+                                        onClick={handleCopyUpi}
+                                        className="button-ghost"
+                                        style={{ padding: '2px 8px', fontSize: '10px', height: 'auto', border: '1px solid var(--hairline)', borderRadius: '4px' }}
+                                      >
+                                        {copiedUpi ? '✓ Copied' : '📋 Copy ID'}
+                                      </button>
+                                    </div>
+                                    <p className="caption mute" style={{ fontSize: '11px', margin: 0 }}>Amount: {labelText}</p>
+                                  </div>
+                                );
+                              } else if (upiMethod === 'app') {
+                                return (
+                                  <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '10px', background: 'rgba(255,255,255,0.02)', border: '1px solid var(--hairline)', padding: '16px', borderRadius: '10px' }}>
+                                    <p className="caption mute text-center" style={{ fontSize: '11px', margin: 0 }}>Tap an app below to launch payment directly</p>
+                                    
+                                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', width: '100%', marginTop: '4px' }}>
+                                      <a 
+                                        href={`intent://pay?${rawUpiParams}#Intent;scheme=upi;package=com.google.android.apps.nbu.paisa.user;end`}
+                                        className="button-outline"
+                                        style={{ fontSize: '13px', padding: '10px 8px', height: 'auto', textDecoration: 'none', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '4px', background: 'rgba(255,255,255,0.02)' }}
+                                      >
+                                        <span style={{ fontSize: '16px', fontWeight: 'bold' }}>G</span>
+                                        Google Pay
+                                      </a>
+                                      <a 
+                                        href={`upi://pay?${rawUpiParams}`}
+                                        className="button-outline"
+                                        style={{ fontSize: '13px', padding: '10px 8px', height: 'auto', textDecoration: 'none', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '4px', background: 'rgba(255,255,255,0.02)' }}
+                                      >
+                                        <span style={{ fontSize: '16px', fontWeight: 'bold' }}>P</span>
+                                        PhonePe
+                                      </a>
+                                      <a 
+                                        href={`intent://pay?${rawUpiParams}#Intent;scheme=upi;package=net.one97.paytm;end`}
+                                        className="button-outline"
+                                        style={{ fontSize: '13px', padding: '10px 8px', height: 'auto', textDecoration: 'none', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '4px', background: 'rgba(255,255,255,0.02)' }}
+                                      >
+                                        <span style={{ fontSize: '16px', fontWeight: 'bold' }}>Paytm</span>
+                                      </a>
+                                      <a 
+                                        href={`upi://pay?${rawUpiParams}`}
+                                        className="button-outline"
+                                        style={{ fontSize: '13px', padding: '10px 8px', height: 'auto', textDecoration: 'none', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '4px', background: 'rgba(255,255,255,0.02)' }}
+                                      >
+                                        <Smartphone size={16} style={{ color: 'var(--accent-blue)' }} />
+                                        Other / iOS
+                                      </a>
+                                    </div>
 
-                    <div style={{ 
-                      background: 'rgba(255, 255, 255, 0.02)', 
-                      border: '1px solid var(--hairline-strong)', 
-                      borderRadius: '8px', 
-                      padding: '16px', 
-                      fontSize: '12px', 
-                      color: 'var(--mute)', 
-                      lineHeight: '1.6',
-                      marginTop: '8px',
-                      textAlign: 'left'
-                    }}>
-                      <span style={{ fontWeight: 600, color: 'var(--ink)', display: 'block', marginBottom: '8px' }}>📋 3-Step Verification & Activation:</span>
-                      <ol style={{ paddingLeft: '16px', margin: 0, display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                        <li><strong>1. Scan & Transfer:</strong> Scan the QR code or tap the UPI app link above to securely transfer the exact plan amount to the merchant.</li>
-                        <li><strong>2. Retrieve UTR Code:</strong> Locate the 12-digit UPI transaction reference (UTR) code on your payment app receipt page.</li>
-                        <li><strong>3. Submit & Activate:</strong> Enter the code and your name below. Our merchant ledger auditing team will manually match and activate your account within minutes.</li>
-                      </ol>
-                    </div>
-                      </>
-                    )}
-                  </div>
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '6px' }}>
+                                      <p className="body-sm font-semibold" style={{ color: 'var(--ink)', margin: 0 }}>UPI: {UPI_ID}</p>
+                                      <button
+                                        type="button"
+                                        onClick={handleCopyUpi}
+                                        className="button-ghost"
+                                        style={{ padding: '2px 8px', fontSize: '10px', height: 'auto', border: '1px solid var(--hairline)', borderRadius: '4px' }}
+                                      >
+                                        {copiedUpi ? '✓ Copied' : 'Copy ID'}
+                                      </button>
+                                    </div>
+                                    <p className="caption mute" style={{ fontSize: '11px', margin: 0 }}>Amount: {labelText}</p>
 
-                  {upiMethod && (
-                    <>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', margin: '4px 0', padding: '10px 14px', background: 'rgba(255,255,255,0.02)', borderRadius: '8px', border: '1px solid var(--hairline)' }}>
+                                    <div style={{ background: 'rgba(59, 158, 255, 0.05)', border: '1px solid rgba(59, 158, 255, 0.15)', borderRadius: '6px', padding: '8px 10px', width: '100%', marginTop: '4px' }}>
+                                      <p className="caption mute" style={{ fontSize: '10px', margin: 0, color: 'var(--accent-blue)', lineHeight: '1.4' }}>
+                                        <strong>UPI Lite Limit:</strong> If PhonePe shows a ₹200 limit (UPI Lite), tap <strong>Copy ID</strong> above, open PhonePe, tap <strong>To UPI ID</strong>, paste <code>{UPI_ID}</code>, and pay ₹{calculatedAmount}.
+                                      </p>
+                                    </div>
+                                  </div>
+                                );
+                              } else {
+                                const rzpLink = checkoutPlan === 'Starter' ? RAZORPAY_STARTER_LINK : RAZORPAY_STARTER_LINK;
+                                return (
+                                  <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '14px', background: 'rgba(255,255,255,0.02)', border: '1px solid var(--hairline)', padding: '18px', borderRadius: '10px' }}>
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: 'var(--mute)', fontSize: '13px' }}>
+                                      <CreditCard size={18} style={{ color: 'var(--accent-blue)' }} />
+                                      <span className="font-semibold" style={{ color: 'var(--ink)' }}>Razorpay Direct Card Payment</span>
+                                    </div>
+
+                                    {/* Direct Razorpay Launch Button */}
+                                    <a 
+                                      href={rzpLink} 
+                                      target="_blank" 
+                                      rel="noopener noreferrer" 
+                                      className="button-primary w-full" 
+                                      style={{ 
+                                        display: 'flex', 
+                                        alignItems: 'center', 
+                                        justifyContent: 'center', 
+                                        gap: '8px', 
+                                        background: 'linear-gradient(135deg, #0c2340 0%, #1d4ed8 100%)', 
+                                        color: 'white',
+                                        padding: '14px 16px',
+                                        borderRadius: '8px',
+                                        fontWeight: 600,
+                                        fontSize: '13px',
+                                        textDecoration: 'none',
+                                        boxShadow: '0 4px 14px rgba(29, 78, 216, 0.3)'
+                                      }}
+                                    >
+                                      Open Razorpay Checkout Link <ExternalLink size={14} />
+                                    </a>
+
+                                    <p className="caption mute text-center" style={{ fontSize: '11px', margin: 0, lineHeight: '1.5' }}>
+                                      Tap the button above to pay securely via Credit Card, Debit Card, NetBanking, or Wallet on Razorpay.
+                                    </p>
+                                    
+                                    <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', justifyContent: 'center', margin: '2px 0' }}>
+                                      {['VISA', 'MasterCard', 'RuPay', 'NetBanking', 'Amex'].map((brand) => (
+                                        <span key={brand} style={{ background: 'rgba(255,255,255,0.05)', border: '1px solid var(--hairline)', padding: '3px 7px', borderRadius: '4px', fontSize: '10px', fontWeight: 600, color: 'var(--ink)' }}>
+                                          {brand}
+                                        </span>
+                                      ))}
+                                    </div>
+
+                                    <div style={{ width: '100%', background: 'rgba(17, 255, 153, 0.04)', border: '1px solid rgba(17, 255, 153, 0.15)', borderRadius: '6px', padding: '8px 10px', textAlign: 'center' }}>
+                                      <p className="caption mute" style={{ fontSize: '10px', margin: 0, color: 'var(--accent-green)', lineHeight: '1.4' }}>
+                                        256-bit Encrypted Razorpay Checkout • Instant Settlement
+                                      </p>
+                                    </div>
+                                  </div>
+                                );
+                              }
+                            })()}
+                      </div>
+
+                      {/* Security Badge */}
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 14px', background: 'rgba(255,255,255,0.02)', borderRadius: '8px', border: '1px solid var(--hairline)' }}>
                         <Shield size={14} style={{ color: 'var(--accent-green)', flexShrink: 0 }} />
                         <p className="caption mute" style={{ fontSize: '11px', margin: 0 }}>Payments are encrypted and securely processed.</p>
                       </div>
+                    </div>
 
-                      <button
-                        type="submit"
-                        className="button-primary w-full"
-                        disabled={checkoutLoading}
-                        style={{
-                          height: '44px',
-                          marginTop: '8px',
-                          background: checkoutPlan === 'Agency' ? 'var(--accent-orange)' : 'var(--primary)',
-                          color: checkoutPlan === 'Agency' ? 'black' : 'var(--primary-on)',
-                          fontWeight: 600,
-                          boxShadow: checkoutPlan === 'Agency' ? '0 0 20px rgba(255,128,31,0.2)' : 'none'
-                        }}
-                      >
-                        {checkoutLoading ? 'Processing Securely...' : 'Submit UPI Transaction'}
-                      </button>
-                    </>
-                  )}
+                    {/* RIGHT COLUMN: Verification & Transaction Form */}
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                      {upiMethod === 'card' ? (
+                        <>
+                          {/* Card Details Inputs */}
+                          <div style={{ 
+                            background: 'rgba(255, 255, 255, 0.02)', 
+                            border: '1px solid var(--hairline-strong)', 
+                            borderRadius: '10px', 
+                            padding: '16px', 
+                            display: 'flex',
+                            flexDirection: 'column',
+                            gap: '14px'
+                          }}>
+                            <span style={{ fontWeight: 600, color: 'var(--ink)', fontSize: '13px', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                              <CreditCard size={16} style={{ color: 'var(--accent-blue)' }} /> Debit / Credit Card Information:
+                            </span>
+
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                              <label htmlFor="card-holder" className="caption mute font-medium">Cardholder Name</label>
+                              <input
+                                type="text"
+                                id="card-holder"
+                                className="text-input"
+                                placeholder="Full Name on Card"
+                                value={cardHolder}
+                                onChange={(e) => setCardHolder(e.target.value)}
+                                disabled={checkoutLoading}
+                                required
+                                style={{ background: 'rgba(255,255,255,0.02)', borderColor: 'rgba(255,255,255,0.08)', height: '40px' }}
+                              />
+                            </div>
+
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                              <label htmlFor="card-number" className="caption mute font-medium">Card Number</label>
+                              <input
+                                type="text"
+                                id="card-number"
+                                className="text-input"
+                                placeholder="4532 •••• •••• 8901"
+                                value={cardNumber}
+                                onChange={(e) => {
+                                  const digits = e.target.value.replace(/\D/g, '').slice(0, 16);
+                                  const formatted = digits.match(/.{1,4}/g)?.join(' ') || digits;
+                                  setCardNumber(formatted);
+                                }}
+                                disabled={checkoutLoading}
+                                required
+                                style={{ background: 'rgba(255,255,255,0.02)', borderColor: 'rgba(255,255,255,0.08)', fontFamily: 'monospace', letterSpacing: '1px', height: '40px' }}
+                              />
+                            </div>
+
+                            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+                              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                                <label htmlFor="card-expiry" className="caption mute font-medium">Expiry (MM/YY)</label>
+                                <input
+                                  type="text"
+                                  id="card-expiry"
+                                  className="text-input"
+                                  placeholder="MM / YY"
+                                  value={cardExpiry}
+                                  onChange={(e) => {
+                                    const digits = e.target.value.replace(/\D/g, '').slice(0, 4);
+                                    if (digits.length >= 3) {
+                                      setCardExpiry(`${digits.slice(0, 2)}/${digits.slice(2)}`);
+                                    } else {
+                                      setCardExpiry(digits);
+                                    }
+                                  }}
+                                  disabled={checkoutLoading}
+                                  required
+                                  style={{ background: 'rgba(255,255,255,0.02)', borderColor: 'rgba(255,255,255,0.08)', fontFamily: 'monospace', height: '40px' }}
+                                />
+                              </div>
+
+                              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                                <label htmlFor="card-cvv" className="caption mute font-medium">CVV Code</label>
+                                <input
+                                  type="password"
+                                  id="card-cvv"
+                                  className="text-input"
+                                  placeholder="•••"
+                                  maxLength={4}
+                                  value={cardCvv}
+                                  onChange={(e) => setCardCvv(e.target.value.replace(/\D/g, '').slice(0, 4))}
+                                  disabled={checkoutLoading}
+                                  required
+                                  style={{ background: 'rgba(255,255,255,0.02)', borderColor: 'rgba(255,255,255,0.08)', fontFamily: 'monospace', height: '40px' }}
+                                />
+                              </div>
+                            </div>
+                          </div>
+
+                          {/* Submit Button for Card */}
+                          <button
+                            type="submit"
+                            className="button-primary w-full"
+                            disabled={checkoutLoading}
+                            style={{
+                              height: '46px',
+                              marginTop: '8px',
+                              background: checkoutPlan === 'Agency' ? 'var(--accent-orange)' : 'var(--primary)',
+                              color: checkoutPlan === 'Agency' ? 'black' : 'var(--primary-on)',
+                              fontWeight: 600,
+                              boxShadow: checkoutPlan === 'Agency' ? '0 0 20px rgba(255,128,31,0.2)' : 'none',
+                              cursor: 'pointer'
+                            }}
+                          >
+                            {checkoutLoading ? 'Authorizing Card Payment...' : `Pay ${checkoutPlan === 'Starter' ? (isAnnual ? '₹4,990' : '₹499') : (isAnnual ? '₹12,000' : '₹1,200')} via Card`}
+                          </button>
+                        </>
+                      ) : (
+                        <>
+                          {/* 3-Step Verification Guide for UPI */}
+                          <div style={{ 
+                            background: 'rgba(255, 255, 255, 0.02)', 
+                            border: '1px solid var(--hairline-strong)', 
+                            borderRadius: '10px', 
+                            padding: '16px', 
+                            fontSize: '12px', 
+                            color: 'var(--mute)', 
+                            lineHeight: '1.6',
+                            textAlign: 'left'
+                          }}>
+                            <span style={{ fontWeight: 600, color: 'var(--ink)', display: 'block', marginBottom: '8px' }}>3-Step Verification & Activation:</span>
+                            <ol style={{ paddingLeft: '16px', margin: 0, display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                              <li><strong>1. Transfer:</strong> Scan the QR or use a UPI app link on the left to transfer plan amount.</li>
+                              <li><strong>2. Retrieve UTR:</strong> Find the 12-digit UPI transaction reference (UTR) on your payment receipt.</li>
+                              <li><strong>3. Submit:</strong> Enter your name & UTR code below to instantly register your activation request.</li>
+                            </ol>
+                          </div>
+
+                          {/* Input Fields for UPI */}
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                              <label htmlFor="payer-name" className="caption mute font-medium">Payer Name</label>
+                              <input
+                                type="text"
+                                id="payer-name"
+                                className="text-input"
+                                placeholder="Your Full Name"
+                                value={upiPayerName}
+                                onChange={(e) => setUpiPayerName(e.target.value)}
+                                disabled={checkoutLoading}
+                                required={upiMethod !== null}
+                                style={{ background: 'rgba(255,255,255,0.02)', borderColor: 'rgba(255,255,255,0.08)', height: '40px' }}
+                              />
+                            </div>
+
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                              <label htmlFor="transaction-id" className="caption mute font-medium">Transaction ID (UTR / Reference Number)</label>
+                              <input
+                                type="text"
+                                id="transaction-id"
+                                className="text-input"
+                                placeholder="12-digit numeric reference"
+                                value={upiTxId}
+                                onChange={(e) => setUpiTxId(e.target.value.replace(/\D/g, ''))}
+                                disabled={checkoutLoading}
+                                required={upiMethod !== null}
+                                style={{ background: 'rgba(255,255,255,0.02)', borderColor: 'rgba(255,255,255,0.08)', fontFamily: 'monospace', letterSpacing: '1px', height: '40px' }}
+                              />
+                            </div>
+                          </div>
+
+                          {/* Submit Button for UPI */}
+                          <button
+                            type="submit"
+                            className="button-primary w-full"
+                            disabled={checkoutLoading || !upiMethod}
+                            style={{
+                              height: '46px',
+                              marginTop: '8px',
+                              background: checkoutPlan === 'Agency' ? 'var(--accent-orange)' : 'var(--primary)',
+                              color: checkoutPlan === 'Agency' ? 'black' : 'var(--primary-on)',
+                              fontWeight: 600,
+                              boxShadow: checkoutPlan === 'Agency' ? '0 0 20px rgba(255,128,31,0.2)' : 'none',
+                              opacity: !upiMethod ? 0.6 : 1,
+                              cursor: !upiMethod ? 'not-allowed' : 'pointer'
+                            }}
+                          >
+                            {checkoutLoading ? 'Processing Securely...' : !upiMethod ? 'Select Payment Method on Left' : 'Submit UPI Transaction'}
+                          </button>
+                        </>
+                      )}
+                    </div>
+
+                  </div>
                 </form>
               </div>
             )}

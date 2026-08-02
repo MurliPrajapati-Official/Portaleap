@@ -111,7 +111,7 @@ export interface SubscriptionRequest {
   payer_name?: string;
   plan: 'Starter' | 'Agency';
   billing_cycle: 'Monthly' | 'Yearly';
-  payment_method: 'UPI';
+  payment_method: 'UPI' | 'Card';
   transaction_id: string;
   status: 'Pending' | 'Approved' | 'Rejected';
   created_at: string;
@@ -334,8 +334,8 @@ class SupabaseDatabase {
     return data;
   }
 
-  // UPI Approval queue
-  async submitSubscriptionRequest(workspaceId: string, plan: 'Starter' | 'Agency', billingCycle: 'Monthly' | 'Yearly', paymentMethod: 'UPI', transactionId: string, payerName?: string): Promise<SubscriptionRequest> {
+  // UPI & Card Approval queue
+  async submitSubscriptionRequest(workspaceId: string, plan: 'Starter' | 'Agency', billingCycle: 'Monthly' | 'Yearly', paymentMethod: 'UPI' | 'Card', transactionId: string, payerName?: string): Promise<SubscriptionRequest> {
     const user = await this.getUser();
     if (!user) throw new Error("User required");
     const { data, error } = await supabase.from('subscription_requests').insert({
@@ -400,7 +400,7 @@ class SupabaseDatabase {
     try {
       const doc = await this.fetchBackend('/api/documents', {
         method: 'POST',
-        body: JSON.stringify({ workspace_id: ws?.id, title, status: 'Draft' })
+        body: JSON.stringify({ workspace_id: ws?.id, title, status: 'Draft', file_url: _file_url })
       });
       if (doc && doc.id) return doc;
     } catch (err) {
@@ -414,7 +414,8 @@ class SupabaseDatabase {
       owner_id: user.id,
       workspace_id: ws?.id || null,
       title,
-      status: 'Draft'
+      status: 'Draft',
+      file_url: _file_url || null
     }).select().single();
 
     if (error) throw error;
@@ -783,6 +784,17 @@ class SupabaseDatabase {
     const ws = await this.getActiveWorkspace();
     if (!ws) return [];
 
+    let clearedTs = 0;
+    try {
+      const rawWsTs = localStorage.getItem(`portaleap_cleared_logs_ts_${ws.id}`);
+      const rawGlobalTs = localStorage.getItem(`portaleap_cleared_logs_ts_global`);
+      const wsTs = rawWsTs ? parseInt(rawWsTs, 10) || 0 : 0;
+      const globalTs = rawGlobalTs ? parseInt(rawGlobalTs, 10) || 0 : 0;
+      clearedTs = Math.max(wsTs, globalTs);
+    } catch {}
+
+    let logsList: ActivityLog[] = [];
+
     try {
       const { data, error } = await supabase
         .from('activity_logs')
@@ -792,7 +804,7 @@ class SupabaseDatabase {
         
       if (error) throw error;
       
-      return (data || []).map(log => ({
+      logsList = (data || []).map(log => ({
         id: log.id,
         workspace_id: log.workspace_id,
         event: log.event,
@@ -803,14 +815,21 @@ class SupabaseDatabase {
     } catch (err) {
       console.warn("Failed to get activity logs from Supabase, falling back to local storage:", err);
       const raw = localStorage.getItem('portaleap_activity_logs');
-      if (!raw) return [];
-      try {
-        const parsed = JSON.parse(raw) as ActivityLog[];
-        return parsed.filter(log => log.workspace_id === ws.id);
-      } catch {
-        return [];
+      if (raw) {
+        try {
+          const parsed = JSON.parse(raw) as ActivityLog[];
+          logsList = parsed.filter(log => log.workspace_id === ws.id);
+        } catch {
+          logsList = [];
+        }
       }
     }
+
+    if (clearedTs > 0) {
+      logsList = logsList.filter(log => (log.timestamp || 0) > clearedTs);
+    }
+
+    return logsList;
   }
 
   async addActivityLog(log: Omit<ActivityLog, 'id' | 'time' | 'workspace_id'> & { workspace_id?: string }): Promise<ActivityLog> {
@@ -868,6 +887,68 @@ class SupabaseDatabase {
       logs.unshift(newLog);
       localStorage.setItem('portaleap_activity_logs', JSON.stringify(logs));
       return newLog;
+    }
+  }
+
+  async clearActivityLogs(): Promise<void> {
+    const ws = await this.getActiveWorkspace();
+    const wsId = ws?.id;
+    const now = Date.now();
+
+    if (wsId) {
+      try {
+        localStorage.setItem(`portaleap_cleared_logs_ts_${wsId}`, now.toString());
+      } catch {}
+    }
+    try {
+      localStorage.setItem(`portaleap_cleared_logs_ts_global`, now.toString());
+    } catch {}
+
+    // 1. Delete records from Supabase database
+    try {
+      if (wsId) {
+        const { error: err1 } = await supabase
+          .from('activity_logs')
+          .delete()
+          .eq('workspace_id', wsId);
+        if (err1) console.warn("Supabase delete by workspace_id error:", err1);
+      }
+
+      const { error: err2 } = await supabase
+        .from('activity_logs')
+        .delete()
+        .neq('id', '00000000-0000-0000-0000-000000000000');
+      if (err2) console.warn("Supabase delete all error:", err2);
+    } catch (err) {
+      console.warn("Failed to clear activity logs in Supabase:", err);
+    }
+
+    // 2. Completely purge all log & activity keys from browser localStorage & sessionStorage (ONLY LOGS)
+    try {
+      localStorage.removeItem('portaleap_activity_logs');
+      sessionStorage.removeItem('portaleap_activity_logs');
+
+      const localKeysToRemove: string[] = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const key = localStorage.key(i);
+        if (key && (key.includes('activities') || key.includes('activity_logs'))) {
+          if (!key.includes('cleared_logs_ts')) {
+            localKeysToRemove.push(key);
+          }
+        }
+      }
+      localKeysToRemove.forEach(k => localStorage.removeItem(k));
+
+      const sessionKeysToRemove: string[] = [];
+      for (let i = 0; i < sessionStorage.length; i++) {
+        const key = sessionStorage.key(i);
+        if (key && (key.includes('activities') || key.includes('activity_logs'))) {
+          sessionKeysToRemove.push(key);
+        }
+      }
+      sessionKeysToRemove.forEach(k => sessionStorage.removeItem(k));
+    } catch (err) {
+      console.warn("Failed to clear browser activity log cache:", err);
     }
   }
 
@@ -1071,6 +1152,26 @@ class SupabaseDatabase {
     } catch (err) {
       console.error("Supabase acceptWorkspaceInvite failed, falling back to mockDb:", err);
     }
+  }
+
+  async createRazorpayOrder(plan: string, workspaceId: string): Promise<any> {
+    return this.fetchBackend('/api/razorpay/create-order', {
+      method: 'POST',
+      body: JSON.stringify({ plan, workspaceId })
+    });
+  }
+
+  async verifyRazorpayPayment(payload: {
+    razorpay_order_id: string;
+    razorpay_payment_id: string;
+    razorpay_signature: string;
+    workspaceId: string;
+    plan: string;
+  }): Promise<any> {
+    return this.fetchBackend('/api/razorpay/verify-payment', {
+      method: 'POST',
+      body: JSON.stringify(payload)
+    });
   }
 }
 

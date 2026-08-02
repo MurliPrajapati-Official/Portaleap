@@ -1,10 +1,13 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useDropzone } from 'react-dropzone';
 import { db, User, Document, Template, TeamMember, ActivityLog } from '../lib/db';
 import { supabase, OWNER_EMAIL, SUPPORT_EMAIL } from '../lib/supabase';
 import { generateSignature } from '../lib/utils';
 import { EmailContactModal } from '../components/EmailContactModal';
+import { DocumentJourneyModal } from '../components/DocumentJourneyModal';
+import { TemplatePreviewModal, TemplatePreviewData } from '../components/TemplatePreviewModal';
+import { DocumentCardSkeleton } from '../components/ui/Skeleton-loading';
 import {
   FileText,
   CheckCircle,
@@ -14,7 +17,6 @@ import {
   Users,
   Activity,
   UserPlus,
-  Copy,
   Trash2,
   X,
   Palette,
@@ -70,6 +72,19 @@ export default function Dashboard() {
 
   // Multi-link Modal
   const [multiLinkModal, setMultiLinkModal] = useState<{ show: boolean, links: { name: string, url: string }[] }>({ show: false, links: [] });
+
+  // Document Journey Modal State
+  const [selectedDocForJourney, setSelectedDocForJourney] = useState<Document | null>(null);
+  const [showJourneyModal, setShowJourneyModal] = useState<boolean>(false);
+
+  // Template Preview Modal State
+  const [selectedTemplateForPreview, setSelectedTemplateForPreview] = useState<TemplatePreviewData | null>(null);
+  const [showTemplatePreviewModal, setShowTemplatePreviewModal] = useState<boolean>(false);
+
+  // Template Category, Document Filter & Loading States
+  const [selectedCategory, setSelectedCategory] = useState<string>('All');
+  const [docStatusFilter, setDocStatusFilter] = useState<'All' | 'Draft' | 'Sent' | 'Signed'>('All');
+  const [isLoadingDocs, setIsLoadingDocs] = useState<boolean>(true);
 
   const [alertConfig, setAlertConfig] = useState<{ show: boolean; title: string; message: string; type: 'success' | 'error' | 'warning' | 'info'; onConfirm?: () => void; isConfirm?: boolean } | null>(null);
 
@@ -305,42 +320,194 @@ export default function Dashboard() {
     }
   }, []);
 
-  // Tab-specific loaders
-  const loadDocuments = useCallback(async () => {
+  // LocalStorage Cache System Helpers for 0ms Instant Loading
+  const getCachedData = useCallback(<T,>(key: string): T | null => {
     try {
-      const docsList = await db.getDocuments();
-      setDocs(docsList);
-    } catch (err) {
-      console.error("Failed to load documents:", err);
+      const item = localStorage.getItem(key);
+      return item ? JSON.parse(item) : null;
+    } catch {
+      return null;
     }
   }, []);
 
-  const loadTemplates = useCallback(async () => {
+  const setCachedData = useCallback((key: string, data: any) => {
+    try {
+      localStorage.setItem(key, JSON.stringify(data));
+    } catch (e) {
+      console.warn("Cache write warning:", e);
+    }
+  }, []);
+
+  // Cache tracking ref to prevent re-fetching already loaded tab data
+  const loadedTabsRef = useRef<Set<string>>(new Set());
+
+  // Instant Cache Restoration on workspace load / switch
+  useEffect(() => {
+    if (!activeWorkspace?.id) return;
+    const wsId = activeWorkspace.id;
+
+    // Load instantly from localStorage cache (0ms delay)
+    const cachedDocs = getCachedData<Document[]>(`portaleap_cache_docs_${wsId}`);
+    if (cachedDocs && cachedDocs.length > 0) {
+      setDocs(cachedDocs);
+      setIsLoadingDocs(false);
+    } else {
+      setIsLoadingDocs(true);
+    }
+
+    const cachedTemplates = getCachedData<Template[]>(`portaleap_cache_templates_${wsId}`);
+    if (cachedTemplates && cachedTemplates.length > 0) {
+      setTemplates(cachedTemplates);
+    }
+
+    const cachedTeam = getCachedData<TeamMember[]>(`portaleap_cache_team_${wsId}`);
+    if (cachedTeam && cachedTeam.length > 0) {
+      setTeamMembers(cachedTeam);
+    }
+
+    const cachedActivities = getCachedData<ActivityLog[]>(`portaleap_cache_activities_${wsId}`);
+    if (cachedActivities !== null && cachedActivities !== undefined) {
+      setActivities(cachedActivities);
+    }
+  }, [activeWorkspace?.id, getCachedData]);
+
+  // Clear tab ref cache on workspace switch
+  useEffect(() => {
+    loadedTabsRef.current.clear();
+  }, [activeWorkspace?.id]);
+
+  // Tab-specific loaders with background sync & localStorage cache persistence
+  const loadDocuments = useCallback(async (force = false) => {
+    if (!force && loadedTabsRef.current.has('documents') && docs.length > 0) {
+      setIsLoadingDocs(false);
+      return;
+    }
+    try {
+      if (docs.length === 0) setIsLoadingDocs(true);
+      const docsList = await db.getDocuments();
+      setDocs(docsList);
+      loadedTabsRef.current.add('documents');
+      if (activeWorkspace?.id) {
+        setCachedData(`portaleap_cache_docs_${activeWorkspace.id}`, docsList);
+      }
+    } catch (err) {
+      console.error("Failed to load documents:", err);
+    } finally {
+      setIsLoadingDocs(false);
+    }
+  }, [activeWorkspace?.id, docs.length, setCachedData]);
+
+  const loadTemplates = useCallback(async (force = false) => {
+    if (!force && loadedTabsRef.current.has('templates') && templates.length > 0) {
+      return;
+    }
     try {
       const templatesList = await db.getTemplates();
       setTemplates(templatesList);
+      loadedTabsRef.current.add('templates');
+      if (activeWorkspace?.id) {
+        setCachedData(`portaleap_cache_templates_${activeWorkspace.id}`, templatesList);
+      }
     } catch (err) {
       console.error("Failed to load templates:", err);
     }
-  }, []);
+  }, [activeWorkspace?.id, templates.length, setCachedData]);
 
-  const loadTeamMembers = useCallback(async () => {
+  const loadTeamMembers = useCallback(async (force = false) => {
+    if (!force && loadedTabsRef.current.has('team') && teamMembers.length > 0) {
+      return;
+    }
     try {
       const teamList = await db.getTeamMembers();
       setTeamMembers(teamList);
+      loadedTabsRef.current.add('team');
+      if (activeWorkspace?.id) {
+        setCachedData(`portaleap_cache_team_${activeWorkspace.id}`, teamList);
+      }
     } catch (err) {
       console.error("Failed to load team roster:", err);
     }
-  }, []);
+  }, [activeWorkspace?.id, teamMembers.length, setCachedData]);
 
-  const loadActivityLogs = useCallback(async () => {
+  const loadActivityLogs = useCallback(async (force = false) => {
+    if (!force && loadedTabsRef.current.has('activity')) {
+      return;
+    }
     try {
       const logsList = await db.getActivityLogs();
       setActivities(logsList);
+      loadedTabsRef.current.add('activity');
+      if (activeWorkspace?.id) {
+        setCachedData(`portaleap_cache_activities_${activeWorkspace.id}`, logsList);
+      }
     } catch (err) {
       console.error("Failed to load activity logs:", err);
     }
-  }, []);
+  }, [activeWorkspace?.id, setCachedData]);
+
+  const handleClearAllLogs = async () => {
+    showConfirm("Are you sure you want to clear all activity logs? This action cannot be undone.", async () => {
+      try {
+        await db.clearActivityLogs();
+        setActivities([]);
+        loadedTabsRef.current.add('activity');
+        if (activeWorkspace?.id) {
+          setCachedData(`portaleap_cache_activities_${activeWorkspace.id}`, []);
+        }
+        showAlert("All activity logs cleared successfully!", "success", "Logs Cleared");
+      } catch (err: any) {
+        showAlert("Failed to clear activity logs: " + (err.message || String(err)), "error", "Error");
+      }
+    }, "Clear All Logs");
+  };
+
+  // Live Supabase Realtime Listener for Instant Signature Detection & Auto-Sync
+  useEffect(() => {
+    if (!activeWorkspace?.id) return;
+    const wsId = activeWorkspace.id;
+
+    const channel = supabase
+      .channel(`realtime-docs-${wsId}`)
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'documents' },
+        async (payload) => {
+          console.log('⚡ Realtime Document Payload:', payload);
+          if (payload.eventType === 'UPDATE') {
+            const updated = payload.new as Document;
+            setDocs(prev => {
+              const next = prev.map(d => d.id === updated.id ? { ...d, ...updated } : d);
+              setCachedData(`portaleap_cache_docs_${wsId}`, next);
+              return next;
+            });
+
+            if (updated.status === 'Signed') {
+              showAlert(`⚡ LIVE ALERT: Document "${updated.title}" was just electronically signed!`, 'success', 'Signature Detected');
+              loadActivityLogs(true);
+            }
+          } else if (payload.eventType === 'INSERT') {
+            const newDoc = payload.new as Document;
+            setDocs(prev => {
+              const next = [newDoc, ...prev.filter(d => d.id !== newDoc.id)];
+              setCachedData(`portaleap_cache_docs_${wsId}`, next);
+              return next;
+            });
+          } else if (payload.eventType === 'DELETE') {
+            const deletedId = (payload.old as any).id;
+            setDocs(prev => {
+              const next = prev.filter(d => d.id !== deletedId);
+              setCachedData(`portaleap_cache_docs_${wsId}`, next);
+              return next;
+            });
+          }
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [activeWorkspace?.id, setCachedData, loadActivityLogs]);
 
   const loadPendingRequests = useCallback(async () => {
     try {
@@ -353,7 +520,7 @@ export default function Dashboard() {
     }
   }, [currentUser]);
 
-  // Load active tab data on demand
+  // Load active tab data on demand with background sync
   useEffect(() => {
     if (!activeWorkspace) return;
     if (activeTab === 'documents') {
@@ -374,6 +541,7 @@ export default function Dashboard() {
     loadData();
 
     const handleSwitch = () => {
+      loadedTabsRef.current.clear();
       loadData();
     };
 
@@ -386,16 +554,28 @@ export default function Dashboard() {
     };
   }, [loadData]);
 
+  // Smart & silent background polling:
+  // Only polls if there are active sent documents awaiting recipient signatures
+  // and only updates state if document statuses actually change.
   useEffect(() => {
-    // Setup conditional visual status polling loop on localhost
     const intervalId = setInterval(async () => {
       if (!activeWorkspace) return;
 
       try {
-        // Only poll documents if we are viewing documents or activity analytics
-        if (activeTab === 'documents' || activeTab === 'activity') {
+        // Only poll documents if user is on documents/activity tab AND has documents in 'Sent' status
+        const hasSentDocs = docs.some(d => d.status === 'Sent');
+        if ((activeTab === 'documents' || activeTab === 'activity') && hasSentDocs) {
           const freshDocs = await db.getDocuments();
-          setDocs(freshDocs);
+
+          // Check if statuses or doc list changed before setting state
+          const hasChanged = freshDocs.length !== docs.length || freshDocs.some((d, idx) => {
+            const current = docs[idx];
+            return !current || current.id !== d.id || current.status !== d.status;
+          });
+
+          if (hasChanged) {
+            setDocs(freshDocs);
+          }
         }
 
         const user = await db.getUser();
@@ -416,12 +596,12 @@ export default function Dashboard() {
       } catch (err) {
         console.error("Dashboard background polling error:", err);
       }
-    }, 4000);
+    }, 10000);
 
     return () => {
       clearInterval(intervalId);
     };
-  }, [activeTab, activeWorkspace, myRequests]);
+  }, [activeTab, activeWorkspace, docs, myRequests]);
 
   useEffect(() => {
     const tab = searchParams.get('tab');
@@ -551,6 +731,8 @@ export default function Dashboard() {
 
       const fileUrl = await db.uploadPdf(file);
       const doc = await db.createDocument(user.id, file.name.replace('.pdf', ''), fileUrl);
+      await db.updateDocument(doc.id, { file_url: fileUrl });
+      doc.file_url = fileUrl;
       setDocs(prev => [...prev, doc]);
 
       // Update activity logs
@@ -570,6 +752,198 @@ export default function Dashboard() {
   }, [navigate]);
 
   const [isCreatingBlank, setIsCreatingBlank] = useState(false);
+  const [creatingTemplateId, setCreatingTemplateId] = useState<string | null>(null);
+
+  const PREBUILT_TEMPLATES = [
+    {
+      id: 'tmpl-nda',
+      name: 'Mutual Non-Disclosure Agreement',
+      category: 'Contracts',
+      description: 'Standard legal non-disclosure contract protecting confidential business details, technical IP, and trade secrets.',
+      icon: Shield,
+      clauses: [
+        { title: '1. PURPOSE & CONFIDENTIALITY SCOPE', body: 'This Agreement safeguards proprietary business details, commercial secrets, technical specifications, and internal data disclosed for evaluation purposes.' },
+        { title: '2. OBLIGATIONS OF RECEIVING PARTY', body: 'The Receiving Party agrees to maintain all Confidential Information in strict confidence and shall refrain from selling, copying, distributing, or disclosing such information.' },
+        { title: '3. EXCLUSIONS FROM CONFIDENTIALITY', body: 'Information shall not be deemed confidential if it is already publicly known, lawfully obtained from an independent third party, or independently developed.' },
+        { title: '4. TERM & DURATION', body: 'Nondisclosure obligations established under this Agreement shall remain in full effect for three (3) years following execution.' },
+        { title: '5. GOVERNING LAW & REMEDIES', body: 'Governed by state and federal commercial laws. The disclosing party reserves the right to seek injunctive relief and legal damages for breach.' }
+      ]
+    },
+    {
+      id: 'tmpl-msa',
+      name: 'Client Service Agreement',
+      category: 'Contracts',
+      description: 'Master service retainer agreement establishing deliverables, payment schedules, and IP ownership.',
+      icon: FileText,
+      clauses: [
+        { title: '1. SERVICES & DELIVERABLES', body: 'Service Provider agrees to perform professional services as described in the active Statement of Work with due care, skill, and diligence.' },
+        { title: '2. COMPENSATION & BILLING TERMS', body: 'Client agrees to pay all agreed service fees according to the milestone schedule within 14 days of invoice issuance.' },
+        { title: '3. INDEPENDENT CONTRACTOR STATUS', body: 'Service Provider acts solely as an independent contractor. Nothing herein creates an employer-employee or joint venture relationship.' },
+        { title: '4. INTELLECTUAL PROPERTY RIGHTS', body: 'Upon receipt of full payment, all customized work product, design assets, and code shall belong exclusively to the Client.' },
+        { title: '5. TERMINATION & NOTICE', body: 'Either party may terminate this Agreement with thirty (30) days advance written notice upon settlement of unbilled work.' }
+      ]
+    },
+    {
+      id: 'tmpl-influencer',
+      name: 'Influencer & Brand Partnership',
+      category: 'Marketing',
+      description: 'Social media endorsement contract defining content deliverables, brand guidelines, FTC disclosure, and payouts.',
+      icon: Star,
+      clauses: [
+        { title: '1. CAMPAIGN DELIVERABLES', body: 'Creator agrees to produce, edit, and publish promotional content across agreed social channels according to schedules outlined in the Campaign Brief.' },
+        { title: '2. COMPLIANCE & BRAND SAFETY', body: 'All published content must strictly comply with regulatory FTC disclosure guidelines (#ad/#sponsored) and adhere to brand safety rules.' },
+        { title: '3. MEDIA & CONTENT LICENSING', body: 'Creator grants Brand a non-exclusive, worldwide, royalty-free license to re-share and feature promotional content across digital channels for 12 months.' },
+        { title: '4. COMPENSATION & MILESTONES', body: 'Brand agrees to disburse campaign fees within fifteen (15) business days following content publication and verified analytics submission.' },
+        { title: '5. COMPETITOR EXCLUSIVITY', body: 'Creator agrees not to promote direct competitor brands or services during the active campaign window and for fourteen (14) days thereafter.' }
+      ]
+    },
+    {
+      id: 'tmpl-consulting',
+      name: 'Strategic Advisory Retainer',
+      category: 'Advisory',
+      description: 'Executive advisory terms outlining consultation hours, monthly retainer fees, and strategic coaching.',
+      icon: TrendingUp,
+      clauses: [
+        { title: '1. ADVISORY SERVICES SCOPE', body: 'Consultant agrees to provide strategic advisory services, executive coaching, and operational guidance to the Client leadership team.' },
+        { title: '2. RETAINER FEE & SCHEDULE', body: 'Client shall pay a recurring monthly retainer fee on or before the first day of each billing cycle. Retainer hours do not roll over.' },
+        { title: '3. CONSULTANT AVAILABILITY', body: 'Consultant agrees to reserve up to 20 dedicated hours per month for strategy sessions, emergency calls, and written reviews.' },
+        { title: '4. PROPRIETARY FRAMEWORKS', body: 'All proprietary strategies and frameworks created specifically for the Client shall become Client property upon invoice settlement.' },
+        { title: '5. CANCELLATION NOTICE', body: 'This retainer agreement may be canceled by either party with 14 calendar days written notice prior to the next billing cycle.' }
+      ]
+    },
+    {
+      id: 'tmpl-employment',
+      name: 'Employment Offer Letter',
+      category: 'HR',
+      description: 'Full-time executive employment offer detailing job role, base salary, equity vesting, benefits, and company code.',
+      icon: Users,
+      clauses: [
+        { title: '1. POSITION & DUTIES', body: 'Employer offers full-time employment for the specified role. Employee agrees to perform assigned duties diligently and observe company policies.' },
+        { title: '2. SALARY & BENEFIT PACKAGE', body: 'Employee shall receive base compensation paid on standard payroll dates, alongside eligibility for health plans and paid time off.' },
+        { title: '3. PROPRIETARY INVENTIONS', body: 'Employee acknowledges that all intellectual property, work product, and inventions created within employment belong exclusively to Employer.' },
+        { title: '4. AT-WILL EMPLOYMENT', body: 'Employment is at-will, meaning either Employee or Employer may terminate the employment relationship with standard written notice.' },
+        { title: '5. CONFIDENTIALITY & CONDUCT', body: 'Employee agrees to maintain strict confidentiality regarding company operations, client details, and internal financial metrics.' }
+      ]
+    },
+    {
+      id: 'tmpl-contractor',
+      name: 'Independent Contractor Agreement',
+      category: 'Contracts',
+      description: 'Contractor agreement specifying scope of services, milestones, confidentiality, and work product ownership.',
+      icon: PenTool,
+      clauses: [
+        { title: '1. SCOPE OF CONTRACT WORK', body: 'Contractor agrees to perform project milestones and deliver specifications outlined in Exhibit A in a professional manner.' },
+        { title: '2. INVOICING & MILESTONE FEES', body: 'Invoices shall be submitted upon milestone completion and paid within 14 business days of receipt.' },
+        { title: '3. INTELLECTUAL PROPERTY TRANSFER', body: 'All work product, code, graphics, and documentation vest in the Client immediately upon invoice payment.' },
+        { title: '4. NON-SOLICITATION & CONFIDENTIALITY', body: 'Contractor shall not solicit Client staff or disclose proprietary project data during the contract term and for 1 year thereafter.' },
+        { title: '5. TERMINATION FOR CONVENIENCE', body: 'Either party may terminate this contract with 7 days written notice, paying for work completed up to notice date.' }
+      ]
+    }
+  ];
+
+  // Creates a pure clean document background PDF (100% white canvas, 0 static background elements)
+  const generateCleanCanvasPdf = (templateName: string): File => {
+    const docPdf = new jsPDF({
+      orientation: 'portrait',
+      unit: 'pt',
+      format: 'letter'
+    });
+    // Default 1 blank white page
+    const pdfBlob = docPdf.output('blob');
+    return new File([pdfBlob], `${templateName.replace(/[^a-zA-Z0-9_-]/g, '_')}.pdf`, { type: 'application/pdf' });
+  };
+
+  const handleCreateFromTemplate = async (templateName: string, templateId?: string, customClauses?: { title: string; body: string }[]) => {
+    try {
+      if (templateId) setCreatingTemplateId(templateId);
+      const user = await db.getUser();
+      if (!user) {
+        showAlert("Please log in to create documents", "error");
+        return;
+      }
+
+      // 1. Generate pure clean document background PDF (0% static text/box overlap)
+      const pdfFile = generateCleanCanvasPdf(templateName);
+
+      // 2. Upload PDF
+      const uploadedUrl = await db.uploadPdf(pdfFile);
+
+      // 3. Create document record
+      const docTitle = `${templateName}`;
+      const doc = await db.createDocument(user.id, docTitle, uploadedUrl);
+      await db.updateDocument(doc.id, { file_url: uploadedUrl });
+
+      // 4. Seed 100% interactive & editable tags for EVERYTHING on the canvas!
+      try {
+        // Document Header Title Text Tag (100% Editable)
+        const headerTitleTag = `text_overlay:${docTitle.toUpperCase()}:18:Helvetica:true:false:false:#0f172a:center`;
+        await db.addTag(doc.id, headerTitleTag, 64, 36, 688, 30, 1);
+
+        // Header Line Divider Tag (100% Editable Line Shape Tag)
+        await db.addTag(doc.id, 'shape:line:#cbd5e1:2:transparent', 64, 76, 688, 4, 1);
+
+        const matchedTmpl = PREBUILT_TEMPLATES.find(p => p.id === templateId || p.name === templateName);
+        const clausesToSeed = (customClauses && customClauses.length > 0)
+          ? customClauses
+          : (matchedTmpl?.clauses || [
+              { title: '1. PURPOSE & AGREEMENT SCOPE', body: `Standard agreement terms governing ${templateName}.` },
+              { title: '2. CONFIDENTIALITY & NON-DISCLOSURE', body: 'All proprietary business details remain strictly confidential.' },
+              { title: '3. COMPENSATION & PAYMENT TERMS', body: 'Payment terms and invoice schedules agreed by both parties.' },
+              { title: '4. INTELLECTUAL PROPERTY RIGHTS', body: 'Deliverables transfer to client upon complete settlement.' },
+              { title: '5. GOVERNING LAW & JURISDICTION', body: 'Governed under applicable commercial legal frameworks.' }
+            ]);
+
+        let currentY = 100;
+        for (let i = 0; i < clausesToSeed.length; i++) {
+          const c = clausesToSeed[i];
+          // Section Title Tag (100% Editable)
+          const titleTagVal = `text_overlay:${c.title}:13:Helvetica:true:false:false:#1e293b:left`;
+          await db.addTag(doc.id, titleTagVal, 64, currentY, 688, 24, 1);
+          currentY += 28;
+
+          // Section Body Paragraph Tag (100% Editable)
+          const bodyTagVal = `text_overlay:${c.body}:11:Helvetica:false:false:false:#475569:left`;
+          await db.addTag(doc.id, bodyTagVal, 64, currentY, 688, 54, 1);
+          currentY += 64;
+        }
+
+        // 100% Editable Signature & Verification Approval Container Box (Square Shape Tag)
+        const boxY = Math.max(currentY + 20, 640);
+        await db.addTag(doc.id, 'shape:square:#cbd5e1:1:#f8fafc', 64, boxY, 688, 160, 1);
+
+        // Approval Box Header Title Text Tag (100% Editable)
+        await db.addTag(doc.id, 'text_overlay:SIGNATURE & VERIFICATION APPROVAL:11:Helvetica:true:false:false:#475569:left', 88, boxY + 16, 500, 22, 1);
+
+        // Signature Field + Line + Label (Perfectly aligned inside editable box)
+        await db.addTag(doc.id, 'signature', 88, boxY + 50, 260, 48, 1);
+        await db.addTag(doc.id, 'shape:line:#94a3b8:1.5:transparent', 88, boxY + 105, 260, 4, 1);
+        await db.addTag(doc.id, 'text_overlay:Authorized Signature:10:Helvetica:false:false:false:#64748b:left', 88, boxY + 116, 260, 20, 1);
+
+        // Date Field + Line + Label (Perfectly aligned inside editable box)
+        await db.addTag(doc.id, 'date', 440, boxY + 50, 260, 48, 1);
+        await db.addTag(doc.id, 'shape:line:#94a3b8:1.5:transparent', 440, boxY + 105, 260, 4, 1);
+        await db.addTag(doc.id, 'text_overlay:Date & Verification:10:Helvetica:false:false:false:#64748b:left', 440, boxY + 116, 260, 20, 1);
+      } catch (tagErr) {
+        console.warn("Failed to seed default editable tags:", tagErr);
+      }
+
+      // 5. Log activity & update state
+      const newLog = await db.addActivityLog({
+        event: `Created new document "${docTitle}" from template`,
+        type: 'template'
+      });
+      setActivities(prev => [newLog, ...prev]);
+      setDocs(prev => [doc, ...prev]);
+
+      // 6. Navigate to builder
+      navigate(`/builder/${doc.id}`);
+    } catch (err: any) {
+      console.error(err);
+      showAlert(`Failed to create document from template: ${err.message || String(err)}`, "error");
+    } finally {
+      setCreatingTemplateId(null);
+    }
+  };
 
   const handleCreateBlankDocument = async () => {
     try {
@@ -648,38 +1022,6 @@ export default function Dashboard() {
     if (status === 'Sent') return 'var(--accent-orange)';
     if (status === 'Signed') return 'var(--accent-green)';
     return 'var(--mute)';
-  };
-
-  // Clone Template Action
-  const handleUseTemplate = async (templateName: string) => {
-    try {
-      const user = await db.getUser();
-      if (!user) {
-        showAlert("Please log in to use templates", "error");
-        return;
-      }
-
-      const clonedTitle = `${templateName} (Cloned Draft)`;
-      const doc = await db.createDocument(user.id, clonedTitle);
-
-      // Seed a few default tags for template preview
-      await db.addTag(doc.id, 'signature', 120, 720, 160, 48, 1);
-      await db.addTag(doc.id, 'date', 340, 720, 140, 36, 1);
-      await db.addTag(doc.id, 'text', 120, 640, 200, 36, 1);
-
-      // Update logs
-      const newLog = await db.addActivityLog({
-        event: `Template contract "${templateName}" successfully cloned and saved as Draft`,
-        type: 'template'
-      });
-      setActivities(prev => [newLog, ...prev]);
-
-      // Redirect to builder
-      navigate(`/builder/${doc.id}`);
-    } catch (err: any) {
-      console.error(err);
-      showAlert("Failed to clone contract template: " + err.message, "error");
-    }
   };
 
   // Roster Invitation Action
@@ -1050,7 +1392,6 @@ export default function Dashboard() {
                     Good {new Date().getHours() < 12 ? 'Morning' : new Date().getHours() < 18 ? 'Afternoon' : 'Evening'}, {currentUser?.email ? (currentUser.email.split('@')[0].charAt(0).toUpperCase() + currentUser.email.split('@')[0].slice(1)) : 'User'}
                   </span>
                 )}
-                {activeTab === 'templates' && <><Layers size={18} style={{ color: 'var(--accent-blue)', flexShrink: 0 }} /> Global Templates</>}
                 {activeTab === 'team' && <><Users size={18} style={{ color: 'var(--accent-green)', flexShrink: 0 }} /> Team Roster</>}
                 {activeTab === 'activity' && <><Activity size={18} style={{ color: 'var(--accent-blue)', flexShrink: 0 }} /> Analytics & Audit Trail</>}
                 {activeTab === 'branding' && <><Palette size={18} style={{ color: 'var(--accent-orange)', flexShrink: 0 }} /> Custom White-Labeling</>}
@@ -1058,7 +1399,7 @@ export default function Dashboard() {
                 {activeTab === 'approvals' && <><Shield size={18} style={{ color: 'var(--accent-red)', flexShrink: 0 }} /> UPI Approvals Queue ({pendingRequests.length})</>}
               </h2>
               {activeTab === 'documents' && (
-                <p className="caption mute mt-xs">Manage agreements, templates and uploaded PDFs.</p>
+                <p className="caption mute mt-xs">Manage agreements and uploaded PDFs.</p>
               )}
             </div>
           </div>
@@ -1229,106 +1570,365 @@ export default function Dashboard() {
             {activeTab === 'documents' && (
               <div style={{ animation: 'fadeIn 0.25s ease-out' }}>
 
-                {/* Stats Widgets */}
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '16px', padding: '0 var(--xl) var(--xl)' }}>
-                  <div className="doc-card border-soft hover-lift" style={{ display: 'flex', flexDirection: 'column', padding: '16px', background: 'var(--surface-card)' }}>
-                    <span className="caption mute font-medium text-uppercase">Drafts</span>
-                    <span className="heading-md" style={{ fontSize: '28px', marginTop: '8px' }}>{docs.filter(d => d.status === 'Draft').length}</span>
+                {/* A. QUICK STATS (Shifted above drop zone) */}
+                <div style={{ padding: '0 var(--xl) var(--lg)' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '10px' }}>
+                    <TrendingUp size={16} style={{ color: 'var(--accent-green)' }} />
+                    <h3 className="heading-sm" style={{ margin: 0, fontSize: '15px' }}>Quick Stats</h3>
+                    <span className="caption mute" style={{ fontSize: '11px' }}>— Click metric to filter</span>
                   </div>
-                  <div className="doc-card border-soft hover-lift" style={{ display: 'flex', flexDirection: 'column', padding: '16px', background: 'var(--surface-card)' }}>
-                    <span className="caption mute font-medium text-uppercase">Awaiting Signature</span>
-                    <span className="heading-md" style={{ fontSize: '28px', marginTop: '8px', color: 'var(--accent-orange)' }}>{docs.filter(d => d.status === 'Sent').length}</span>
-                  </div>
-                  <div className="doc-card border-soft hover-lift" style={{ display: 'flex', flexDirection: 'column', padding: '16px', background: 'var(--surface-card)' }}>
-                    <span className="caption mute font-medium text-uppercase">Completed</span>
-                    <span className="heading-md" style={{ fontSize: '28px', marginTop: '8px', color: 'var(--accent-green)' }}>{docs.filter(d => d.status === 'Signed').length}</span>
-                  </div>
-                  <div className="doc-card border-soft hover-lift" style={{ display: 'flex', flexDirection: 'column', padding: '16px', background: 'var(--surface-card)' }}>
-                    <span className="caption mute font-medium text-uppercase">Storage</span>
-                    <span className="heading-md" style={{ fontSize: '28px', marginTop: '8px' }}>
-                      {docs.length > 0 ? (docs.length * 1.2).toFixed(1) + ' MB' : '0 MB'}
-                    </span>
+
+                  <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems: 'center' }}>
+                    {/* Drafts */}
+                    <div
+                      className={`hover-lift ${docStatusFilter === 'Draft' ? 'border-strong' : ''}`}
+                      onClick={() => setDocStatusFilter(docStatusFilter === 'Draft' ? 'All' : 'Draft')}
+                      style={{
+                        padding: '8px 14px',
+                        background: 'var(--surface-card)',
+                        border: `1px solid ${docStatusFilter === 'Draft' ? 'var(--accent-blue)' : 'var(--hairline-strong)'}`,
+                        borderRadius: '10px',
+                        cursor: 'pointer',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '10px'
+                      }}
+                    >
+                      <PenTool size={16} className="mute" />
+                      <div>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                          <span className="caption mute font-semibold" style={{ fontSize: '11px', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Drafts</span>
+                          <span className="body-md font-bold" style={{ fontSize: '14px', color: 'var(--ink)' }}>{docs.filter(d => d.status === 'Draft').length}</span>
+                        </div>
+                        <span className="caption mute" style={{ fontSize: '10px', display: 'block', lineHeight: '1' }}>In progress</span>
+                      </div>
+                    </div>
+
+                    {/* Awaiting Signature */}
+                    <div
+                      className={`hover-lift ${docStatusFilter === 'Sent' ? 'border-strong' : ''}`}
+                      onClick={() => setDocStatusFilter(docStatusFilter === 'Sent' ? 'All' : 'Sent')}
+                      style={{
+                        padding: '8px 14px',
+                        background: 'var(--surface-card)',
+                        border: `1px solid ${docStatusFilter === 'Sent' ? 'var(--accent-orange)' : 'var(--hairline-strong)'}`,
+                        borderRadius: '10px',
+                        cursor: 'pointer',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '10px'
+                      }}
+                    >
+                      <Clock size={16} style={{ color: 'var(--accent-orange)' }} />
+                      <div>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                          <span className="caption mute font-semibold" style={{ fontSize: '11px', textTransform: 'uppercase', letterSpacing: '0.5px', color: 'var(--accent-orange)' }}>Awaiting Signature</span>
+                          <span className="body-md font-bold" style={{ fontSize: '14px', color: 'var(--accent-orange)' }}>{docs.filter(d => d.status === 'Sent').length}</span>
+                        </div>
+                        <span className="caption mute" style={{ fontSize: '10px', display: 'block', lineHeight: '1' }}>Sent to clients</span>
+                      </div>
+                    </div>
+
+                    {/* Completed */}
+                    <div
+                      className={`hover-lift ${docStatusFilter === 'Signed' ? 'border-strong' : ''}`}
+                      onClick={() => setDocStatusFilter(docStatusFilter === 'Signed' ? 'All' : 'Signed')}
+                      style={{
+                        padding: '8px 14px',
+                        background: 'var(--surface-card)',
+                        border: `1px solid ${docStatusFilter === 'Signed' ? 'var(--accent-green)' : 'var(--hairline-strong)'}`,
+                        borderRadius: '10px',
+                        cursor: 'pointer',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '10px'
+                      }}
+                    >
+                      <CheckCircle size={16} style={{ color: 'var(--accent-green)' }} />
+                      <div>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                          <span className="caption mute font-semibold" style={{ fontSize: '11px', textTransform: 'uppercase', letterSpacing: '0.5px', color: 'var(--accent-green)' }}>Completed</span>
+                          <span className="body-md font-bold" style={{ fontSize: '14px', color: 'var(--accent-green)' }}>{docs.filter(d => d.status === 'Signed').length}</span>
+                        </div>
+                        <span className="caption mute" style={{ fontSize: '10px', display: 'block', lineHeight: '1' }}>Fully executed</span>
+                      </div>
+                    </div>
+
+                    {/* Total Documents */}
+                    <div
+                      className={`hover-lift ${docStatusFilter === 'All' ? 'border-strong' : ''}`}
+                      onClick={() => setDocStatusFilter('All')}
+                      style={{
+                        padding: '8px 14px',
+                        background: 'var(--surface-card)',
+                        border: `1px solid ${docStatusFilter === 'All' ? 'var(--accent-blue)' : 'var(--hairline-strong)'}`,
+                        borderRadius: '10px',
+                        cursor: 'pointer',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '10px'
+                      }}
+                    >
+                      <FileText size={16} className="mute" />
+                      <div>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                          <span className="caption mute font-semibold" style={{ fontSize: '11px', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Total Documents</span>
+                          <span className="body-md font-bold" style={{ fontSize: '14px', color: 'var(--ink)' }}>{docs.length}</span>
+                        </div>
+                        <span className="caption mute" style={{ fontSize: '10px', display: 'block', lineHeight: '1' }}>Workspace files</span>
+                      </div>
+                    </div>
                   </div>
                 </div>
 
-                <div className="dashboard-grid">
-                  {/* Primary Action */}
-                  <div {...getRootProps()} className={`card-primary ${isDragActive ? 'border-strong' : ''}`} style={{ gridColumn: '1 / -1', minHeight: '160px', padding: '24px' }}>
-                    <input {...getInputProps()} />
-                    {isUploading ? (
-                      <p className="mute">Uploading...</p>
-                    ) : (
-                      <>
-                        <UploadCloud size={40} className="mute mb-sm bounce-icon" style={{ color: 'var(--accent-orange)' }} />
-                        <h3 className="heading-sm" style={{ fontSize: '22px' }}>Drop PDF Here or Browse Files</h3>
-                        <p className="caption mute text-center mt-xs">Supports PDF up to {currentPlan === 'Free' ? '10' : '50'} MB</p>
-                      </>
-                    )}
-                  </div>
-
-                  {/* Secondary Action */}
-                  <div
-                    className="card-secondary"
-                    onClick={!isCreatingBlank ? handleCreateBlankDocument : undefined}
-                    style={{
-                      opacity: isCreatingBlank ? 0.7 : 1,
-                      padding: '20px',
-                      minHeight: '120px'
-                    }}
-                  >
-                    {isCreatingBlank ? (
-                      <p className="mute">Creating...</p>
-                    ) : (
-                      <>
-                        <Plus size={24} className="mute mb-xs" />
-                        <h3 className="body-md font-medium">Create Blank Document</h3>
-                      </>
-                    )}
-                  </div>
-
-                  {docs.length === 0 && (
-                    <div style={{ gridColumn: '1 / -1', padding: '32px', border: '1px dashed var(--hairline-strong)', borderRadius: 'var(--rounded-lg)', background: 'rgba(255,255,255,0.01)', marginTop: '16px' }}>
-                      <h3 className="heading-sm mb-lg" style={{ color: 'var(--accent-orange)' }}>Getting Started</h3>
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-                        <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
-                          <div style={{ width: '24px', height: '24px', borderRadius: '50%', background: 'var(--surface-elevated)', border: '1px solid var(--hairline-strong)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '12px', fontWeight: 'bold' }}>1</div>
-                          <span className="body-md">Upload a contract or start blank</span>
-                        </div>
-                        <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
-                          <div style={{ width: '24px', height: '24px', borderRadius: '50%', background: 'var(--surface-elevated)', border: '1px solid var(--hairline-strong)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '12px', fontWeight: 'bold' }}>2</div>
-                          <span className="body-md">Add smart fields and signatures</span>
-                        </div>
-                        <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
-                          <div style={{ width: '24px', height: '24px', borderRadius: '50%', background: 'var(--surface-elevated)', border: '1px solid var(--hairline-strong)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '12px', fontWeight: 'bold' }}>3</div>
-                          <span className="body-md">Send securely to clients</span>
-                        </div>
-                        <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
-                          <div style={{ width: '24px', height: '24px', borderRadius: '50%', background: 'var(--surface-elevated)', border: '1px solid var(--hairline-strong)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '12px', fontWeight: 'bold' }}>4</div>
-                          <span className="body-md">Track progress and completion</span>
-                        </div>
+                {/* B. PRIMARY ACTIONS: UPLOAD DOCUMENT & CREATE BLANK DOCUMENT */}
+                <div style={{ padding: '0 var(--xl) var(--lg)' }}>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '16px' }}>
+                    {/* Upload PDF */}
+                    <div style={{ display: 'flex', flexDirection: 'column' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
+                        <UploadCloud size={18} style={{ color: 'var(--accent-orange)' }} />
+                        <h2 className="heading-sm" style={{ margin: 0, fontSize: '16px' }}>Upload PDF Document</h2>
+                      </div>
+                      <div {...getRootProps()} className={`card-primary hover-lift ${isDragActive ? 'border-strong' : ''}`} style={{ flex: 1, minHeight: '120px', padding: '20px', cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
+                        <input {...getInputProps()} />
+                        {isUploading ? (
+                          <p className="mute">Uploading PDF...</p>
+                        ) : (
+                          <>
+                            <UploadCloud size={28} className="mute mb-xs bounce-icon" style={{ color: 'var(--accent-orange)' }} />
+                            <h3 className="body-md font-medium" style={{ fontSize: '15px', margin: 0 }}>Drop PDF Here or Browse</h3>
+                            <p className="caption mute text-center mt-xs" style={{ fontSize: '11px', margin: 0 }}>PDF up to {currentPlan === 'Free' ? '10' : '50'} MB</p>
+                          </>
+                        )}
                       </div>
                     </div>
-                  )}
 
-                  {docs.map(doc => {
+                    {/* Create Blank Document */}
+                    <div style={{ display: 'flex', flexDirection: 'column' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
+                        <Plus size={18} style={{ color: 'var(--accent-blue)' }} />
+                        <h2 className="heading-sm" style={{ margin: 0, fontSize: '16px' }}>Create Blank Document</h2>
+                      </div>
+                      <div
+                        className="doc-card border-soft hover-lift"
+                        onClick={!isCreatingBlank ? handleCreateBlankDocument : undefined}
+                        style={{
+                          flex: 1,
+                          padding: '20px',
+                          cursor: isCreatingBlank ? 'wait' : 'pointer',
+                          opacity: isCreatingBlank ? 0.7 : 1,
+                          background: 'var(--surface-card)',
+                          border: '1px dashed var(--accent-blue)',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          justifyContent: 'space-between',
+                          minHeight: '120px'
+                        }}
+                      >
+                        <div>
+                          <h3 className="body-md font-bold" style={{ margin: 0, fontSize: '15px', color: 'var(--accent-blue)' }}>+ Blank Document Canvas</h3>
+                          <p className="caption mute mt-xs" style={{ lineHeight: '1.4', margin: 0, fontSize: '12px' }}>Start with a clean canvas and place custom fields from scratch.</p>
+                        </div>
+                        <button className="button-outline w-full mt-md" style={{ height: '32px', fontSize: '12px', borderColor: 'var(--accent-blue)', color: 'var(--accent-blue)' }}>
+                          {isCreatingBlank ? 'Creating...' : '+ Start Blank Document'}
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* C. RECENT DOCUMENTS (Quick Access) */}
+                {(isLoadingDocs || docs.length > 0) && (
+                  <div style={{ padding: '0 var(--xl) var(--lg)' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                        <Clock size={18} style={{ color: 'var(--accent-blue)' }} />
+                        <h3 className="heading-sm" style={{ margin: 0, fontSize: '16px' }}>Recent Documents</h3>
+                      </div>
+                      {docStatusFilter !== 'All' && (
+                        <button className="button-ghost" onClick={() => setDocStatusFilter('All')} style={{ fontSize: '12px', height: '28px', padding: '0 8px' }}>
+                          Clear Filter ({docStatusFilter})
+                        </button>
+                      )}
+                    </div>
+
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 360px))', gap: '14px' }}>
+                      {isLoadingDocs ? (
+                        <>
+                          <DocumentCardSkeleton />
+                          <DocumentCardSkeleton />
+                          <DocumentCardSkeleton />
+                        </>
+                      ) : (
+                        docs.slice(0, 3).map(doc => (
+                          <div
+                            key={`recent-${doc.id}`}
+                            className="doc-card border-soft hover-lift"
+                            style={{ padding: '16px', background: 'var(--surface-card)', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}
+                          >
+                            <div>
+                              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '6px' }}>
+                                <span className="caption font-medium" style={{ fontSize: '10px', color: getStatusColor(doc.status) }}>{doc.status}</span>
+                                <span className="caption mute" style={{ fontSize: '10px' }}>{new Date(doc.created_at).toLocaleDateString()}</span>
+                              </div>
+                              <h4 className="body-md font-bold" style={{ margin: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{doc.title}</h4>
+                            </div>
+                            <div style={{ display: 'flex', gap: '6px', marginTop: '12px' }}>
+                              <button className="button-outline w-full" style={{ height: '30px', fontSize: '11px' }} onClick={() => navigate(doc.status === 'Draft' ? `/builder/${doc.id}` : `/view/${doc.id}`)}>
+                                Open
+                              </button>
+                              <button className="button-ghost" style={{ height: '30px', fontSize: '11px', padding: '0 8px' }} onClick={() => { setSelectedDocForJourney(doc); setShowJourneyModal(true); }}>
+                                Journey
+                              </button>
+                            </div>
+                          </div>
+                        ))
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                {/* E. CREATE DOCUMENT FROM 100% EDITABLE TEMPLATES */}
+                <div style={{ padding: '0 var(--xl) var(--xl)' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '14px', flexWrap: 'wrap', gap: '10px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                      <PenTool size={20} style={{ color: 'var(--accent-blue)' }} />
+                      <h2 className="heading-sm" style={{ margin: 0, fontSize: '18px' }}>Contract Templates</h2>
+                      <span className="caption mute" style={{ marginLeft: '6px' }}>— Clean canvas rendering with 100% editable text overlay tags</span>
+                    </div>
+
+                    {/* Category Filter Pills */}
+                    <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                      {['All', 'Popular', 'Contracts', 'HR', 'Marketing', 'Advisory'].map(cat => (
+                        <button
+                          key={cat}
+                          className={`filter-pill ${selectedCategory === cat ? 'active' : ''}`}
+                          onClick={() => setSelectedCategory(cat)}
+                        >
+                          {cat}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 360px))', gap: '16px' }}>
+                    {/* Pre-built Templates filtered by category */}
+                    {PREBUILT_TEMPLATES.filter(t => {
+                      if (selectedCategory === 'All') return true;
+                      if (selectedCategory === 'Popular') return ['Mutual Non-Disclosure Agreement', 'Client Service Agreement', 'Employment Offer Letter'].includes(t.name);
+                      if (selectedCategory === 'HR') return t.category.includes('HR');
+                      return t.category.toLowerCase().includes(selectedCategory.toLowerCase());
+                    }).map(tmpl => {
+                      const IconComp = tmpl.icon;
+                      const isTargetCreating = creatingTemplateId === tmpl.id;
+                      return (
+                        <div
+                          key={tmpl.id}
+                          className="doc-card border-soft hover-lift"
+                          onClick={() => (!isCreatingBlank && !creatingTemplateId) && handleCreateFromTemplate(tmpl.name, tmpl.id)}
+                          style={{
+                            padding: '20px',
+                            cursor: (isCreatingBlank || creatingTemplateId) ? 'wait' : 'pointer',
+                            opacity: (isCreatingBlank || creatingTemplateId) ? 0.7 : 1,
+                            background: 'var(--surface-card)',
+                            display: 'flex',
+                            flexDirection: 'column',
+                            justifyContent: 'space-between',
+                            minHeight: '160px'
+                          }}
+                        >
+                          <div>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '8px' }}>
+                              <div style={{ width: '36px', height: '36px', borderRadius: '8px', background: 'rgba(255, 255, 255, 0.05)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--accent-green)', flexShrink: 0, border: '1px solid var(--hairline-strong)' }}>
+                                <IconComp size={18} />
+                              </div>
+                              <div>
+                                <span className="caption font-medium text-uppercase" style={{ color: 'var(--accent-green)', fontSize: '10px', letterSpacing: '0.5px' }}>{tmpl.category}</span>
+                                <h3 className="body-md font-bold" style={{ margin: 0, fontSize: '15px' }}>{tmpl.name}</h3>
+                              </div>
+                            </div>
+                            <p className="caption mute" style={{ lineHeight: '1.45', margin: 0, fontSize: '12px' }}>{tmpl.description}</p>
+                          </div>
+
+                          <div style={{ display: 'flex', gap: '8px', marginTop: '12px' }}>
+                            <button
+                              className="button-ghost"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setSelectedTemplateForPreview({
+                                  id: tmpl.id,
+                                  name: tmpl.name,
+                                  category: tmpl.category,
+                                  description: tmpl.description,
+                                  clauses: tmpl.clauses
+                                });
+                                setShowTemplatePreviewModal(true);
+                              }}
+                              style={{ height: '34px', fontSize: '11px', padding: '0 10px', border: '1px solid var(--hairline-strong)' }}
+                            >
+                              <Eye size={13} style={{ marginRight: '4px' }} /> Preview & Edit
+                            </button>
+
+                            <button
+                              className="button-primary w-full"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                if (!isCreatingBlank && !creatingTemplateId) handleCreateFromTemplate(tmpl.name, tmpl.id);
+                              }}
+                              style={{ height: '34px', fontSize: '12px', background: 'var(--surface-elevated)', color: 'var(--ink)', border: '1px solid var(--hairline-strong)' }}
+                            >
+                              {isTargetCreating ? 'Generating...' : 'Use Template'}
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* F. MY DOCUMENTS LIST / FILTERED REPOSITORY */}
+                <div style={{ padding: '0 var(--xl) var(--md)' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '14px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                      <FileText size={20} style={{ color: 'var(--accent-green)' }} />
+                      <h2 className="heading-sm" style={{ margin: 0, fontSize: '18px' }}>
+                        {docStatusFilter === 'All' ? 'All Documents' : `${docStatusFilter} Documents`}
+                      </h2>
+                      <span className="caption mute" style={{ marginLeft: '6px' }}>
+                        ({isLoadingDocs ? 'Loading...' : docs.filter(d => docStatusFilter === 'All' || d.status === docStatusFilter).length})
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="dashboard-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 360px))', gap: '16px', padding: '0 var(--xl) var(--xl)' }}>
+                  {isLoadingDocs ? (
+                    <>
+                      <DocumentCardSkeleton />
+                      <DocumentCardSkeleton />
+                      <DocumentCardSkeleton />
+                    </>
+                  ) : docs.filter(d => docStatusFilter === 'All' || d.status === docStatusFilter).length === 0 ? (
+                    <div style={{ gridColumn: '1 / -1', padding: '32px', border: '1px dashed var(--hairline-strong)', borderRadius: 'var(--rounded-lg)', background: 'rgba(255,255,255,0.01)', textAlign: 'center' }}>
+                      <h3 className="heading-sm mb-xs" style={{ color: 'var(--accent-orange)' }}>No {docStatusFilter !== 'All' ? docStatusFilter : ''} Documents Found</h3>
+                      <p className="caption mute mb-md">Upload a PDF or start a blank document above.</p>
+                      <button className="button-primary" onClick={() => handleCreateBlankDocument()} style={{ height: '36px', fontSize: '13px' }}>
+                        + Create Blank Document
+                      </button>
+                    </div>
+                  ) : (
+                    docs.filter(d => docStatusFilter === 'All' || d.status === docStatusFilter).map(doc => {
                     const isOwner = doc.owner_id === currentUser?.id;
                     return (
                       <div
-                        className="doc-card"
+                        className="doc-card hover-lift"
                         key={doc.id}
                         onClick={() => {
                           if (isOwner) {
-                            if (doc.status === 'Draft') {
-                              navigate(`/builder/${doc.id}`);
-                            } else {
-                              navigate(`/view/${doc.id}`);
-                            }
+                            navigate(doc.status === 'Draft' ? `/builder/${doc.id}` : `/view/${doc.id}`);
                           } else {
-                            if (doc.status === 'Sent' && doc.recipient_token) {
-                              navigate(`/sign?token=${doc.recipient_token}`);
-                            } else {
-                              navigate(`/view/${doc.id}`);
-                            }
+                            navigate(doc.status === 'Sent' && doc.recipient_token ? `/sign?token=${doc.recipient_token}` : `/view/${doc.id}`);
                           }
                         }}
                         style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', position: 'relative' }}
@@ -1338,103 +1938,100 @@ export default function Dashboard() {
                             <h3 className="heading-sm" style={{ display: 'flex', alignItems: 'center', gap: '8px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '70%' }}>
                               <FileText size={18} style={{ flexShrink: 0 }} /> {doc.title}
                             </h3>
-                            <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
-                              {!isOwner && (
-                                <span className="section-eyebrow blue" style={{ margin: 0, fontSize: '10px' }}>
-                                  Received
-                                </span>
-                              )}
-                              <span className="section-eyebrow" style={{
-                                margin: 0,
-                                fontSize: '10px',
-                                color: getStatusColor(doc.status),
-                                borderColor: getStatusColor(doc.status) === 'var(--mute)' ? 'var(--hairline-strong)' : getStatusColor(doc.status) + '35',
-                                background: getStatusColor(doc.status) === 'var(--mute)' ? 'rgba(255,255,255,0.02)' : getStatusColor(doc.status) + '12'
-                              }}>
-                                {doc.status}
-                              </span>
-                            </div>
+                            <span className="section-eyebrow" style={{ margin: 0, fontSize: '10px', color: getStatusColor(doc.status), borderColor: getStatusColor(doc.status) + '35' }}>
+                              {doc.status}
+                            </span>
                           </div>
                           <p className="caption mute mt-xs">Created: {new Date(doc.created_at).toLocaleDateString()}</p>
                         </div>
 
-                        <div className="document-card-actions mt-md">
-                          <div className="document-card-button-group">
-                            {isOwner ? (
-                              <>
-                                {doc.status === 'Signed' && (
-                                  <button className="button-ghost" style={{ height: '38px', fontSize: '13px', padding: '0 12px' }} onClick={(e) => { e.stopPropagation(); navigate(`/view/${doc.id}`); }}>
-                                    <CheckCircle size={14} style={{ marginRight: '4px', color: 'var(--accent-green)' }} /> View Signed
-                                  </button>
-                                )}
-                                {doc.status === 'Sent' && (
-                                  <div className="document-card-button-group" onClick={(e) => e.stopPropagation()}>
-                                    <button className="button-outline" style={{ height: '38px', fontSize: '13px', padding: '0 12px' }} onClick={(e) => { e.stopPropagation(); navigate(`/builder/${doc.id}`); }}>
-                                      <Clock size={14} style={{ marginRight: '4px' }} /> Edit
-                                    </button>
-                                    <button className="button-ghost" style={{ height: '38px', fontSize: '13px', padding: '0 12px' }} onClick={() => navigate(`/view/${doc.id}`)}>
-                                      View Doc
-                                    </button>
-                                    <button className="button-outline" style={{ height: '38px', fontSize: '13px', padding: '0 12px', borderColor: 'var(--accent-orange)', color: 'var(--accent-orange)' }} onClick={() => copySentLink(doc.id)}>
-                                      Copy Link
-                                    </button>
-                                  </div>
-                                )}
-                                {doc.status === 'Draft' && (
-                                  <button className="button-outline" style={{ height: '38px', fontSize: '13px', padding: '0 12px' }} onClick={(e) => { e.stopPropagation(); navigate(`/builder/${doc.id}`); }}>
-                                    <Clock size={14} style={{ marginRight: '4px' }} /> Edit Draft
-                                  </button>
-                                )}
-                              </>
-                            ) : (
-                              <>
-                                {doc.recipient_token && doc.status === 'Sent' && (
-                                  <button className="button-primary" style={{ height: '38px', fontSize: '13px', padding: '0 16px' }} onClick={(e) => { e.stopPropagation(); navigate(`/sign?token=${doc.recipient_token}`); }}>
-                                    🖊️ Sign Document
-                                  </button>
-                                )}
-                                {doc.status === 'Signed' && (
-                                  <button className="button-ghost" style={{ height: '38px', fontSize: '13px', padding: '0 12px' }} onClick={(e) => { e.stopPropagation(); navigate(`/view/${doc.id}`); }}>
-                                    <CheckCircle size={14} style={{ marginRight: '4px', color: 'var(--accent-green)' }} /> View Signed
-                                  </button>
-                                )}
-                              </>
-                            )}
-                          </div>
+                        <div className="document-card-actions mt-md" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px' }}>
+                          <button className="button-outline" style={{ height: '32px', fontSize: '12px' }} onClick={(e) => { e.stopPropagation(); navigate(doc.status === 'Draft' ? `/builder/${doc.id}` : `/view/${doc.id}`); }}>
+                            Open
+                          </button>
+                          {doc.status === 'Sent' && isOwner && (
+                            <button className="button-outline" style={{ height: '32px', fontSize: '11px', padding: '0 8px', borderColor: 'var(--accent-orange)', color: 'var(--accent-orange)' }} onClick={(e) => { e.stopPropagation(); copySentLink(doc.id); }}>
+                              Copy Link
+                            </button>
+                          )}
+                          <button className="button-ghost" style={{ height: '32px', fontSize: '12px' }} onClick={(e) => { e.stopPropagation(); setSelectedDocForJourney(doc); setShowJourneyModal(true); }}>
+                            Audit Journey
+                          </button>
                           {isOwner && (
-                            <button
-                              className="button-ghost"
-                              style={{ height: '38px', width: '38px', padding: 0, color: 'var(--accent-red)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
-                              onClick={(e) => { e.stopPropagation(); handleDeleteDoc(doc.id); }}
-                              title="Delete Document"
-                              aria-label="Delete Document"
-                            >
+                            <button className="button-ghost" style={{ color: 'var(--accent-red)', padding: '0 8px', height: '32px' }} onClick={(e) => { e.stopPropagation(); handleDeleteDoc(doc.id); }}>
                               <Trash2 size={14} />
                             </button>
                           )}
                         </div>
                       </div>
                     );
-                  })}
+                  }))}
                 </div>
               </div>
             )}
 
             {/* 2. TEMPLATES TAB */}
             {activeTab === 'templates' && (
-              <div className="dashboard-grid" style={{ animation: 'fadeIn 0.25s ease-out' }}>
-                {templates.map(t => (
-                  <div key={t.id} className="doc-card" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', height: '100%' }}>
-                    <div>
-                      <span className="caption font-medium" style={{ color: 'var(--accent-blue)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>{t.category}</span>
-                      <h3 className="heading-sm mt-xs" style={{ fontSize: '18px' }}>{t.name}</h3>
-                      <p className="caption mute mt-sm" style={{ lineHeight: '1.5' }}>{t.description}</p>
-                    </div>
-                    <button className="button-outline w-full mt-lg" onClick={() => handleUseTemplate(t.name)} style={{ height: '34px', fontSize: '12px' }}>
-                      <Copy size={12} style={{ marginRight: '6px' }} /> Clone & Edit Template
-                    </button>
+              <div style={{ padding: '0 var(--xl) var(--xl)', animation: 'fadeIn 0.25s ease-out' }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '20px' }}>
+                  <div>
+                    <h2 className="heading-md" style={{ margin: 0, fontSize: '22px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                      <Layers size={22} style={{ color: 'var(--accent-blue)' }} /> Contract & Document Templates
+                    </h2>
+                    <p className="caption mute mt-xs" style={{ margin: 0 }}>
+                      Select any template to instantly generate a draft contract with 100% editable text overlay tags and launch the Builder.
+                    </p>
                   </div>
-                ))}
+                </div>
+
+                {/* Grid of Templates */}
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 360px))', gap: '20px' }}>
+                  {PREBUILT_TEMPLATES.map(t => {
+                    const IconComp = t.icon;
+                    const isCreatingThis = creatingTemplateId === t.id;
+                    return (
+                      <div key={t.id} className="doc-card border-soft hover-lift" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', padding: '24px', background: 'var(--surface-card)', minHeight: '200px' }}>
+                        <div>
+                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px' }}>
+                            <span className="caption font-medium text-uppercase" style={{ color: 'var(--accent-blue)', fontSize: '11px', letterSpacing: '0.5px' }}>{t.category}</span>
+                            <div style={{ width: '32px', height: '32px', borderRadius: '6px', background: 'rgba(59, 130, 246, 0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--accent-blue)' }}>
+                              <IconComp size={16} />
+                            </div>
+                          </div>
+                          <h3 className="heading-sm" style={{ fontSize: '18px', margin: 0 }}>{t.name}</h3>
+                          <p className="caption mute mt-sm" style={{ lineHeight: '1.5', fontSize: '13px' }}>{t.description}</p>
+                        </div>
+                        <div style={{ display: 'flex', gap: '8px', marginTop: '16px' }}>
+                          <button
+                            className="button-ghost"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setSelectedTemplateForPreview({
+                                id: t.id,
+                                name: t.name,
+                                category: t.category,
+                                description: t.description,
+                                clauses: t.clauses
+                              });
+                              setShowTemplatePreviewModal(true);
+                            }}
+                            style={{ height: '38px', fontSize: '12px', padding: '0 12px', border: '1px solid var(--hairline-strong)' }}
+                          >
+                            <Eye size={14} style={{ marginRight: '4px' }} /> Preview & Edit
+                          </button>
+                          <button
+                            className="button-outline w-full"
+                            disabled={Boolean(creatingTemplateId)}
+                            onClick={() => handleCreateFromTemplate(t.name, t.id)}
+                            style={{ height: '38px', fontSize: '13px', borderColor: 'var(--accent-blue)', color: 'var(--accent-blue)' }}
+                          >
+                            {isCreatingThis ? 'Generating Contract...' : 'Use Template'}
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
             )}
 
@@ -2178,23 +2775,47 @@ export default function Dashboard() {
                                       </div>
                                     </div>
 
-                                    {/* Keyword search bar */}
-                                    <input
-                                      type="text"
-                                      placeholder="Search logs..."
-                                      className="text-input search-glow-input"
-                                      value={logSearch}
-                                      onChange={(e) => setLogSearch(e.target.value)}
-                                      style={{
-                                        width: '200px',
-                                        height: '32px',
-                                        fontSize: '12px',
-                                        padding: '0 12px',
-                                        background: 'rgba(255,255,255,0.02)',
-                                        borderColor: 'rgba(255,255,255,0.08)',
-                                        borderRadius: '6px'
-                                      }}
-                                    />
+                                    {/* Keyword search bar & Clear All Logs Action */}
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                                      <input
+                                        type="text"
+                                        placeholder="Search logs..."
+                                        className="text-input search-glow-input"
+                                        value={logSearch}
+                                        onChange={(e) => setLogSearch(e.target.value)}
+                                        style={{
+                                          width: '180px',
+                                          height: '32px',
+                                          fontSize: '12px',
+                                          padding: '0 12px',
+                                          background: 'rgba(255,255,255,0.02)',
+                                          borderColor: 'rgba(255,255,255,0.08)',
+                                          borderRadius: '6px'
+                                        }}
+                                      />
+
+                                      {activities.length > 0 && (
+                                        <button
+                                          onClick={handleClearAllLogs}
+                                          className="button-ghost"
+                                          style={{
+                                            height: '32px',
+                                            fontSize: '12px',
+                                            padding: '0 12px',
+                                            color: 'var(--accent-red)',
+                                            border: '1px solid rgba(255, 32, 71, 0.25)',
+                                            borderRadius: '6px',
+                                            display: 'flex',
+                                            alignItems: 'center',
+                                            gap: '6px',
+                                            whiteSpace: 'nowrap'
+                                          }}
+                                          title="Clear all activity logs"
+                                        >
+                                          <Trash2 size={13} /> Clear All Logs
+                                        </button>
+                                      )}
+                                    </div>
                                   </div>
 
                                   {/* Logs list */}
@@ -3244,6 +3865,26 @@ export default function Dashboard() {
                 </div>
               </div>
             )}
+
+            {/* Document Journey Audit Modal */}
+            <DocumentJourneyModal
+              show={showJourneyModal}
+              doc={selectedDocForJourney}
+              onClose={() => { setShowJourneyModal(false); setSelectedDocForJourney(null); }}
+            />
+
+            {/* Template Document Preview Modal */}
+            <TemplatePreviewModal
+              show={showTemplatePreviewModal}
+              template={selectedTemplateForPreview}
+              onClose={() => { setShowTemplatePreviewModal(false); setSelectedTemplateForPreview(null); }}
+              onUseTemplate={(tmplName, tmplId, customClauses) => {
+                setShowTemplatePreviewModal(false);
+                setSelectedTemplateForPreview(null);
+                handleCreateFromTemplate(tmplName, tmplId, customClauses);
+              }}
+              isCreating={Boolean(creatingTemplateId)}
+            />
           </div>
         </div>
       </div>

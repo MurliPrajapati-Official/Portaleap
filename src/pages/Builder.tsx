@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { db, Tag } from '../lib/db';
-import { X, ChevronLeft, AlignLeft, AlignCenter, AlignRight, Underline, Palette, Type, Eraser, Eye } from 'lucide-react';
+import { X, ChevronLeft, AlignLeft, AlignCenter, AlignRight, Underline, Palette, Type, Eraser, Eye, Minus, Square, Circle, Hexagon } from 'lucide-react';
 import { OWNER_EMAIL } from '../lib/supabase';
 import { PdfViewer } from '../components/PdfViewer';
 import { generateSignature } from '../lib/utils';
@@ -11,7 +11,7 @@ export default function Builder() {
   const navigate = useNavigate();
   const [tags, setTags] = useState<Tag[]>([]);
   const [document, setDocument] = useState<any>(null);
-  const [docDimensions, setDocDimensions] = useState({ width: 640, height: 900 });
+  const [docDimensions, setDocDimensions] = useState({ width: 816, height: 1056 });
   const [ownerPlan, setOwnerPlan] = useState<string>('Free');
   const [currentUser, setCurrentUser] = useState<any>(null);
   
@@ -720,32 +720,7 @@ export default function Builder() {
             <button type="button" className="draggable-tag" draggable onDragStart={(e) => handleDragStart(e, 'phone')} onClick={() => addTagDirectly('phone')} title="Click or drag to add to document" style={{ cursor: 'pointer', display: 'block', width: '100%', textAlign: 'left', font: 'inherit', color: 'inherit', height: '38px' }}>📱 Phone Number</button>
             <button type="button" className="draggable-tag" draggable onDragStart={(e) => handleDragStart(e, 'company')} onClick={() => addTagDirectly('company')} title="Click or drag to add to document" style={{ cursor: 'pointer', display: 'block', width: '100%', textAlign: 'left', font: 'inherit', color: 'inherit', height: '38px' }}>🏢 Company Name</button>
             
-            {ownerPlan !== 'Free' && (
-              <>
-                <button 
-                  type="button"
-                  className="draggable-tag" 
-                  draggable 
-                  onDragStart={(e) => handleDragStart(e, 'logo')} 
-                  onClick={() => addTagDirectly('logo')}
-                  title="Click or drag to add to document"
-                  style={{ borderColor: 'rgba(255, 128, 31, 0.4)', background: 'rgba(255, 128, 31, 0.05)', color: 'var(--accent-orange)', cursor: 'pointer', display: 'block', width: '100%', textAlign: 'left', font: 'inherit', height: '38px' }}
-                >
-                  🖼️ Agency Logo
-                </button>
-                <button 
-                  type="button"
-                  className="draggable-tag" 
-                  draggable 
-                  onDragStart={(e) => handleDragStart(e, 'branding_email')} 
-                  onClick={() => addTagDirectly('branding_email')}
-                  title="Click or drag to add to document"
-                  style={{ borderColor: 'rgba(255, 128, 31, 0.4)', background: 'rgba(255, 128, 31, 0.05)', color: 'var(--accent-orange)', cursor: 'pointer', display: 'block', width: '100%', textAlign: 'left', font: 'inherit', height: '38px' }}
-                >
-                  ✉️ Agency Email
-                </button>
-              </>
-            )}
+            <button type="button" className="draggable-tag" draggable onDragStart={(e) => handleDragStart(e, 'whiteout')} onClick={() => addTagDirectly('whiteout')} title="Click or drag eraser block" style={{ cursor: 'pointer', display: 'block', width: '100%', textAlign: 'left', font: 'inherit', color: 'inherit', height: '38px' }}>⬜ Eraser Block</button>
 
             {ownerPlan === 'Agency' && (
               <>
@@ -1051,6 +1026,127 @@ export default function Builder() {
                     );
                   }
 
+                  if (selectedTag.type.startsWith('shape:')) {
+                    const parts = selectedTag.type.split(':');
+                    const shapeType = parts[1] || 'line';
+                    const strokeColor = parts[2] || '#0f172a';
+                    const thickness = parseInt(parts[3], 10) || 2;
+                    const fillColor = parts[4] || 'transparent';
+
+                    const updateShape = (newType: string, newStroke: string, newThick: number, newFill: string) => {
+                      const newTagType = `shape:${newType}:${newStroke}:${newThick}:${newFill}`;
+                      setTags(prev => prev.map(t => t.id === selectedTagId ? { ...t, type: newTagType } : t));
+                    };
+
+                    return (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                          <span className="caption mute">Shape Type:</span>
+                          <select
+                            value={shapeType}
+                            onChange={(e) => updateShape(e.target.value, strokeColor, thickness, fillColor)}
+                            className="input-text w-full"
+                            style={{ height: '32px', fontSize: '12px', background: 'rgba(255,255,255,0.03)', color: 'var(--ink)' }}
+                          >
+                            <option value="line">Line Divider</option>
+                            <option value="circle">Circle</option>
+                            <option value="square">Square / Rectangle</option>
+                            <option value="hexagon">Hexagon</option>
+                          </select>
+                        </div>
+
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                          <span className="caption mute">Border / Line Color:</span>
+                          <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                            {['#0f172a', '#3b82f6', '#ef4444', '#10b981', '#f59e0b', '#8b5cf6', '#ffffff', '#000000'].map(c => (
+                              <div
+                                key={c}
+                                onClick={() => updateShape(shapeType, c, thickness, fillColor)}
+                                style={{
+                                  width: '24px',
+                                  height: '24px',
+                                  borderRadius: '50%',
+                                  background: c,
+                                  border: strokeColor === c ? '2px solid var(--accent-blue)' : '1px solid var(--hairline-strong)',
+                                  cursor: 'pointer'
+                                }}
+                              />
+                            ))}
+                          </div>
+                        </div>
+
+                        {shapeType !== 'line' && (
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                            <span className="caption mute">Background Fill:</span>
+                            <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                              {['transparent', '#0f172a', '#3b82f6', '#ef4444', '#10b981', '#f59e0b', '#ffffff'].map(c => (
+                                <div
+                                  key={c}
+                                  onClick={() => updateShape(shapeType, strokeColor, thickness, c)}
+                                  style={{
+                                    width: '24px',
+                                    height: '24px',
+                                    borderRadius: '4px',
+                                    background: c === 'transparent' ? 'repeating-conic-gradient(#ccc 0% 25%, #fff 0% 50%) 50% / 8px 8px' : c,
+                                    border: fillColor === c ? '2px solid var(--accent-blue)' : '1px solid var(--hairline-strong)',
+                                    cursor: 'pointer'
+                                  }}
+                                />
+                              ))}
+                            </div>
+                          </div>
+                        )}
+
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                          <span className="caption mute">Thickness: {thickness}px</span>
+                          <input
+                            type="range"
+                            min={1}
+                            max={15}
+                            value={thickness}
+                            onChange={(e) => updateShape(shapeType, strokeColor, parseInt(e.target.value, 10), fillColor)}
+                            style={{ width: '100%', cursor: 'pointer' }}
+                          />
+                        </div>
+
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                          <span className="caption mute">Width: {selectedTag.width}px</span>
+                          <input
+                            type="range"
+                            min={20}
+                            max={500}
+                            value={selectedTag.width}
+                            onChange={(e) => setTags(prev => prev.map(t => t.id === selectedTagId ? { ...t, width: parseInt(e.target.value, 10) } : t))}
+                            style={{ width: '100%', cursor: 'pointer' }}
+                          />
+                        </div>
+
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                          <span className="caption mute">Height: {selectedTag.height}px</span>
+                          <input
+                            type="range"
+                            min={5}
+                            max={300}
+                            value={selectedTag.height}
+                            onChange={(e) => setTags(prev => prev.map(t => t.id === selectedTagId ? { ...t, height: parseInt(e.target.value, 10) } : t))}
+                            style={{ width: '100%', cursor: 'pointer' }}
+                          />
+                        </div>
+
+                        <button
+                          className="button-ghost w-full"
+                          style={{ borderColor: 'rgba(255, 32, 71, 0.2)', color: 'var(--accent-red)', height: '34px', fontSize: '12px', marginTop: '4px' }}
+                          onClick={() => {
+                            removeTag(selectedTagId);
+                            setSelectedTagId(null);
+                          }}
+                        >
+                          🗑️ Delete Shape
+                        </button>
+                      </div>
+                    );
+                  }
+
                   return (
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
                       <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
@@ -1272,9 +1368,9 @@ export default function Builder() {
                   );
                 }
 
-                // Default Toolbar state
+                // Default Toolbar state with Add Text, Eraser, and Shape tools
                 return (
-                  <div style={{ display: 'flex', gap: '12px' }}>
+                  <div style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap' }}>
                     <button 
                       className="button-ghost"
                       onClick={() => addTagDirectly('text_overlay:Enter text here...:14:Arial:false:false:false:#000000:left')}
@@ -1288,6 +1384,41 @@ export default function Builder() {
                       style={{ height: '32px', padding: '0 12px', fontSize: '13px', display: 'flex', gap: '6px', color: 'var(--mute)', border: '1px solid var(--hairline-strong)' }}
                     >
                       <Eraser size={16} /> Eraser Block
+                    </button>
+
+                    <div style={{ width: '1px', height: '20px', background: 'var(--hairline-strong)', margin: '0 4px' }} />
+
+                    <button 
+                      className="button-ghost"
+                      onClick={() => addTagDirectly('shape:line:#0f172a:2:transparent')}
+                      style={{ height: '32px', padding: '0 10px', fontSize: '12px', display: 'flex', alignItems: 'center', gap: '5px', color: 'var(--ink)', border: '1px solid var(--hairline-strong)' }}
+                      title="Add Line Divider"
+                    >
+                      <Minus size={14} /> Line
+                    </button>
+                    <button 
+                      className="button-ghost"
+                      onClick={() => addTagDirectly('shape:circle:#3b82f6:2:transparent')}
+                      style={{ height: '32px', padding: '0 10px', fontSize: '12px', display: 'flex', alignItems: 'center', gap: '5px', color: 'var(--ink)', border: '1px solid var(--hairline-strong)' }}
+                      title="Add Circle Shape"
+                    >
+                      <Circle size={14} /> Circle
+                    </button>
+                    <button 
+                      className="button-ghost"
+                      onClick={() => addTagDirectly('shape:square:#3b82f6:2:transparent')}
+                      style={{ height: '32px', padding: '0 10px', fontSize: '12px', display: 'flex', alignItems: 'center', gap: '5px', color: 'var(--ink)', border: '1px solid var(--hairline-strong)' }}
+                      title="Add Square / Rectangle Shape"
+                    >
+                      <Square size={14} /> Square
+                    </button>
+                    <button 
+                      className="button-ghost"
+                      onClick={() => addTagDirectly('shape:hexagon:#3b82f6:2:transparent')}
+                      style={{ height: '32px', padding: '0 10px', fontSize: '12px', display: 'flex', alignItems: 'center', gap: '5px', color: 'var(--ink)', border: '1px solid var(--hairline-strong)' }}
+                      title="Add Hexagon Shape"
+                    >
+                      <Hexagon size={14} /> Hexagon
                     </button>
                   </div>
                 );
@@ -1394,6 +1525,25 @@ export default function Builder() {
                 }
               }
 
+              const isShapeTag = tag.type.startsWith('shape:');
+              const isShapeLine = tag.type.startsWith('shape:line');
+              const isShapeContainer = isShapeTag && !isShapeLine;
+
+              let computedZIndex = 10;
+              if (isBeingDragged) {
+                computedZIndex = 999;
+              } else if (isSelected) {
+                computedZIndex = 100;
+              } else if (isShapeContainer) {
+                computedZIndex = 1;
+              } else if (isShapeLine) {
+                computedZIndex = 2;
+              } else if (isWhiteout) {
+                computedZIndex = 3;
+              } else if (isTextOverlay) {
+                computedZIndex = 5;
+              }
+
               return (
                 <div 
                   key={tag.id} 
@@ -1409,7 +1559,7 @@ export default function Builder() {
                     background: background,
                     boxShadow: (!isPreviewMode && (isBeingDragged || isSelected)) ? '0 4px 12px rgba(0,0,0,0.15)' : 'none',
                     transition: isBeingDragged ? 'none' : 'border-color 0.2s, background 0.2s',
-                    zIndex: isBeingDragged ? 99 : 10,
+                    zIndex: computedZIndex,
                     overflow: 'visible',
                     pointerEvents: isPreviewMode ? 'none' : 'auto'
                   }}
@@ -1455,6 +1605,38 @@ export default function Builder() {
                           {!isPreviewMode && "⬜ Eraser Block"}
                         </div>
                       );
+                    } else if (tag.type.startsWith('shape:')) {
+                      const parts = tag.type.split(':');
+                      const shapeType = parts[1] || 'line';
+                      const strokeColor = parts[2] || '#0f172a';
+                      const thickness = parseInt(parts[3], 10) || 2;
+                      const fillColor = parts[4] || 'transparent';
+
+                      if (shapeType === 'line') {
+                        return (
+                          <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                            <div style={{ width: '100%', height: `${thickness}px`, background: strokeColor, borderRadius: '2px' }} />
+                          </div>
+                        );
+                      } else if (shapeType === 'circle') {
+                        return (
+                          <svg width="100%" height="100%" viewBox="0 0 100 100" preserveAspectRatio="none">
+                            <circle cx="50" cy="50" r="44" stroke={strokeColor} strokeWidth={thickness * 2} fill={fillColor} />
+                          </svg>
+                        );
+                      } else if (shapeType === 'square') {
+                        return (
+                          <svg width="100%" height="100%" viewBox="0 0 100 100" preserveAspectRatio="none">
+                            <rect x="5" y="5" width="90" height="90" stroke={strokeColor} strokeWidth={thickness * 2} fill={fillColor} rx="4" />
+                          </svg>
+                        );
+                      } else if (shapeType === 'hexagon') {
+                        return (
+                          <svg width="100%" height="100%" viewBox="0 0 100 100" preserveAspectRatio="none">
+                            <polygon points="50,5 95,27.5 95,72.5 50,95 5,72.5 5,27.5" stroke={strokeColor} strokeWidth={thickness * 2} fill={fillColor} strokeLinejoin="round" />
+                          </svg>
+                        );
+                      }
                     } else if (tag.type.startsWith('text_overlay:')) {
                       const parts = tag.type.split(':');
                       const content = parts[1] || 'Double click to edit text';

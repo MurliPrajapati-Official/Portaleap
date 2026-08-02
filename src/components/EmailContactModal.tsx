@@ -106,21 +106,20 @@ export function EmailContactModal({
             position: 'absolute',
             top: '16px',
             right: '16px',
-            color: 'var(--mute, #a1a4a5)',
-            transition: 'color 0.2s',
+            color: '#ffffff',
+            transition: 'all 0.2s',
             cursor: 'pointer',
-            background: 'transparent',
-            border: 'none',
+            background: 'rgba(255, 255, 255, 0.1)',
+            border: '1px solid rgba(255, 255, 255, 0.25)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            padding: '4px',
+            width: '32px',
+            height: '32px',
             borderRadius: '50%'
           }}
-          onMouseEnter={(e) => e.currentTarget.style.color = '#fff'}
-          onMouseLeave={(e) => e.currentTarget.style.color = 'var(--mute, #a1a4a5)'}
         >
-          <X size={18} />
+          <X size={18} strokeWidth={2.5} />
         </button>
 
         {/* Header */}

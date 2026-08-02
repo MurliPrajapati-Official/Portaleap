@@ -5,6 +5,7 @@ import { PdfViewer } from '../components/PdfViewer';
 import { ChevronLeft, Download, ShieldCheck } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { EmailContactModal } from '../components/EmailContactModal';
+import { setSigningDocumentSEO, resetOpenGraph } from '../lib/seo';
 
 
 export default function Viewer() {
@@ -121,16 +122,23 @@ export default function Viewer() {
           }
         });
         setGroupStatuses(gStatus);
+
+        // Update Open Graph Social Share Meta Tags for Shared Link
+        setSigningDocumentSEO(doc.title, finalLogo);
       } catch (err) {
         console.error(err);
-        showAlert("Failed to load completed document data.", "error", "Error");
+        showAlert("Failed to load document data.", "error", "Error");
       } finally {
         setLoading(false);
       }
     }
 
     fetchCompletedDoc();
-  }, [id, navigate]);
+
+    return () => {
+      resetOpenGraph();
+    };
+  }, [id, navigate, searchParams]);
 
   if (loading) {
     return <div style={{ color: 'white', textAlign: 'center', marginTop: 100 }}>Loading completed document...</div>;
@@ -475,6 +483,38 @@ export default function Viewer() {
                   pointerEvents: 'none'
                 }}
               />
+            );
+          } else if (tag.type.startsWith('shape:')) {
+            const parts = tag.type.split(':');
+            const shapeType = parts[1] || 'line';
+            const strokeColor = parts[2] || '#0f172a';
+            const thickness = parseInt(parts[3], 10) || 2;
+            const fillColor = parts[4] || 'transparent';
+            const shapeZIndex = shapeType === 'line' ? 2 : 1;
+
+            return (
+              <div key={tag.id} style={{ position: 'absolute', left: pctLeft, top: pctTop, width: pctWidth, height: pctHeight, zIndex: shapeZIndex, pointerEvents: 'none' }}>
+                {shapeType === 'line' && (
+                  <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                    <div style={{ width: '100%', height: `${thickness}px`, background: strokeColor, borderRadius: '2px' }} />
+                  </div>
+                )}
+                {shapeType === 'circle' && (
+                  <svg width="100%" height="100%" viewBox="0 0 100 100" preserveAspectRatio="none">
+                    <circle cx="50" cy="50" r="44" stroke={strokeColor} strokeWidth={thickness * 2} fill={fillColor} />
+                  </svg>
+                )}
+                {shapeType === 'square' && (
+                  <svg width="100%" height="100%" viewBox="0 0 100 100" preserveAspectRatio="none">
+                    <rect x="5" y="5" width="90" height="90" stroke={strokeColor} strokeWidth={thickness * 2} fill={fillColor} rx="4" />
+                  </svg>
+                )}
+                {shapeType === 'hexagon' && (
+                  <svg width="100%" height="100%" viewBox="0 0 100 100" preserveAspectRatio="none">
+                    <polygon points="50,5 95,27.5 95,72.5 50,95 5,72.5 5,27.5" stroke={strokeColor} strokeWidth={thickness * 2} fill={fillColor} strokeLinejoin="round" />
+                  </svg>
+                )}
+              </div>
             );
           } else if (tag.type.startsWith('text_overlay:')) {
             const parts = tag.type.split(':');

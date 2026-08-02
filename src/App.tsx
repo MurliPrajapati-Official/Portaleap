@@ -597,7 +597,7 @@ function Layout({ children }: { children: React.ReactNode }) {
 
       {/* Modern High-End Auth Modal */}
       {showAuthModal && (
-        <div className="modal-overlay" style={{ background: 'rgba(0,0,0,0.85)', backdropFilter: 'blur(16px)', zIndex: 9999 }} onClick={() => setShowAuthModal(false)}>
+        <div className="modal-overlay" style={{ background: 'rgba(0,0,0,0.85)', backdropFilter: 'blur(16px)', zIndex: 9999 }}>
           <div
             className="modal-card"
             role="dialog"
@@ -613,14 +613,31 @@ function Layout({ children }: { children: React.ReactNode }) {
             }}
             onClick={(e) => e.stopPropagation()}
           >
-            {/* Close Button */}
+            {/* High Contrast Close Button */}
             <button
+              type="button"
               onClick={() => setShowAuthModal(false)}
               aria-label="Close authentication modal"
-              style={{ position: 'absolute', top: '20px', right: '20px', color: 'var(--mute)', display: 'flex', alignItems: 'center', justifyContent: 'center', width: '32px', height: '32px', borderRadius: '50%', background: 'rgba(255,255,255,0.03)', border: '1px solid var(--hairline)' }}
-              className="button-ghost"
+              style={{
+                position: 'absolute',
+                top: '20px',
+                right: '20px',
+                color: '#ffffff',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                width: '36px',
+                height: '36px',
+                padding: 0,
+                borderRadius: '50%',
+                background: 'rgba(255, 255, 255, 0.15)',
+                border: '1px solid rgba(255, 255, 255, 0.3)',
+                zIndex: 10,
+                cursor: 'pointer',
+                transition: 'all 0.2s ease'
+              }}
             >
-              <X size={16} />
+              <X size={20} strokeWidth={2.5} style={{ color: '#ffffff', flexShrink: 0 }} />
             </button>
 
             {/* Modal Header */}

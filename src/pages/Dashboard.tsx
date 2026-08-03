@@ -7,7 +7,7 @@ import { generateSignature } from '../lib/utils';
 import { EmailContactModal } from '../components/EmailContactModal';
 import { DocumentJourneyModal } from '../components/DocumentJourneyModal';
 import { TemplatePreviewModal, TemplatePreviewData } from '../components/TemplatePreviewModal';
-import { DocumentCardSkeleton } from '../components/ui/Skeleton-loading';
+import { DocumentCardSkeleton } from '../components/ui/skeleton-loading';
 import {
   FileText,
   CheckCircle,
@@ -39,7 +39,11 @@ import {
   AlertTriangle,
   PenTool,
   Settings,
-  Mail
+  Mail,
+  Sliders,
+  Sun,
+  Moon,
+  Monitor
 } from 'lucide-react';
 import * as pdfjsLib from 'pdfjs-dist';
 import { jsPDF } from 'jspdf';
@@ -57,11 +61,35 @@ export default function Dashboard() {
   const [selectedAppealReq, setSelectedAppealReq] = useState<any>(null);
   const [showPendingContactModal, setShowPendingContactModal] = useState(false);
   const [selectedPendingReq, setSelectedPendingReq] = useState<any>(null);
-  const [activeTab, setActiveTab] = useState<'documents' | 'templates' | 'team' | 'activity' | 'branding' | 'approvals' | 'profile'>(
-    (tabParam === 'profile' || tabParam === 'branding' || tabParam === 'team' || tabParam === 'activity' || tabParam === 'templates' || tabParam === 'approvals')
+  const [activeTab, setActiveTab] = useState<'documents' | 'templates' | 'team' | 'activity' | 'branding' | 'approvals' | 'profile' | 'customize'>(
+    (tabParam === 'profile' || tabParam === 'branding' || tabParam === 'team' || tabParam === 'activity' || tabParam === 'templates' || tabParam === 'approvals' || tabParam === 'customize')
       ? tabParam as any
       : 'documents'
   );
+
+  // Theme & Customization Preferences
+  const [themeMode, setThemeMode] = useState<'dark' | 'light' | 'system'>(() => {
+    return (localStorage.getItem('portaleap_theme') as 'dark' | 'light' | 'system') || 'dark';
+  });
+  const [showTemplatesInDocs, setShowTemplatesInDocs] = useState<boolean>(() => {
+    return localStorage.getItem('portaleap_show_templates_in_docs') !== 'false';
+  });
+
+  useEffect(() => {
+    localStorage.setItem('portaleap_theme', themeMode);
+    if (themeMode === 'light') {
+      document.documentElement.setAttribute('data-theme', 'light');
+    } else if (themeMode === 'dark') {
+      document.documentElement.setAttribute('data-theme', 'dark');
+    } else {
+      const isDarkSystem = window.matchMedia('(prefers-color-scheme: dark)').matches;
+      document.documentElement.setAttribute('data-theme', isDarkSystem ? 'dark' : 'light');
+    }
+  }, [themeMode]);
+
+  useEffect(() => {
+    localStorage.setItem('portaleap_show_templates_in_docs', String(showTemplatesInDocs));
+  }, [showTemplatesInDocs]);
 
   // Sidebar collapsible and responsive drawer states
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState<boolean>(() => {
@@ -672,17 +700,19 @@ export default function Dashboard() {
   };
 
   const handleDeleteDoc = async (docId: string) => {
-    showConfirm("Are you sure you want to delete this document?", async () => {
+    showConfirm("Are you sure you want to delete this document permanently?", async () => {
       try {
         await db.deleteDocument(docId);
         setDocs(prev => prev.filter(d => d.id !== docId));
+        showAlert("Document deleted successfully from database.", "success");
         const newLog = await db.addActivityLog({
           event: `Draft document deleted from active repository`,
           type: 'document'
         });
         setActivities(prev => [newLog, ...prev]);
-      } catch (err) {
-        console.error(err);
+      } catch (err: any) {
+        console.error("Delete doc error:", err);
+        showAlert(`Could not delete document: ${err.message || "Database error"}`, "error");
       }
     }, "Delete Document");
   };
@@ -1214,6 +1244,40 @@ export default function Dashboard() {
                     <span className="body-sm font-medium">Create Workspace</span>
                   </div>
                 )}
+
+                <div
+                  onClick={async () => {
+                    setIsWorkspaceDropdownOpen(false);
+                    try {
+                      const res = await db.cleanupDuplicateWorkspaces();
+                      const cleanList = await db.getWorkspaces();
+                      setWorkspaces(cleanList);
+                      if (cleanList.length > 0) {
+                        const active = await db.getActiveWorkspace();
+                        setActiveWorkspace(active);
+                      }
+                      showAlert(`Cleanup Complete: Successfully removed ${res.deletedCount} duplicate workspace(s).`, "success");
+                    } catch (err: any) {
+                      showAlert(`Cleanup error: ${err.message || "Failed to remove duplicate workspaces."}`, "error");
+                    }
+                  }}
+                  style={{
+                    padding: '10px 12px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '8px',
+                    cursor: 'pointer',
+                    color: 'var(--accent-red)',
+                    background: 'transparent',
+                    transition: 'background 0.2s',
+                    borderTop: '1px solid var(--hairline)'
+                  }}
+                  onMouseEnter={(e) => e.currentTarget.style.background = 'rgba(255,255,255,0.04)'}
+                  onMouseLeave={(e) => e.currentTarget.style.background = 'transparent'}
+                >
+                  <Trash2 size={14} />
+                  <span className="body-sm font-medium">Clean Up Duplicate Workspaces</span>
+                </div>
               </div>
             </>
           )}
@@ -1225,7 +1289,7 @@ export default function Dashboard() {
             <div className="caption mute" style={{ fontSize: '10px', textTransform: 'uppercase', letterSpacing: '1px', fontWeight: 600, padding: '0 16px', marginBottom: '8px' }}>Workspace</div>
 
             <button
-              className={`sidebar-nav-item hover-lift ${activeTab === 'documents' ? 'active' : ''}`}
+              className={`sidebar-nav-item ${activeTab === 'documents' ? 'active' : ''}`}
               onClick={() => { setActiveTab('documents'); setIsMobileSidebarOpen(false); }}
             >
               <FileText size={18} />
@@ -1234,7 +1298,7 @@ export default function Dashboard() {
             </button>
 
             <button
-              className={`sidebar-nav-item hover-lift ${activeTab === 'templates' ? 'active' : ''}`}
+              className={`sidebar-nav-item ${activeTab === 'templates' ? 'active' : ''}`}
               onClick={() => { setActiveTab('templates'); setIsMobileSidebarOpen(false); }}
             >
               <Layers size={18} />
@@ -1247,7 +1311,7 @@ export default function Dashboard() {
             <div className="caption mute" style={{ fontSize: '10px', textTransform: 'uppercase', letterSpacing: '1px', fontWeight: 600, padding: '0 16px', marginBottom: '8px' }}>Collaboration</div>
 
             <button
-              className={`sidebar-nav-item hover-lift ${activeTab === 'team' ? 'active' : ''}`}
+              className={`sidebar-nav-item ${activeTab === 'team' ? 'active' : ''}`}
               onClick={() => { setActiveTab('team'); setIsMobileSidebarOpen(false); }}
             >
               <Users size={18} />
@@ -1256,7 +1320,7 @@ export default function Dashboard() {
             </button>
 
             <button
-              className={`sidebar-nav-item hover-lift ${activeTab === 'activity' ? 'active' : ''}`}
+              className={`sidebar-nav-item ${activeTab === 'activity' ? 'active' : ''}`}
               onClick={() => { setActiveTab('activity'); setIsMobileSidebarOpen(false); }}
             >
               <Activity size={18} />
@@ -1269,7 +1333,7 @@ export default function Dashboard() {
             <div className="caption mute" style={{ fontSize: '10px', textTransform: 'uppercase', letterSpacing: '1px', fontWeight: 600, padding: '0 16px', marginBottom: '8px' }}>Settings</div>
 
             <button
-              className={`sidebar-nav-item hover-lift ${activeTab === 'branding' ? 'active' : ''}`}
+              className={`sidebar-nav-item ${activeTab === 'branding' ? 'active' : ''}`}
               onClick={() => { setActiveTab('branding'); setIsMobileSidebarOpen(false); }}
             >
               <Palette size={18} />
@@ -1278,7 +1342,7 @@ export default function Dashboard() {
             </button>
 
             <button
-              className={`sidebar-nav-item hover-lift ${activeTab === 'profile' ? 'active' : ''}`}
+              className={`sidebar-nav-item ${activeTab === 'profile' ? 'active' : ''}`}
               onClick={() => { setActiveTab('profile'); setIsMobileSidebarOpen(false); }}
             >
               <UserIcon size={18} />
@@ -1286,9 +1350,18 @@ export default function Dashboard() {
               <span className="sidebar-tooltip">Security</span>
             </button>
 
+            <button
+              className={`sidebar-nav-item ${activeTab === 'customize' ? 'active' : ''}`}
+              onClick={() => { setActiveTab('customize'); setIsMobileSidebarOpen(false); }}
+            >
+              <Sliders size={18} />
+              <span className="sidebar-nav-label">Customize</span>
+              <span className="sidebar-tooltip">Customize Theme & Preferences</span>
+            </button>
+
             {currentUser?.email === OWNER_EMAIL && (
               <button
-                className={`sidebar-nav-item hover-lift ${activeTab === 'approvals' ? 'active' : ''}`}
+                className={`sidebar-nav-item ${activeTab === 'approvals' ? 'active' : ''}`}
                 onClick={() => { setActiveTab('approvals'); setIsMobileSidebarOpen(false); }}
                 style={{ color: activeTab === 'approvals' ? 'var(--accent-orange)' : 'var(--accent-orange)', opacity: 0.9 }}
               >
@@ -1305,10 +1378,8 @@ export default function Dashboard() {
             <div className="caption mute" style={{ fontSize: '10px', textTransform: 'uppercase', letterSpacing: '1px', fontWeight: 600, padding: '0 16px', marginBottom: '8px' }}>Billing</div>
 
             <button
-              className="sidebar-nav-item hover-lift"
+              className="sidebar-nav-item"
               onClick={() => {
-                // If they are not owner, trigger upgrade modal instead of navigating home if possible
-                // Alternatively, navigate to /#pricing
                 if (currentUser?.email !== OWNER_EMAIL && currentPlan === 'Free') {
                   setShowUpgradeModal(true);
                 } else {
@@ -1396,6 +1467,7 @@ export default function Dashboard() {
                 {activeTab === 'activity' && <><Activity size={18} style={{ color: 'var(--accent-blue)', flexShrink: 0 }} /> Analytics & Audit Trail</>}
                 {activeTab === 'branding' && <><Palette size={18} style={{ color: 'var(--accent-orange)', flexShrink: 0 }} /> Custom White-Labeling</>}
                 {activeTab === 'profile' && <><UserIcon size={18} style={{ color: 'var(--mute)', flexShrink: 0 }} /> Profile & Credentials</>}
+                {activeTab === 'customize' && <><Sliders size={18} style={{ color: 'var(--accent-blue)', flexShrink: 0 }} /> Theme & Preferences</>}
                 {activeTab === 'approvals' && <><Shield size={18} style={{ color: 'var(--accent-red)', flexShrink: 0 }} /> UPI Approvals Queue ({pendingRequests.length})</>}
               </h2>
               {activeTab === 'documents' && (
@@ -1790,102 +1862,126 @@ export default function Dashboard() {
                 )}
 
                 {/* E. CREATE DOCUMENT FROM 100% EDITABLE TEMPLATES */}
-                <div style={{ padding: '0 var(--xl) var(--xl)' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '14px', flexWrap: 'wrap', gap: '10px' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                      <PenTool size={20} style={{ color: 'var(--accent-blue)' }} />
-                      <h2 className="heading-sm" style={{ margin: 0, fontSize: '18px' }}>Contract Templates</h2>
-                      <span className="caption mute" style={{ marginLeft: '6px' }}>— Clean canvas rendering with 100% editable text overlay tags</span>
-                    </div>
+                {showTemplatesInDocs && (
+                  <div style={{ padding: '0 var(--xl) var(--xl)' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '14px', flexWrap: 'wrap', gap: '10px' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                        <PenTool size={20} style={{ color: 'var(--accent-blue)' }} />
+                        <h2 className="heading-sm" style={{ margin: 0, fontSize: '18px' }}>Contract Templates</h2>
+                        <span className="caption mute" style={{ marginLeft: '6px' }}>— Clean canvas rendering with 100% editable text overlay tags</span>
+                      </div>
 
-                    {/* Category Filter Pills */}
-                    <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
-                      {['All', 'Popular', 'Contracts', 'HR', 'Marketing', 'Advisory'].map(cat => (
-                        <button
-                          key={cat}
-                          className={`filter-pill ${selectedCategory === cat ? 'active' : ''}`}
-                          onClick={() => setSelectedCategory(cat)}
-                        >
-                          {cat}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 360px))', gap: '16px' }}>
-                    {/* Pre-built Templates filtered by category */}
-                    {PREBUILT_TEMPLATES.filter(t => {
-                      if (selectedCategory === 'All') return true;
-                      if (selectedCategory === 'Popular') return ['Mutual Non-Disclosure Agreement', 'Client Service Agreement', 'Employment Offer Letter'].includes(t.name);
-                      if (selectedCategory === 'HR') return t.category.includes('HR');
-                      return t.category.toLowerCase().includes(selectedCategory.toLowerCase());
-                    }).map(tmpl => {
-                      const IconComp = tmpl.icon;
-                      const isTargetCreating = creatingTemplateId === tmpl.id;
-                      return (
-                        <div
-                          key={tmpl.id}
-                          className="doc-card border-soft hover-lift"
-                          onClick={() => (!isCreatingBlank && !creatingTemplateId) && handleCreateFromTemplate(tmpl.name, tmpl.id)}
-                          style={{
-                            padding: '20px',
-                            cursor: (isCreatingBlank || creatingTemplateId) ? 'wait' : 'pointer',
-                            opacity: (isCreatingBlank || creatingTemplateId) ? 0.7 : 1,
-                            background: 'var(--surface-card)',
-                            display: 'flex',
-                            flexDirection: 'column',
-                            justifyContent: 'space-between',
-                            minHeight: '160px'
-                          }}
-                        >
-                          <div>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '8px' }}>
-                              <div style={{ width: '36px', height: '36px', borderRadius: '8px', background: 'rgba(255, 255, 255, 0.05)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--accent-green)', flexShrink: 0, border: '1px solid var(--hairline-strong)' }}>
-                                <IconComp size={18} />
-                              </div>
-                              <div>
-                                <span className="caption font-medium text-uppercase" style={{ color: 'var(--accent-green)', fontSize: '10px', letterSpacing: '0.5px' }}>{tmpl.category}</span>
-                                <h3 className="body-md font-bold" style={{ margin: 0, fontSize: '15px' }}>{tmpl.name}</h3>
-                              </div>
-                            </div>
-                            <p className="caption mute" style={{ lineHeight: '1.45', margin: 0, fontSize: '12px' }}>{tmpl.description}</p>
-                          </div>
-
-                          <div style={{ display: 'flex', gap: '8px', marginTop: '12px' }}>
+                      {/* Category Filter Pills & Close Button */}
+                      <div style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap' }}>
+                        <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                          {['All', 'Popular', 'Contracts', 'HR', 'Marketing', 'Advisory'].map(cat => (
                             <button
-                              className="button-ghost"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setSelectedTemplateForPreview({
-                                  id: tmpl.id,
-                                  name: tmpl.name,
-                                  category: tmpl.category,
-                                  description: tmpl.description,
-                                  clauses: tmpl.clauses
-                                });
-                                setShowTemplatePreviewModal(true);
-                              }}
-                              style={{ height: '34px', fontSize: '11px', padding: '0 10px', border: '1px solid var(--hairline-strong)' }}
+                              key={cat}
+                              className={`filter-pill ${selectedCategory === cat ? 'active' : ''}`}
+                              onClick={() => setSelectedCategory(cat)}
                             >
-                              <Eye size={13} style={{ marginRight: '4px' }} /> Preview & Edit
+                              {cat}
                             </button>
-
-                            <button
-                              className="button-primary w-full"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                if (!isCreatingBlank && !creatingTemplateId) handleCreateFromTemplate(tmpl.name, tmpl.id);
-                              }}
-                              style={{ height: '34px', fontSize: '12px', background: 'var(--surface-elevated)', color: 'var(--ink)', border: '1px solid var(--hairline-strong)' }}
-                            >
-                              {isTargetCreating ? 'Generating...' : 'Use Template'}
-                            </button>
-                          </div>
+                          ))}
                         </div>
-                      );
-                    })}
+                        <button
+                          onClick={() => setShowTemplatesInDocs(false)}
+                          style={{
+                            background: 'rgba(255,255,255,0.05)',
+                            border: '1px solid var(--hairline-strong)',
+                            borderRadius: '50%',
+                            width: '26px',
+                            height: '26px',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            color: 'var(--mute)',
+                            cursor: 'pointer',
+                            transition: 'all 0.2s',
+                            marginLeft: '4px'
+                          }}
+                          title="Hide Contract Templates section from Documents tab"
+                        >
+                          <X size={14} />
+                        </button>
+                      </div>
+                    </div>
+
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 360px))', gap: '16px' }}>
+                      {/* Pre-built Templates filtered by category */}
+                      {PREBUILT_TEMPLATES.filter(t => {
+                        if (selectedCategory === 'All') return true;
+                        if (selectedCategory === 'Popular') return ['Mutual Non-Disclosure Agreement', 'Client Service Agreement', 'Employment Offer Letter'].includes(t.name);
+                        if (selectedCategory === 'HR') return t.category.includes('HR');
+                        return t.category.toLowerCase().includes(selectedCategory.toLowerCase());
+                      }).map(tmpl => {
+                        const IconComp = tmpl.icon;
+                        const isTargetCreating = creatingTemplateId === tmpl.id;
+                        return (
+                          <div
+                            key={tmpl.id}
+                            className="doc-card border-soft hover-lift"
+                            onClick={() => (!isCreatingBlank && !creatingTemplateId) && handleCreateFromTemplate(tmpl.name, tmpl.id)}
+                            style={{
+                              padding: '20px',
+                              cursor: (isCreatingBlank || creatingTemplateId) ? 'wait' : 'pointer',
+                              opacity: (isCreatingBlank || creatingTemplateId) ? 0.7 : 1,
+                              background: 'var(--surface-card)',
+                              display: 'flex',
+                              flexDirection: 'column',
+                              justifyContent: 'space-between',
+                              minHeight: '160px'
+                            }}
+                          >
+                            <div>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '8px' }}>
+                                <div style={{ width: '36px', height: '36px', borderRadius: '8px', background: 'rgba(255, 255, 255, 0.05)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--accent-green)', flexShrink: 0, border: '1px solid var(--hairline-strong)' }}>
+                                  <IconComp size={18} />
+                                </div>
+                                <div>
+                                  <span className="caption font-medium text-uppercase" style={{ color: 'var(--accent-green)', fontSize: '10px', letterSpacing: '0.5px' }}>{tmpl.category}</span>
+                                  <h3 className="body-md font-bold" style={{ margin: 0, fontSize: '15px' }}>{tmpl.name}</h3>
+                                </div>
+                              </div>
+                              <p className="caption mute" style={{ lineHeight: '1.45', margin: 0, fontSize: '12px' }}>{tmpl.description}</p>
+                            </div>
+
+                            <div style={{ display: 'flex', gap: '8px', marginTop: '12px' }}>
+                              <button
+                                className="button-ghost"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setSelectedTemplateForPreview({
+                                    id: tmpl.id,
+                                    name: tmpl.name,
+                                    category: tmpl.category,
+                                    description: tmpl.description,
+                                    clauses: tmpl.clauses
+                                  });
+                                  setShowTemplatePreviewModal(true);
+                                }}
+                                style={{ height: '34px', fontSize: '11px', padding: '0 10px', border: '1px solid var(--hairline-strong)' }}
+                              >
+                                <Eye size={13} style={{ marginRight: '4px' }} /> Preview & Edit
+                              </button>
+
+                              <button
+                                className="button-primary w-full"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  if (!isCreatingBlank && !creatingTemplateId) handleCreateFromTemplate(tmpl.name, tmpl.id);
+                                }}
+                                style={{ height: '34px', fontSize: '12px', background: 'var(--surface-elevated)', color: 'var(--ink)', border: '1px solid var(--hairline-strong)' }}
+                              >
+                                {isTargetCreating ? 'Generating...' : 'Use Template'}
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
                   </div>
-                </div>
+                )}
 
                 {/* F. MY DOCUMENTS LIST / FILTERED REPOSITORY */}
                 <div style={{ padding: '0 var(--xl) var(--md)' }}>
@@ -3540,6 +3636,154 @@ export default function Dashboard() {
                           }}
                         >
                           {isDeletingAccount ? 'Purging Account Data...' : 'Purge Data & Delete Account'}
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* 8. CUSTOMIZE TAB (THEME & PREFERENCES) */}
+            {activeTab === 'customize' && (
+              <div className="dashboard-tab-panel">
+                <h3 className="heading-sm mb-xs">Theme & Appearance Settings</h3>
+                <p className="caption mute mb-lg">Personalize your dashboard interface theme, layout density, and default section displays.</p>
+
+                <div className="two-column-responsive-grid" style={{ gap: '28px' }}>
+                  {/* Theme Mode Selector Card */}
+                  <div style={{ background: 'var(--surface-card)', border: '1px solid var(--hairline)', borderRadius: '12px', padding: '28px' }}>
+                    <h4 className="body-md font-semibold mb-xs" style={{ color: 'var(--ink)', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                      <Sun size={18} style={{ color: 'var(--accent-orange)' }} /> Interface Color Mode
+                    </h4>
+                    <p className="caption mute mb-lg" style={{ lineHeight: '1.5' }}>Choose your preferred color theme for the dashboard workspace.</p>
+
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '12px', marginBottom: '24px' }}>
+                      {/* Dark Theme Option */}
+                      <div
+                        className={`hover-lift ${themeMode === 'dark' ? 'border-strong' : ''}`}
+                        onClick={() => setThemeMode('dark')}
+                        style={{
+                          background: '#0c0c0e',
+                          border: `2px solid ${themeMode === 'dark' ? 'var(--accent-orange)' : 'var(--hairline-strong)'}`,
+                          borderRadius: '10px',
+                          padding: '16px 12px',
+                          textAlign: 'center',
+                          cursor: 'pointer',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          alignItems: 'center',
+                          gap: '8px'
+                        }}
+                      >
+                        <Moon size={22} style={{ color: themeMode === 'dark' ? 'var(--accent-orange)' : 'var(--mute)' }} />
+                        <span className="body-sm font-semibold" style={{ color: '#fff', fontSize: '13px' }}>Dark Mode</span>
+                        <span className="caption mute" style={{ fontSize: '10px' }}>Deep Slate</span>
+                      </div>
+
+                      {/* Light Theme Option */}
+                      <div
+                        className={`hover-lift ${themeMode === 'light' ? 'border-strong' : ''}`}
+                        onClick={() => setThemeMode('light')}
+                        style={{
+                          background: '#ffffff',
+                          border: `2px solid ${themeMode === 'light' ? 'var(--accent-blue)' : 'rgba(0,0,0,0.12)'}`,
+                          borderRadius: '10px',
+                          padding: '16px 12px',
+                          textAlign: 'center',
+                          cursor: 'pointer',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          alignItems: 'center',
+                          gap: '8px'
+                        }}
+                      >
+                        <Sun size={22} style={{ color: themeMode === 'light' ? 'var(--accent-blue)' : '#64748b' }} />
+                        <span className="body-sm font-semibold" style={{ color: '#0f172a', fontSize: '13px' }}>Light Mode</span>
+                        <span className="caption" style={{ color: '#64748b', fontSize: '10px' }}>Clean Paper</span>
+                      </div>
+
+                      {/* System Theme Option */}
+                      <div
+                        className={`hover-lift ${themeMode === 'system' ? 'border-strong' : ''}`}
+                        onClick={() => setThemeMode('system')}
+                        style={{
+                          background: 'var(--surface-elevated)',
+                          border: `2px solid ${themeMode === 'system' ? 'var(--accent-green)' : 'var(--hairline-strong)'}`,
+                          borderRadius: '10px',
+                          padding: '16px 12px',
+                          textAlign: 'center',
+                          cursor: 'pointer',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          alignItems: 'center',
+                          gap: '8px'
+                        }}
+                      >
+                        <Monitor size={22} style={{ color: themeMode === 'system' ? 'var(--accent-green)' : 'var(--mute)' }} />
+                        <span className="body-sm font-semibold" style={{ color: 'var(--ink)', fontSize: '13px' }}>System Sync</span>
+                        <span className="caption mute" style={{ fontSize: '10px' }}>Auto Match OS</span>
+                      </div>
+                    </div>
+
+                    <div style={{ background: 'rgba(255,255,255,0.02)', border: '1px solid var(--hairline)', padding: '12px 16px', borderRadius: '8px' }}>
+                      <p className="caption mute" style={{ margin: 0, fontSize: '11px', lineHeight: 1.5 }}>
+                        💡 <strong>Active Theme:</strong> Currently set to <strong style={{ color: 'var(--ink)' }}>{themeMode.toUpperCase()}</strong>. Preference is automatically remembered across your sessions.
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Document Section Showcase Preferences Card */}
+                  <div style={{ background: 'var(--surface-card)', border: '1px solid var(--hairline)', borderRadius: '12px', padding: '28px' }}>
+                    <h4 className="body-md font-semibold mb-xs" style={{ color: 'var(--ink)', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                      <Layers size={18} style={{ color: 'var(--accent-blue)' }} /> Document & Template Layout Preferences
+                    </h4>
+                    <p className="caption mute mb-lg" style={{ lineHeight: '1.5' }}>Configure whether ready-made templates appear inside the main Documents section for quick creation.</p>
+
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '16px', background: 'rgba(255,255,255,0.02)', border: '1px solid var(--hairline)', borderRadius: '10px' }}>
+                        <div>
+                          <p className="body-sm font-semibold" style={{ color: 'var(--ink)', margin: '0 0 2px' }}>Show Ready-Made Templates in Documents Section</p>
+                          <p className="caption mute" style={{ margin: 0, fontSize: '11px' }}>Displays a quick agreement template gallery at the top of your Documents tab for 1-click creation.</p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setShowTemplatesInDocs(!showTemplatesInDocs)}
+                          style={{
+                            width: '44px',
+                            height: '24px',
+                            borderRadius: '12px',
+                            background: showTemplatesInDocs ? 'var(--accent-green)' : 'rgba(255,255,255,0.1)',
+                            border: 'none',
+                            position: 'relative',
+                            cursor: 'pointer',
+                            transition: 'background 0.2s'
+                          }}
+                        >
+                          <span
+                            style={{
+                              position: 'absolute',
+                              top: '2px',
+                              left: showTemplatesInDocs ? '22px' : '2px',
+                              width: '20px',
+                              height: '20px',
+                              borderRadius: '50%',
+                              background: '#000',
+                              transition: 'left 0.2s'
+                            }}
+                          />
+                        </button>
+                      </div>
+
+                      <div style={{ padding: '16px', background: 'rgba(59, 158, 255, 0.05)', border: '1px solid rgba(59, 158, 255, 0.15)', borderRadius: '10px' }}>
+                        <h5 className="body-sm font-semibold" style={{ color: 'var(--accent-blue)', margin: '0 0 4px' }}>Custom White-Label Branding</h5>
+                        <p className="caption mute" style={{ margin: '0 0 10px', fontSize: '11px', lineHeight: 1.5 }}>Want to upload your agency logo and configure custom client signing colors?</p>
+                        <button
+                          onClick={() => setActiveTab('branding')}
+                          className="button-primary"
+                          style={{ height: '32px', fontSize: '11px', padding: '0 14px', background: 'var(--accent-blue)', color: '#fff' }}
+                        >
+                          Open Custom Branding →
                         </button>
                       </div>
                     </div>

@@ -1,9 +1,10 @@
 import { useState, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { CreditCard, Shield, Sparkles, CheckCircle2, X, Lock, Zap, ChevronDown, Users, AlertCircle, ArrowRight, QrCode, Smartphone, ExternalLink } from 'lucide-react';
+import { CreditCard, Shield, Sparkles, CheckCircle2, X, Lock, Zap, Users, AlertCircle, ArrowRight, QrCode, Smartphone, ExternalLink } from 'lucide-react';
 
 import { db } from '../lib/db';
 import { OWNER_EMAIL, UPI_ID, RAZORPAY_STARTER_LINK } from '../lib/supabase';
+import FaqSection from '../components/ui/habit-faq-scroller';
 
 export default function Home() {
   const navigate = useNavigate();
@@ -21,7 +22,6 @@ export default function Home() {
   const [checkoutSuccess, setCheckoutSuccess] = useState(false);
   const [checkoutMessage, setCheckoutMessage] = useState('');
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
-  const [openFaq, setOpenFaq] = useState<number | null>(null);
 
 
   const [upiTxId, setUpiTxId] = useState('');
@@ -1426,62 +1426,64 @@ export default function Home() {
         </div>
       </div>
 
-      {/* ============ FAQ ACCORDION ============ */}
-      <div className="section-padding" style={{ paddingBottom: '96px', position: 'relative' }}>
-        <div style={{ textAlign: 'center', marginBottom: '48px', position: 'relative', zIndex: 2 }}>
-
-          <h2 className="display-xl" style={{ marginBottom: '16px' }}>Frequently asked questions.</h2>
-          <p className="subtitle mute section-subtitle" style={{ maxWidth: '480px', margin: '0 auto' }}>
-            Everything you need to know before getting started.
-          </p>
-        </div>
-
-        <div style={{ maxWidth: '100%', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '8px', position: 'relative', zIndex: 2 }}>
-          {[
-            { q: 'Is my data secure?', a: 'Absolutely. All data is encrypted in transit with TLS 1.3 and at rest in our secure cloud storage. We never read or analyze your document content. Your uploaded files and client signatures are private and only accessible to you.' },
-            { q: 'Are my documents protected by Row-Level Security?', a: 'Yes. We use advanced PostgreSQL Row-Level Security (RLS) policies. Every client sign, document upload, and team invitation query is strictly validated against auth scopes so your private contracts can never be leaked to third parties.' },
-            { q: 'Can I use my own branding?', a: 'Yes! On paid plans (Starter, Agency, Business), you can upload your own logo, set a custom support email, and completely remove all Portaleap branding from client-facing documents and signing pages.' },
-            { q: 'How many documents can I send?', a: 'The Free plan allows 5 documents per month. Starter gives you 100 documents/month. Agency and above are unlimited. All plans include unlimited templates.' },
-            { q: 'Do my clients need to create an account?', a: 'No — that\'s the whole point. Clients receive a secure link, open it in their browser, fill in their details, and sign. No downloads, no registration, no extra steps.' },
-            { q: 'How does the 14-day refund guarantee work?', a: 'If you aren\'t completely satisfied with your paid plan, email our support within 14 days of upgrade. We will refund 100% of your payment immediately, no questions asked.' },
-            { q: 'What payment methods do you support?', a: 'We accept all major UPI applications (Google Pay, PhonePe, Paytm, BHIM, etc.) for instant manual and automated activation. All payments are encrypted and protected.' },
-            { q: 'Can I cancel or change my plan anytime?', a: 'Absolutely. You can change your plan, switch between monthly/yearly billing, or cancel subscription anytime from your profile settings page.' }
-          ].map((faq, i) => (
-            <div key={i} style={{
-              background: openFaq === i ? 'rgba(255,255,255,0.03)' : 'var(--surface-card)',
-              border: '1px solid var(--hairline-strong)',
-              borderRadius: 'var(--rounded-lg)',
-              overflow: 'hidden',
-              transition: 'background 0.2s ease'
-            }}>
-              <button
-                onClick={() => setOpenFaq(openFaq === i ? null : i)}
-                style={{
-                  width: '100%', padding: '18px 24px',
-                  display: 'flex', justifyContent: 'space-between', alignItems: 'center',
-                  background: 'none', border: 'none', color: 'var(--ink)',
-                  fontSize: '15px', fontWeight: 500, textAlign: 'left', cursor: 'pointer',
-                  fontFamily: 'var(--font-sans)'
-                }}
-              >
-                {faq.q}
-                <ChevronDown size={18} style={{
-                  color: 'var(--mute)', flexShrink: 0, marginLeft: '16px',
-                  transform: openFaq === i ? 'rotate(180deg)' : 'rotate(0deg)',
-                  transition: 'transform 0.25s ease'
-                }} />
-              </button>
-              <div style={{
-                maxHeight: openFaq === i ? '200px' : '0',
-                overflow: 'hidden',
-                transition: 'max-height 0.3s ease, padding 0.3s ease',
-                padding: openFaq === i ? '0 24px 18px' : '0 24px'
-              }}>
-                <p className="body-sm mute" style={{ lineHeight: '1.7' }}>{faq.a}</p>
-              </div>
-            </div>
-          ))}
-        </div>
+      {/* ============ FAQ SCROLLER ============ */}
+      <div className="section-padding" style={{ paddingBottom: '96px', position: 'relative', overflow: 'hidden' }}>
+        <FaqSection data={{
+          mainTitle: "Frequently asked questions.",
+          mainSubtitle: "Everything you need to know about legally binding eSignatures, security, and instant setup.",
+          rows: [
+            {
+              id: 'home-row1',
+              speed: '50s',
+              direction: 'left',
+              faqItems: [
+                {
+                  id: 'hq1',
+                  tag: 'SECURITY & RLS',
+                  question: 'Is my document data secure?',
+                  answer: 'All data is encrypted in transit with TLS 1.3 and at rest in encrypted cloud storage. We use PostgreSQL Row-Level Security (RLS) policies so your files remain private.'
+                },
+                {
+                  id: 'hq2',
+                  tag: 'WHITE-LABELING',
+                  question: 'Can I use my own agency branding?',
+                  answer: 'Yes! On paid plans (Starter, Agency, Business), you can upload your logo, set a custom contact email, and remove all Portaleap watermarks.'
+                },
+                {
+                  id: 'hq3',
+                  tag: 'ZERO FRICTION',
+                  question: 'Do my clients need an account to sign?',
+                  answer: 'No downloads or registrations required. Clients receive a secure link, open it in any browser, fill in details, and sign in seconds.'
+                }
+              ]
+            },
+            {
+              id: 'home-row2',
+              speed: '40s',
+              direction: 'right',
+              faqItems: [
+                {
+                  id: 'hq4',
+                  tag: 'FREE TRIAL',
+                  question: 'How many documents can I send for free?',
+                  answer: 'Our Free tier lets you create and send up to 5 documents per month with full audit logging. Starter includes 100 docs/mo, and Agency is unlimited.'
+                },
+                {
+                  id: 'hq5',
+                  tag: 'UPI & PAYMENTS',
+                  question: 'What payment options do you support?',
+                  answer: 'We support Razorpay cards/netbanking and instant UPI applications (Google Pay, PhonePe, Paytm, BHIM) for instant subscription upgrades.'
+                },
+                {
+                  id: 'hq6',
+                  tag: 'REFUNDS',
+                  question: 'How does the 14-day refund guarantee work?',
+                  answer: 'If you aren\'t satisfied with your paid plan, email our support within 14 days of upgrade for a 100% immediate refund.'
+                }
+              ]
+            }
+          ]
+        }} />
       </div>
 
       {showCheckout && (

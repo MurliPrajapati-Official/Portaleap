@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { BrowserRouter, Routes, Route, Link, useNavigate, useLocation, Navigate } from 'react-router-dom';
 import Home from './pages/Home';
 import Dashboard from './pages/Dashboard';
@@ -20,6 +20,132 @@ import HowItWorks from './pages/HowItWorks';
 import { supabase } from './lib/supabase';
 import { db } from './lib/db';
 import { X, Mail, Lock, Eye, EyeOff, AlertCircle, CheckCircle2, Menu, LayoutDashboard, Info, Shield, ScrollText, CreditCard, Sparkles, Layers, MessageSquare, Home as HomeIcon } from 'lucide-react';
+import { UserButton, useUser, useClerk } from '@clerk/clerk-react';
+
+/* ========================================
+   NAVBAR COMPONENT — Premium Minimal
+   ======================================== */
+
+const NAV_ITEMS = [
+  { to: '/', label: 'Home' },
+  { to: '/features', label: 'Features' },
+  { to: '/how-it-works', label: 'How it Works' },
+  { to: '/#pricing', label: 'Pricing' },
+  { to: '/about', label: 'About' },
+  { to: '/contact', label: 'Contact' },
+];
+
+function NavBar({
+  isLoggedIn,
+  location,
+  onSignIn,
+  onSignUp,
+  mobileMenuOpen,
+  setMobileMenuOpen,
+}: {
+  isLoggedIn: boolean;
+  location: ReturnType<typeof useLocation>;
+  onSignIn: () => void;
+  onSignUp: () => void;
+  mobileMenuOpen: boolean;
+  setMobileMenuOpen: (v: boolean) => void;
+}) {
+  const [scrolled, setScrolled] = useState(false);
+  const rafRef = useRef<number | null>(null);
+  const clerk = useClerk();
+  const { isSignedIn: isClerkSignedIn } = useUser();
+  const effectiveLoggedIn = isLoggedIn || !!isClerkSignedIn;
+
+  const handleSignInClick = () => {
+    if (clerk && typeof clerk.openSignIn === 'function') {
+      clerk.openSignIn();
+    } else {
+      onSignIn();
+    }
+  };
+
+  const handleSignUpClick = () => {
+    if (clerk && typeof clerk.openSignUp === 'function') {
+      clerk.openSignUp();
+    } else {
+      onSignUp();
+    }
+  };
+
+  const handleScroll = useCallback(() => {
+    if (rafRef.current) return;
+    rafRef.current = requestAnimationFrame(() => {
+      setScrolled(window.scrollY > 12);
+      rafRef.current = null;
+    });
+  }, []);
+
+  useEffect(() => {
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    handleScroll();
+    return () => {
+      window.removeEventListener('scroll', handleScroll);
+      if (rafRef.current) cancelAnimationFrame(rafRef.current);
+    };
+  }, [handleScroll]);
+
+  const isActive = (to: string) => {
+    if (to === '/') return location.pathname === '/';
+    if (to.startsWith('/#')) return location.pathname === '/' && location.hash === to.slice(1);
+    return location.pathname.startsWith(to);
+  };
+
+  return (
+    <nav className={`nav-bar${scrolled ? ' scrolled' : ''}`}>
+      <div className="nav-container">
+        <div className="nav-left">
+          <Link to="/" className="brand-logo">
+            <img src="/lib/logo.png" alt="Portaleap" style={{ maxWidth: '120px', height: '26px', objectFit: 'contain' }} />
+          </Link>
+        </div>
+        <div className="nav-center" id="nav-links">
+          {NAV_ITEMS.map((item) => (
+            <Link
+              key={item.to}
+              to={item.to}
+              className={`nav-link${isActive(item.to) ? ' active' : ''}`}
+            >
+              {item.label}
+            </Link>
+          ))}
+        </div>
+        <div className="nav-right">
+          {!effectiveLoggedIn ? (
+            <>
+              <button className="nav-signin-btn" onClick={handleSignInClick}>
+                Sign in
+              </button>
+              <button className="nav-cta-btn" onClick={handleSignUpClick}>
+                Start Free
+              </button>
+            </>
+          ) : (
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+              <Link to="/dashboard" className="nav-dashboard-btn">
+                <LayoutDashboard size={14} /> Dashboard
+              </Link>
+              <UserButton afterSignOutUrl="/" />
+            </div>
+          )}
+        </div>
+
+        {/* Hamburger Button (mobile only) */}
+        <button
+          className="hamburger-btn"
+          onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+          aria-label="Toggle menu"
+        >
+          {mobileMenuOpen ? <X size={22} /> : <Menu size={22} />}
+        </button>
+      </div>
+    </nav>
+  );
+}
 
 function Layout({ children }: { children: React.ReactNode }) {
   const [isLoggedIn, setIsLoggedIn] = useState(false);
@@ -367,65 +493,24 @@ function Layout({ children }: { children: React.ReactNode }) {
 
   return (
     <>
-      <nav className="nav-bar">
-        <div className="nav-container">
-          <div className="nav-left">
-            <Link to="/" className="brand-logo" style={{ display: 'flex', alignItems: 'center' }}>
-              <img src="/lib/logo.png" alt="Portaleap" style={{ maxWidth: '120px', height: '28px', objectFit: 'contain' }} />
-            </Link>
-          </div>
-          <div className="nav-center" id="nav-links">
-            <Link to="/" className="nav-link">Home</Link>
-            <Link to="/features" className="nav-link">Features</Link>
-            <Link to="/how-it-works" className="nav-link">How it Works</Link>
-            <Link to="/#pricing" className="nav-link">Pricing</Link>
-            <Link to="/about" className="nav-link">About</Link>
-            <Link to="/contact" className="nav-link">Contact</Link>
-          </div>
-          <div className="nav-right" style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
-            {!isLoggedIn ? (
-              <>
-                <button
-                  className="nav-link"
-                  onClick={() => {
-                    setAuthMode('signin');
-                    setAuthError(null);
-                    setAuthMessage(null);
-                    setShowAuthModal(true);
-                  }}
-                  style={{ background: 'none', border: 'none' }}
-                >
-                  Sign in
-                </button>
-                <button
-                  className="button-primary"
-                  onClick={() => {
-                    setAuthMode('signup');
-                    setAuthError(null);
-                    setAuthMessage(null);
-                    setShowAuthModal(true);
-                  }}
-                >
-                  Start Free
-                </button>
-              </>
-            ) : (
-              <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                <Link to="/dashboard" className="button-primary" style={{ padding: '6px 16px', height: '34px', fontSize: '13px' }}>Dashboard</Link>
-              </div>
-            )}
-          </div>
-
-          {/* Hamburger Button (mobile only) */}
-          <button
-            className="hamburger-btn"
-            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            aria-label="Toggle menu"
-          >
-            {mobileMenuOpen ? <X size={24} /> : <Menu size={24} />}
-          </button>
-        </div>
-      </nav>
+      <NavBar
+        isLoggedIn={isLoggedIn}
+        location={location}
+        onSignIn={() => {
+          setAuthMode('signin');
+          setAuthError(null);
+          setAuthMessage(null);
+          setShowAuthModal(true);
+        }}
+        onSignUp={() => {
+          setAuthMode('signup');
+          setAuthError(null);
+          setAuthMessage(null);
+          setShowAuthModal(true);
+        }}
+        mobileMenuOpen={mobileMenuOpen}
+        setMobileMenuOpen={setMobileMenuOpen}
+      />
 
       {/* Mobile Drawer */}
       <div className={`mobile-drawer-backdrop ${mobileMenuOpen ? 'open' : ''}`} onClick={closeMobileMenu} />
@@ -564,7 +649,7 @@ function Layout({ children }: { children: React.ReactNode }) {
             </p>
           </div>
           <div>
-            <p className="body-sm font-semibold mb-md" style={{ color: 'var(--ink)' }}>Product</p>
+            <p className="body-md font-medium mb-md" style={{ color: 'var(--ink)', fontFamily: 'var(--font-display)', fontSize: '18px' }}>Product</p>
             <Link to="/features" className="caption mute" style={{ display: 'block', marginBottom: '8px', textDecoration: 'none', color: 'var(--mute)', transition: 'color 0.2s ease' }}>Features</Link>
             <Link to="/how-it-works" className="caption mute" style={{ display: 'block', marginBottom: '8px', textDecoration: 'none', color: 'var(--mute)', transition: 'color 0.2s ease' }}>How It Works</Link>
             <Link to="/#pricing" className="caption mute" style={{ display: 'block', marginBottom: '8px', textDecoration: 'none', color: 'var(--mute)', transition: 'color 0.2s ease' }}>Pricing</Link>
@@ -572,14 +657,14 @@ function Layout({ children }: { children: React.ReactNode }) {
             <Link to="/dashboard" className="caption mute" style={{ display: 'block', textDecoration: 'none', color: 'var(--mute)', transition: 'color 0.2s ease' }}>Dashboard</Link>
           </div>
           <div>
-            <p className="body-sm font-semibold mb-md" style={{ color: 'var(--ink)' }}>Support</p>
+            <p className="body-md font-medium mb-md" style={{ color: 'var(--ink)', fontFamily: 'var(--font-display)', fontSize: '18px' }}>Support</p>
             <Link to="/faq" className="caption mute" style={{ display: 'block', marginBottom: '8px', textDecoration: 'none', color: 'var(--mute)', transition: 'color 0.2s ease' }}>FAQ</Link>
             <Link to="/contact" className="caption mute" style={{ display: 'block', marginBottom: '8px', textDecoration: 'none', color: 'var(--mute)', transition: 'color 0.2s ease' }}>Contact Us</Link>
             <Link to="/legal/trust-center" className="caption mute" style={{ display: 'block', marginBottom: '8px', textDecoration: 'none', color: 'var(--mute)', transition: 'color 0.2s ease' }}>Trust Center</Link>
             <Link to="/contact?subject=abuse" className="caption mute" style={{ display: 'block', textDecoration: 'none', color: 'var(--mute)', transition: 'color 0.2s ease' }}>Report Abuse</Link>
           </div>
           <div>
-            <p className="body-sm font-semibold mb-md" style={{ color: 'var(--ink)' }}>Legal</p>
+            <p className="body-md font-medium mb-md" style={{ color: 'var(--ink)', fontFamily: 'var(--font-display)', fontSize: '18px' }}>Legal</p>
             <Link to="/legal/privacy-policy" className="caption mute" style={{ display: 'block', marginBottom: '8px', textDecoration: 'none', color: 'var(--mute)', transition: 'color 0.2s ease' }}>Privacy Policy</Link>
             <Link to="/legal/terms-of-service" className="caption mute" style={{ display: 'block', marginBottom: '8px', textDecoration: 'none', color: 'var(--mute)', transition: 'color 0.2s ease' }}>Terms of Service</Link>
             <Link to="/legal/acceptable-use-policy" className="caption mute" style={{ display: 'block', marginBottom: '8px', textDecoration: 'none', color: 'var(--mute)', transition: 'color 0.2s ease' }}>Acceptable Use</Link>

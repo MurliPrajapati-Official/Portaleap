@@ -126,7 +126,16 @@ export interface SubscriptionRequest {
 class SupabaseDatabase {
   async getUser(): Promise<User | null> {
     const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return null;
+    if (!user) {
+      if (typeof window !== 'undefined' && (window as any).Clerk?.user) {
+        const clerkUser = (window as any).Clerk.user;
+        const email = clerkUser.primaryEmailAddress?.emailAddress;
+        if (email) {
+          return { id: clerkUser.id, name: clerkUser.firstName || email.split('@')[0] || 'User', email, role: email === OWNER_EMAIL ? 'owner' : 'member' };
+        }
+      }
+      return null;
+    }
     
     return { id: user.id, name: user.email?.split('@')[0] || 'User', email: user.email!, role: user.email === OWNER_EMAIL ? 'owner' : 'member' };
   }
@@ -156,25 +165,75 @@ class SupabaseDatabase {
     return res.json();
   }
 
-  // Workspaces support
-  async getWorkspaces(): Promise<Workspace[]> {
-    try {
-      const data = await this.fetchBackend('/api/workspaces');
-      if (Array.isArray(data)) return data;
-    } catch (err) {
-      console.warn("[getWorkspaces Worker Fallback to Supabase SDK]", err);
+  async cleanupDuplicateWorkspaces(): Promise<{ deletedCount: number }> {
+    const user = await this.getUser();
+    if (!user) return { deletedCount: 0 };
+
+    const { data: ownedWorkspaces, error } = await supabase
+      .from('workspaces')
+      .select('*')
+      .eq('owner_id', user.id)
+      .order('created_at', { ascending: true });
+
+    if (error || !ownedWorkspaces || ownedWorkspaces.length <= 1) {
+      return { deletedCount: 0 };
     }
 
+    const activeId = localStorage.getItem('portaleap_active_workspace_id');
+    const personalWorkspaces = ownedWorkspaces.filter(w => w.name === "Personal Workspace");
+
+    if (personalWorkspaces.length <= 1) {
+      return { deletedCount: 0 };
+    }
+
+    const keepWs = (activeId && personalWorkspaces.find(w => w.id === activeId)) || personalWorkspaces[0];
+    const redundant = personalWorkspaces.filter(w => w.id !== keepWs.id);
+    const idsToDelete = redundant.map(w => w.id);
+
+    if (idsToDelete.length > 0) {
+      for (let i = 0; i < idsToDelete.length; i += 50) {
+        const chunk = idsToDelete.slice(i, i + 50);
+        await supabase.from('workspaces').delete().in('id', chunk);
+      }
+    }
+
+    return { deletedCount: idsToDelete.length };
+  }
+
+  // Workspaces support
+  async getWorkspaces(): Promise<Workspace[]> {
     const user = await this.getUser();
     if (!user) return [];
     
     // Fetch owned workspaces directly by owner_id to avoid massive URL query strings
-    const { data: ownedWorkspaces, error: err1 } = await supabase
+    const { data: ownedData, error: err1 } = await supabase
       .from('workspaces')
       .select('*')
-      .eq('owner_id', user.id);
+      .eq('owner_id', user.id)
+      .order('created_at', { ascending: true });
 
     if (err1) throw err1;
+
+    let ownedWorkspaces = ownedData || [];
+
+    // Deduplicate and cleanup redundant duplicate "Personal Workspace" records automatically
+    if (ownedWorkspaces.length > 1) {
+      const personalWorkspaces = ownedWorkspaces.filter(w => w.name === "Personal Workspace");
+      if (personalWorkspaces.length > 1) {
+        const activeId = localStorage.getItem('portaleap_active_workspace_id');
+        const keepWs = (activeId && personalWorkspaces.find(w => w.id === activeId)) || personalWorkspaces[0];
+        const redundantIds = personalWorkspaces.filter(w => w.id !== keepWs.id).map(w => w.id);
+
+        if (redundantIds.length > 0) {
+          // Synchronously delete all redundant duplicate workspaces in Supabase
+          for (let i = 0; i < redundantIds.length; i += 50) {
+            const chunk = redundantIds.slice(i, i + 50);
+            await supabase.from('workspaces').delete().in('id', chunk);
+          }
+          ownedWorkspaces = ownedWorkspaces.filter(w => !redundantIds.includes(w.id));
+        }
+      }
+    }
 
     // Fetch member workspace IDs if user is a member of external workspaces
     const { data: memberships } = await supabase
@@ -183,7 +242,7 @@ class SupabaseDatabase {
       .eq('email', user.email)
       .eq('status', 'Active');
 
-    const ownedIds = new Set((ownedWorkspaces || []).map(w => w.id));
+    const ownedIds = new Set(ownedWorkspaces.map(w => w.id));
     const memberWsIds = (memberships || [])
       .map(m => m.workspace_id)
       .filter(id => !ownedIds.has(id));
@@ -201,7 +260,7 @@ class SupabaseDatabase {
       }
     }
 
-    const allWorkspaces = [...(ownedWorkspaces || []), ...memberWorkspaces];
+    const allWorkspaces = [...ownedWorkspaces, ...memberWorkspaces];
     const uniqueMap = new Map<string, Workspace>();
     allWorkspaces.forEach(w => uniqueMap.set(w.id, w));
     return Array.from(uniqueMap.values());
@@ -214,8 +273,16 @@ class SupabaseDatabase {
     // Direct check on owned workspaces to avoid recursive getWorkspaces loop
     const { data: existingOwned } = await supabase
       .from('workspaces')
-      .select('id')
-      .eq('owner_id', user.id);
+      .select('*')
+      .eq('owner_id', user.id)
+      .order('created_at', { ascending: true });
+
+    // If auto-creating default "Personal Workspace" and user ALREADY has a workspace, reuse existing!
+    if (name === "Personal Workspace" && existingOwned && existingOwned.length > 0) {
+      const existingWs = existingOwned[0] as Workspace;
+      localStorage.setItem('portaleap_active_workspace_id', existingWs.id);
+      return existingWs;
+    }
 
     if (existingOwned && existingOwned.length > 0) {
       const plan = await this.getUserPlan(user.id);
@@ -240,22 +307,34 @@ class SupabaseDatabase {
   }
 
   async getActiveWorkspace(): Promise<Workspace | null> {
+    const user = await this.getUser();
+    if (!user) return null; // Do NOT auto-create workspaces for unauthenticated users
+
     let list: Workspace[] = [];
     try {
       list = await this.getWorkspaces();
     } catch (err) {
       console.error("[getActiveWorkspace] Could not fetch workspaces:", err);
-      return null; // Stop execution on error instead of falsely auto-creating a workspace
     }
 
     if (!list || list.length === 0) {
-      try {
-        // Pass silent = true to prevent dispatching workspace-switched event loop
-        const defaultWs = await this.createWorkspace("Personal Workspace", true);
-        list = [defaultWs];
-      } catch (err) {
-        console.error("Failed to automatically create default workspace:", err);
-        return null;
+      // Double check direct DB before attempting to auto-create
+      const { data: directCheck } = await supabase
+        .from('workspaces')
+        .select('*')
+        .eq('owner_id', user.id)
+        .order('created_at', { ascending: true });
+
+      if (directCheck && directCheck.length > 0) {
+        list = directCheck as Workspace[];
+      } else {
+        try {
+          const defaultWs = await this.createWorkspace("Personal Workspace", true);
+          list = [defaultWs];
+        } catch (err) {
+          console.error("Failed to automatically create default workspace:", err);
+          return null;
+        }
       }
     }
     
@@ -681,9 +760,91 @@ class SupabaseDatabase {
   }
 
   async deleteDocument(docId: string): Promise<void> {
-    await supabase.from('documents').delete().eq('id', docId);
-    await this.clearTags(docId);
-    await supabase.from('recipients').delete().eq('document_id', docId);
+    const user = await this.getUser();
+    if (!user) throw new Error("Unauthenticated");
+
+    // 1. Fetch document details to get file_url for Storage cleanup
+    const { data: docData } = await supabase
+      .from('documents')
+      .select('id, file_url, workspace_id, owner_id')
+      .eq('id', docId)
+      .maybeSingle();
+
+    // 2. Try deleting via Cloudflare Worker backend API if present
+    try {
+      await this.fetchBackend(`/api/documents/${docId}`, { method: 'DELETE' });
+    } catch (err) {
+      console.warn("[deleteDocument Worker Fallback to Supabase SDK]", err);
+    }
+
+    // 3. Delete child tables (recipients, responses, tags) FIRST before deleting documents row
+    try {
+      await supabase.from('recipients').delete().eq('document_id', docId);
+
+      const { data: docTags } = await supabase.from('tags').select('id').eq('document_id', docId);
+      if (docTags && docTags.length > 0) {
+        const tagIds = docTags.map(t => t.id);
+        await supabase.from('responses').delete().in('tag_id', tagIds);
+        await supabase.from('tags').delete().eq('document_id', docId);
+      }
+    } catch (childErr) {
+      console.warn("[deleteDocument Child Tables Clean-up Warning]", childErr);
+    }
+
+    // 4. Delete main document row with .select() to verify deletion row count
+    const { data: deletedRows, error } = await supabase
+      .from('documents')
+      .delete()
+      .eq('id', docId)
+      .select();
+
+    if (error) {
+      console.error("[deleteDocument Supabase Error]", error);
+      throw new Error(`Database Error: ${error.message}`);
+    }
+
+    // If 0 rows deleted (due to RLS or missing owner permission), retry with owner_id filter
+    if (!deletedRows || deletedRows.length === 0) {
+      const { data: retryDeleted, error: retryErr } = await supabase
+        .from('documents')
+        .delete()
+        .eq('id', docId)
+        .eq('owner_id', user.id)
+        .select();
+
+      if (retryErr || !retryDeleted || retryDeleted.length === 0) {
+        throw new Error("Deletion Blocked: Supabase Row Level Security (RLS) prevented deleting this document. Please run the RLS policy update script in Supabase SQL Editor.");
+      }
+    }
+
+    // 5. Clean up PDF file from Supabase Storage bucket
+    if (docData?.file_url && supabase) {
+      try {
+        const rawUrl = docData.file_url;
+        const candidatePaths: string[] = [];
+
+        if (rawUrl.includes('/documents/')) {
+          candidatePaths.push(decodeURIComponent(rawUrl.split('/documents/')[1].split('?')[0]));
+        }
+        if (rawUrl.includes('/uploads/')) {
+          candidatePaths.push(`uploads/${decodeURIComponent(rawUrl.split('/uploads/')[1].split('?')[0])}`);
+        }
+        const lastSlash = rawUrl.lastIndexOf('/');
+        if (lastSlash !== -1) {
+          const fileName = rawUrl.substring(lastSlash + 1).split('?')[0];
+          candidatePaths.push(decodeURIComponent(fileName));
+          candidatePaths.push(`uploads/${decodeURIComponent(fileName)}`);
+        }
+
+        const uniquePaths = Array.from(new Set(candidatePaths.filter(Boolean)));
+        if (uniquePaths.length > 0) {
+          const { error: removeErr } = await supabase.storage.from('documents').remove(uniquePaths);
+          if (removeErr) console.warn("[deleteDocument Storage Removal Notice]", removeErr);
+        }
+      } catch (stErr) {
+        console.warn("[deleteDocument Storage Cleanup Warning]", stErr);
+      }
+    }
   }
 
   async getTemplates(): Promise<Template[]> {

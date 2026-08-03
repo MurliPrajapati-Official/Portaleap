@@ -1,6 +1,6 @@
 import React from 'react';
 
-interface SkeletonProps {
+export interface SkeletonProps {
   className?: string;
   style?: React.CSSProperties;
   width?: string | number;
@@ -147,3 +147,5 @@ export const DashboardAnalyticsSkeleton: React.FC = () => {
     </div>
   );
 };
+
+export default Skeleton;

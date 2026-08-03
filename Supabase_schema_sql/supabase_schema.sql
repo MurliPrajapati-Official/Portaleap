@@ -324,6 +324,7 @@ CREATE POLICY "System admins can manage banned users" ON banned_users
 -- Documents Policies
 CREATE POLICY "Workspace members can manage documents" ON documents
   FOR ALL USING (
+    owner_id = auth.uid() OR
     check_workspace_ownership(workspace_id, auth.uid()) OR
     check_workspace_write_permission(workspace_id, auth.jwt() ->> 'email')
   );
@@ -581,10 +582,10 @@ INSERT INTO storage.buckets (id, name, public)
 VALUES ('documents', 'documents', false) 
 ON CONFLICT (id) DO UPDATE SET public = false;
 
--- Enable storage RLS policies so authenticated users can upload and select
 DROP POLICY IF EXISTS "Public Access Blocked on Objects" ON storage.objects;
 DROP POLICY IF EXISTS "Authenticated Users Can Select Objects" ON storage.objects;
 DROP POLICY IF EXISTS "Authenticated Users Can Upload Documents" ON storage.objects;
+DROP POLICY IF EXISTS "Authenticated Users Can Delete Documents" ON storage.objects;
 
 CREATE POLICY "Public Access Blocked on Objects" ON storage.objects
   FOR SELECT TO public USING (false);
@@ -599,6 +600,10 @@ CREATE POLICY "Authenticated Users Can Upload Documents" ON storage.objects
     AND (metadata->>'size')::int <= 52428800
     AND (metadata->>'mimetype') = 'application/pdf'
   );
+
+CREATE POLICY "Authenticated Users Can Delete Documents" ON storage.objects 
+  FOR DELETE TO authenticated 
+  USING (bucket_id = 'documents');
 
 -- =========================================================================
 -- 7. Seed Default Data

@@ -117,17 +117,8 @@ export default function HowItWorks() {
                 background: 'var(--surface-card)',
                 border: '1px solid var(--hairline-strong)',
                 borderRadius: 'var(--rounded-lg)',
-                padding: '28px',
-                transition: 'transform 0.25s ease, border-color 0.25s ease'
+                padding: '28px'
               }}
-                onMouseEnter={e => {
-                  (e.currentTarget as HTMLDivElement).style.transform = 'translateY(-2px)';
-                  (e.currentTarget as HTMLDivElement).style.borderColor = 'rgba(255, 255, 255, 0.12)';
-                }}
-                onMouseLeave={e => {
-                  (e.currentTarget as HTMLDivElement).style.transform = 'translateY(0)';
-                  (e.currentTarget as HTMLDivElement).style.borderColor = '';
-                }}
               >
                 <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '10px' }}>
                   <span style={{

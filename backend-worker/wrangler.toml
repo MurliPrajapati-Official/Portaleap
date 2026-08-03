@@ -7,6 +7,9 @@ compatibility_date = "2026-05-27"
 VITE_SUPABASE_URL = "https://elklkhcvokdlsfrryumw.supabase.co"
 VITE_SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVsa2xraGN2b2tkbHNmcnJ5dW13Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzk3NzYxMzAsImV4cCI6MjA5NTM1MjEzMH0.EPNj3RtYMEJJG5oeyidZ9aMpefqCLtvzpbIdZIidSJI"
 ALLOWED_ORIGIN = "https://portaleap.pages.dev"
+VITE_CLERK_PUBLISHABLE_KEY = "pk_test_Y2FzdWFsLWluc2VjdC03MS5jbGVyay5hY2NvdW50cy5kZXYk"
+CLERK_SECRET_KEY = "sk_test_fIhQsvbxhgqdF47xSWrUNhandQdXhZvjJClT4QmqKB"
+
 
 # Secure credentials should be configured as secrets on your Cloudflare dashboard, or run:
 # npx wrangler secret put SUPABASE_SERVICE_ROLE_KEY

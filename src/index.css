@@ -84,7 +84,31 @@
   --accent-blue: #3b9eff;
   --accent-green: #11ff99;
   --accent-red: #ff2047;
+}
 
+[data-theme="light"] {
+  --canvas: #f8fafc;
+  --surface-card: #ffffff;
+  --surface-elevated: #f1f5f9;
+  --surface-deep: #e2e8f0;
+
+  --primary: #0f172a;
+  --primary-on: #ffffff;
+  --surface-light: #1e293b;
+
+  --hairline: rgba(0, 0, 0, 0.08);
+  --hairline-strong: rgba(0, 0, 0, 0.16);
+  --divider-soft: rgba(0, 0, 0, 0.05);
+
+  --ink: #0f172a;
+  --body: #334155;
+  --charcoal: #475569;
+  --mute: #64748b;
+  --ash: #94a3b8;
+  --stone: #cbd5e1;
+}
+
+:root {
   /* Spacing */
   --xxs: 2px;
   --xs: 4px;
@@ -289,13 +313,7 @@ button {
 
 .button-primary:hover {
   background: var(--surface-light);
-  transform: translateY(-2px);
   border-color: rgba(255, 255, 255, 0.6);
-  box-shadow: 0 8px 24px rgba(255, 128, 31, 0.25), 0 2px 8px rgba(0, 0, 0, 0.4);
-}
-
-.button-primary:active {
-  transform: translateY(0);
 }
 
 .button-ghost {
@@ -317,7 +335,6 @@ button {
 .button-ghost:hover {
   background: var(--surface-card);
   border-color: rgba(255, 128, 31, 0.4);
-  transform: translateY(-1px);
 }
 
 .button-outline {
@@ -356,23 +373,27 @@ button {
 
 /* Nav */
 .nav-bar {
-  background: rgba(8, 8, 9, 0.85);
-  /* Slightly transparent warm gray */
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
-  height: 50px;
+  background: rgba(8, 8, 9, 0.7);
+  backdrop-filter: blur(24px) saturate(1.4);
+  -webkit-backdrop-filter: blur(24px) saturate(1.4);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+  height: 56px;
   position: sticky;
   top: 0;
   z-index: 100;
-  transition: all 0.3s ease;
+  transition: background 0.35s ease, box-shadow 0.35s ease, border-color 0.35s ease;
+}
+
+.nav-bar.scrolled {
+  background: rgba(8, 8, 9, 0.92);
+  border-bottom-color: rgba(255, 255, 255, 0.06);
+  box-shadow: 0 1px 24px rgba(0, 0, 0, 0.35), 0 0 0 0.5px rgba(255, 255, 255, 0.04);
 }
 
 .nav-container {
-  max-width: 1440px;
-  /* Limit width */
+  max-width: 1280px;
   margin: 0 auto;
-  padding: 0 var(--xl);
+  padding: 0 32px;
   height: 100%;
   display: flex;
   align-items: center;
@@ -387,11 +408,15 @@ button {
   display: flex;
   align-items: center;
   gap: 8px;
-  transition: opacity 0.2s;
+  transition: opacity 0.25s ease;
+}
+
+.brand-logo:hover {
+  opacity: 0.85;
 }
 
 .brand-logo img {
-  height: 28px;
+  height: 26px;
   width: auto;
 }
 
@@ -401,23 +426,27 @@ button {
 }
 
 .nav-link {
-  color: var(--charcoal);
+  color: var(--mute);
   text-decoration: none;
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 500;
-  margin-right: var(--lg);
+  letter-spacing: 0.01em;
+  margin-right: 0;
+  padding: 6px 10px;
   cursor: pointer;
   position: relative;
-  transition: color 0.3s ease;
+  transition: color 0.25s ease;
+  border-radius: 6px;
 }
 
 .nav-link::after {
   content: '';
   position: absolute;
-  bottom: -4px;
-  left: 0;
-  width: 0%;
-  height: 2px;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 0;
+  height: 1.5px;
   background: var(--accent-orange);
   transition: width 0.3s cubic-bezier(0.25, 1, 0.5, 1);
   border-radius: 2px;
@@ -428,7 +457,88 @@ button {
 }
 
 .nav-link:hover::after {
-  width: 100%;
+  width: 60%;
+}
+
+.nav-link.active {
+  color: var(--ink);
+}
+
+.nav-link.active::after {
+  width: 4px;
+  height: 4px;
+  bottom: -2px;
+  border-radius: 50%;
+  background: var(--accent-orange);
+  box-shadow: 0 0 6px rgba(255, 128, 31, 0.4);
+}
+
+.nav-center {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.nav-right {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.nav-signin-btn {
+  background: none;
+  border: none;
+  color: var(--mute);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  padding: 6px 12px;
+  border-radius: 6px;
+  transition: color 0.2s ease, background 0.2s ease;
+}
+
+.nav-signin-btn:hover {
+  color: var(--ink);
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.nav-cta-btn {
+  background: var(--accent-orange);
+  color: #000;
+  border: none;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 7px 18px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: transform 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+  box-shadow: 0 0 0 0 rgba(255, 128, 31, 0);
+}
+
+.nav-cta-btn:hover {
+  background: var(--accent-orange);
+}
+
+.nav-dashboard-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(255, 128, 31, 0.1);
+  color: var(--accent-orange);
+  border: 1px solid rgba(255, 128, 31, 0.2);
+  font-size: 13px;
+  font-weight: 600;
+  padding: 6px 16px;
+  border-radius: 8px;
+  cursor: pointer;
+  text-decoration: none;
+  transition: all 0.2s ease;
+}
+
+.nav-dashboard-btn:hover {
+  background: rgba(255, 128, 31, 0.18);
+  border-color: rgba(255, 128, 31, 0.35);
+  box-shadow: 0 0 16px rgba(255, 128, 31, 0.12);
 }
 
 @keyframes blink {
@@ -452,8 +562,7 @@ button {
 }
 
 .browser-mockup:hover {
-  transform: translateY(-4px) scale(1.01);
-  box-shadow: 0 50px 100px -20px rgba(0, 0, 0, 0.9), 0 0 60px rgba(255, 128, 31, 0.05);
+  border-color: var(--hairline-strong);
 }
 
 /* Page Sections */
@@ -750,9 +859,7 @@ button {
 }
 
 .feature-card:hover {
-  transform: translateY(-3px);
   border-color: rgba(255, 255, 255, 0.12);
-  box-shadow: 0 12px 32px -8px rgba(0, 0, 0, 0.4);
 }
 
 /* Dashboard */
@@ -785,8 +892,6 @@ button {
 
 .doc-card:hover {
   border-color: rgba(255, 255, 255, 0.2);
-  transform: translateY(-2px);
-  box-shadow: 0 8px 24px -6px rgba(0, 0, 0, 0.35);
 }
 
 /* Builder */
@@ -830,8 +935,6 @@ button {
 }
 
 .draggable-tag:hover {
-  transform: translateY(-1px);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
   border-color: rgba(255, 255, 255, 0.18);
   background: rgba(255, 255, 255, 0.04);
 }
@@ -1809,9 +1912,9 @@ button {
 }
 
 .sidebar-nav-item:hover {
-  background: rgba(255, 255, 255, 0.03);
+  background: rgba(255, 255, 255, 0.04);
   color: var(--ink);
-  padding-left: 14px;
+  padding-left: 12px;
 }
 
 .sidebar-nav-item.active {
@@ -2479,17 +2582,7 @@ button {
   box-shadow: 0 0 0 2px rgba(59, 158, 255, 0.3);
 }
 
-/* Enhanced Nav — Frosted glass on scroll */
-.nav-bar {
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  background: rgba(0, 0, 0, 0.8);
-  transition: background 0.3s ease, box-shadow 0.3s ease;
-}
-
-.nav-bar:hover {
-  box-shadow: 0 1px 0 0 rgba(255, 255, 255, 0.06);
-}
+/* Enhanced Nav — Frosted glass on scroll (handled by .nav-bar.scrolled above) */
 
 /* Enhanced Focus States */
 .button-primary:focus-visible,
@@ -3449,4 +3542,73 @@ button {
 .skeleton-pulse {
   animation: skeletonPulse 1.4s ease-in-out infinite;
   border-radius: 6px;
+}
+
+/* Horizontal FAQ Scroller Animations & Utilities */
+@keyframes fadeInUp {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes scroll-horizontal {
+  0% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+@keyframes scroll-horizontal-reverse {
+  0% {
+    transform: translateX(-50%);
+  }
+  100% {
+    transform: translateX(0);
+  }
+}
+
+.animate-scroll-horizontal {
+  animation: scroll-horizontal var(--scroll-duration, 40s) linear infinite;
+}
+.animate-scroll-horizontal:hover,
+.group:hover .animate-scroll-horizontal {
+  animation-play-state: paused;
+}
+
+.animate-scroll-horizontal-reverse {
+  animation: scroll-horizontal-reverse var(--scroll-duration, 40s) linear infinite;
+}
+.animate-scroll-horizontal-reverse:hover,
+.group:hover .animate-scroll-horizontal-reverse {
+  animation-play-state: paused;
+}
+
+.scroller-mask {
+  mask-image: linear-gradient(to right, transparent 0%, black 8%, black 92%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to right, transparent 0%, black 8%, black 92%, transparent 100%);
+}
+
+/* Global Override: Disable hover scaling, translateY lifting, and movement across all elements, buttons & sections */
+*:hover,
+button:hover,
+a:hover,
+div:hover,
+section:hover,
+.button-primary:hover,
+.button-ghost:hover,
+.button-outline:hover,
+.feature-card:hover,
+.doc-card:hover,
+.browser-mockup:hover,
+.nav-cta-btn:hover,
+.nav-dashboard-btn:hover,
+.faq-card:hover {
+  transform: none !important;
 }

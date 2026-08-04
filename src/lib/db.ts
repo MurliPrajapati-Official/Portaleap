@@ -141,13 +141,24 @@ class SupabaseDatabase {
   }
 
   async getAuthToken(): Promise<string | null> {
-    if (!supabase) {
-      const user = await this.getUser();
-      return user ? `mock_token:${user.email}` : null;
+    if (typeof window !== 'undefined' && (window as any).Clerk?.session) {
+      try {
+        const clerkToken = await (window as any).Clerk.session.getToken();
+        if (clerkToken) return clerkToken;
+      } catch (e) {
+        console.warn('[Clerk Token Retrieval Error]', e);
+      }
     }
-    const { data: { session } } = await supabase.auth.getSession();
-    return session?.access_token || null;
+
+    if (supabase) {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (session?.access_token) return session.access_token;
+    }
+
+    const user = await this.getUser();
+    return user ? `mock_token:${user.email}` : null;
   }
+
 
 
   async fetchBackend(url: string, options: RequestInit = {}) {

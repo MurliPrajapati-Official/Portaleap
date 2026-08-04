@@ -14,9 +14,8 @@ export type Bindings = {
   RAZORPAY_KEY_SECRET?: string;
   RAZORPAY_WEBHOOK_SECRET?: string;
   CLERK_SECRET_KEY?: string;
-  VITE_CLERK_PUBLISHABLE_KEY?: string;
+  NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY?: string;
 };
-
 
 export type UserContext = {
   id: string;

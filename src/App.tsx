@@ -163,8 +163,35 @@ function Layout({ children }: { children: React.ReactNode }) {
   const [authMessage, setAuthMessage] = useState<string | null>(null);
   const [isInitializing, setIsInitializing] = useState(true);
 
+  const clerk = useClerk();
+  const { user: clerkUser, isSignedIn: isClerkSignedIn } = useUser();
+  const effectiveLoggedIn = isLoggedIn || !!isClerkSignedIn;
+  const effectiveUserEmail = clerkUser?.primaryEmailAddress?.emailAddress || userEmail || null;
+
   const navigate = useNavigate();
   const location = useLocation();
+
+  const openSignInModal = () => {
+    if (clerk && typeof clerk.openSignIn === 'function') {
+      clerk.openSignIn();
+    } else {
+      setAuthMode('signin');
+      setAuthError(null);
+      setAuthMessage(null);
+      setShowAuthModal(true);
+    }
+  };
+
+  const openSignUpModal = () => {
+    if (clerk && typeof clerk.openSignUp === 'function') {
+      clerk.openSignUp();
+    } else {
+      setAuthMode('signup');
+      setAuthError(null);
+      setAuthMessage(null);
+      setShowAuthModal(true);
+    }
+  };
 
   useEffect(() => {
     const updateActivePlan = async () => {
@@ -238,7 +265,7 @@ function Layout({ children }: { children: React.ReactNode }) {
       }
     };
     updateActivePlan();
-  }, [isLoggedIn, userEmail]);
+  }, [effectiveLoggedIn, effectiveUserEmail]);
 
   useEffect(() => {
     // Clean up any stale ban/unauthorized flags to ensure the owner can access their account.
@@ -345,9 +372,14 @@ function Layout({ children }: { children: React.ReactNode }) {
   }, [location.pathname]);
 
   const handleLogout = async () => {
+    if (clerk && typeof clerk.signOut === 'function') {
+      await clerk.signOut();
+    }
     if (supabase) {
       await supabase.auth.signOut();
     }
+    setIsLoggedIn(false);
+    setUserEmail(null);
     navigate('/');
   };
 
@@ -384,15 +416,14 @@ function Layout({ children }: { children: React.ReactNode }) {
         if (error) throw error;
         setAuthMessage('Password reset link sent! Please check your email inbox.');
       } else if (authMode === 'signup') {
-        // Strict Password Validation
         const minLength = 8;
         const hasUpper = /[A-Z]/.test(password);
         const hasLower = /[a-z]/.test(password);
         const hasNumber = /[0-9]/.test(password);
-        const hasSpecial = /[!@#$%^&*(),.?":{}|<>]/.test(password);
+        const hasSpecial = /[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]/.test(password);
 
         if (password.length < minLength) {
-          setAuthError('Password must be at least 8 characters long.');
+          setAuthError(`Password must be at least ${minLength} characters long.`);
           setAuthLoading(false);
           return;
         }
@@ -411,9 +442,7 @@ function Layout({ children }: { children: React.ReactNode }) {
           setAuthLoading(false);
           return;
         }
-      }
 
-      if (authMode === 'signup') {
         const { data, error } = await supabase.auth.signUp({
           email,
           password,
@@ -484,7 +513,7 @@ function Layout({ children }: { children: React.ReactNode }) {
     );
   }
 
-  if (isSigningRoute || isViewerRoute || (isProtectedRoute && isLoggedIn)) {
+  if (isSigningRoute || isViewerRoute || (isProtectedRoute && effectiveLoggedIn)) {
     return <main id="app-container" style={{ minHeight: '100vh', background: 'var(--bg)' }}>{children}</main>;
   }
 
@@ -494,20 +523,10 @@ function Layout({ children }: { children: React.ReactNode }) {
   return (
     <>
       <NavBar
-        isLoggedIn={isLoggedIn}
+        isLoggedIn={effectiveLoggedIn}
         location={location}
-        onSignIn={() => {
-          setAuthMode('signin');
-          setAuthError(null);
-          setAuthMessage(null);
-          setShowAuthModal(true);
-        }}
-        onSignUp={() => {
-          setAuthMode('signup');
-          setAuthError(null);
-          setAuthMessage(null);
-          setShowAuthModal(true);
-        }}
+        onSignIn={openSignInModal}
+        onSignUp={openSignUpModal}
         mobileMenuOpen={mobileMenuOpen}
         setMobileMenuOpen={setMobileMenuOpen}
       />
@@ -531,7 +550,7 @@ function Layout({ children }: { children: React.ReactNode }) {
           <Link to="/features" onClick={closeMobileMenu}><Layers size={16} /> Features</Link>
           <Link to="/how-it-works" onClick={closeMobileMenu}><Sparkles size={16} /> How it Works</Link>
           <Link to="/#pricing" onClick={closeMobileMenu}><CreditCard size={16} /> Pricing</Link>
-          {isLoggedIn && (
+          {effectiveLoggedIn && (
             <Link to="/dashboard" onClick={closeMobileMenu}><LayoutDashboard size={16} /> Dashboard</Link>
           )}
 
@@ -554,7 +573,7 @@ function Layout({ children }: { children: React.ReactNode }) {
         </div>
 
         <div className="mobile-drawer-footer">
-          {isLoggedIn ? (
+          {effectiveLoggedIn ? (
             <>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
                 <span className="caption font-medium" style={{
@@ -566,21 +585,21 @@ function Layout({ children }: { children: React.ReactNode }) {
                   {activePlan} Tier
                 </span>
               </div>
-              <p className="caption mute" style={{ wordBreak: 'break-all', marginBottom: '8px' }}>{userEmail}</p>
+              <p className="caption mute" style={{ wordBreak: 'break-all', marginBottom: '8px' }}>{effectiveUserEmail}</p>
               <button className="button-ghost w-full" onClick={() => { handleLogout(); closeMobileMenu(); }} style={{ height: '38px', fontSize: '13px' }}>Log out</button>
             </>
           ) : (
             <>
               <button
                 className="button-primary w-full"
-                onClick={() => { setAuthMode('signup'); setAuthError(null); setAuthMessage(null); setShowAuthModal(true); closeMobileMenu(); }}
+                onClick={() => { openSignUpModal(); closeMobileMenu(); }}
                 style={{ height: '40px' }}
               >
                 Get Started
               </button>
               <button
                 className="button-ghost w-full"
-                onClick={() => { setAuthMode('signin'); setAuthError(null); setAuthMessage(null); setShowAuthModal(true); closeMobileMenu(); }}
+                onClick={() => { openSignInModal(); closeMobileMenu(); }}
                 style={{ height: '40px' }}
               >
                 Sign In
@@ -591,7 +610,7 @@ function Layout({ children }: { children: React.ReactNode }) {
       </div>
 
       <main id="app-container">
-        {isProtectedRoute && !isLoggedIn ? (
+        {isProtectedRoute && !effectiveLoggedIn ? (
           <div className="page-section active" style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '60vh', padding: '40px var(--xl)', position: 'relative' }}>
             <div className="glow-red" style={{ top: '10%' }}></div>
             <div className="modal-card" style={{ maxWidth: '440px', padding: '36px', textAlign: 'center', zIndex: 2, background: 'rgba(10, 10, 12, 0.8)', backdropFilter: 'blur(20px)', boxShadow: '0 20px 40px rgba(0,0,0,0.5)' }}>
@@ -605,24 +624,14 @@ function Layout({ children }: { children: React.ReactNode }) {
               <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
                 <button
                   className="button-primary w-full"
-                  onClick={() => {
-                    setAuthMode('signin');
-                    setAuthError(null);
-                    setAuthMessage(null);
-                    setShowAuthModal(true);
-                  }}
+                  onClick={openSignInModal}
                   style={{ height: '42px' }}
                 >
                   Sign In to Dashboard
                 </button>
                 <button
                   className="button-ghost w-full"
-                  onClick={() => {
-                    setAuthMode('signup');
-                    setAuthError(null);
-                    setAuthMessage(null);
-                    setShowAuthModal(true);
-                  }}
+                  onClick={openSignUpModal}
                   style={{ height: '42px' }}
                 >
                   Create New Account

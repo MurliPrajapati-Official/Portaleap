@@ -2,6 +2,8 @@ import { Hono } from 'hono';
 import { S3Client, PutObjectCommand, GetObjectCommand } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { createClient } from '@supabase/supabase-js';
+import { verifyToken } from '@clerk/backend';
+
 import { Bindings, Variables } from '../../app/bindings';
 import { authMiddleware } from '../../middleware/auth';
 import { workerRateLimiter } from '../../middleware/rateLimit';
@@ -114,105 +116,127 @@ documentRoutes.get('/documents/signed-url', workerRateLimiter(), async (c) => {
   const supabaseUrl = c.env.VITE_SUPABASE_URL;
   const supabaseServiceKey = c.env.SUPABASE_SERVICE_ROLE_KEY;
 
-  if (supabaseUrl && supabaseServiceKey) {
-    const supabase = createClient(supabaseUrl, supabaseServiceKey);
-    let isAuthorized = false;
+  if (!supabaseUrl || !supabaseServiceKey) {
+    return sendError(c, 'Authentication service unavailable', 500);
+  }
 
-    if (authHeader && authHeader.startsWith('Bearer ')) {
-      const token = authHeader.split(' ')[1];
+  const supabase = createClient(supabaseUrl, supabaseServiceKey);
+  let isAuthorized = false;
+
+  // 1. Authenticated User authorization check
+  if (authHeader && authHeader.startsWith('Bearer ')) {
+    const token = authHeader.split(' ')[1];
+    let userEmail: string | undefined;
+    let userId: string | undefined;
+
+    // Check Clerk JWT
+    if (c.env.CLERK_SECRET_KEY) {
+      try {
+        const verified = await verifyToken(token, { secretKey: c.env.CLERK_SECRET_KEY });
+        if (verified && verified.sub) {
+          userId = verified.sub;
+          userEmail = (verified as any).email;
+        }
+      } catch (err) {}
+    }
+
+    // Check Supabase JWT fallback if Clerk didn't match
+    if (!userId) {
       try {
         const { data: { user }, error } = await supabase.auth.getUser(token);
         if (user && !error) {
-          const { data: doc } = await supabase
-            .from('documents')
-            .select('id, owner_id, workspace_id')
-            .ilike('file_url', `%${filePath}`)
+          userId = user.id;
+          userEmail = user.email;
+        }
+      } catch (err) {}
+    }
+
+    if (userId) {
+      const { data: doc } = await supabase
+        .from('documents')
+        .select('id, owner_id, workspace_id')
+        .ilike('file_url', `%${filePath}`)
+        .maybeSingle();
+
+      if (doc) {
+        if (doc.owner_id === userId) {
+          isAuthorized = true;
+        } else if (doc.workspace_id && userEmail) {
+          const { data: member } = await supabase
+            .from('workspace_members')
+            .select('id')
+            .eq('workspace_id', doc.workspace_id)
+            .eq('email', userEmail)
+            .eq('status', 'Active')
             .maybeSingle();
-
-          if (doc) {
-            if (doc.owner_id === user.id) {
-              isAuthorized = true;
-            } else if (doc.workspace_id) {
-              const { data: member } = await supabase
-                .from('workspace_members')
-                .select('id')
-                .eq('workspace_id', doc.workspace_id)
-                .eq('email', user.email)
-                .eq('status', 'Active')
-                .maybeSingle();
-              if (member) isAuthorized = true;
-            }
-          } else {
-            isAuthorized = true;
-          }
+          if (member) isAuthorized = true;
         }
-      } catch (err) {
-        console.error('[Worker Signed URL Auth error]', err);
       }
-    }
-
-    if (!isAuthorized && recipientToken) {
-      try {
-        const { data: recipient } = await supabase
-          .from('recipients')
-          .select('document_id')
-          .eq('token', recipientToken)
-          .maybeSingle();
-
-        if (recipient) {
-          const { data: doc } = await supabase
-            .from('documents')
-            .select('id, file_url')
-            .eq('id', recipient.document_id)
-            .maybeSingle();
-          
-          if (doc && doc.file_url && (doc.file_url.includes(filePath) || decodeURIComponent(doc.file_url).includes(decodeURIComponent(filePath)))) {
-            isAuthorized = true;
-          }
-        }
-      } catch (err) {
-        console.error('[Worker Signed URL Recipient check error]', err);
-      }
-    }
-
-    if (!isAuthorized) {
-      return sendError(c, 'Unauthorized: Invalid credentials or access token for this file.', 401);
-    }
-
-    try {
-      if (c.env.R2_ACCOUNT_ID && c.env.R2_ACCESS_KEY_ID && c.env.R2_SECRET_ACCESS_KEY && c.env.R2_BUCKET_NAME) {
-        const s3Client = new S3Client({
-          region: 'auto',
-          endpoint: `https://${c.env.R2_ACCOUNT_ID}.r2.cloudflarestorage.com`,
-          credentials: {
-            accessKeyId: c.env.R2_ACCESS_KEY_ID,
-            secretAccessKey: c.env.R2_SECRET_ACCESS_KEY,
-          },
-        });
-
-        const command = new GetObjectCommand({
-          Bucket: c.env.R2_BUCKET_NAME,
-          Key: filePath,
-        });
-
-        const signedUrl = await getSignedUrl(s3Client, command, { expiresIn: 3600 });
-        return sendSuccess(c, { signedUrl: signedUrl });
-      } else {
-        const { data, error } = await supabase.storage.from('documents').createSignedUrl(filePath, 3600);
-        if (error) {
-          console.error('[Worker Supabase Signed URL Error]', error);
-          return sendError(c, 'Failed to generate secure URL.', 500);
-        }
-        return sendSuccess(c, { signedUrl: data.signedUrl });
-      }
-    } catch (err: any) {
-      console.error('[Worker Signed URL Caught Error]', err);
-      return sendError(c, 'Signed URL retrieval failed.', 500);
     }
   }
 
-  return sendSuccess(c, { signedUrl: filePath });
+  // 2. Recipient token authorization check
+  if (!isAuthorized && recipientToken) {
+    try {
+      const { data: recipient } = await supabase
+        .from('recipients')
+        .select('document_id')
+        .eq('token', recipientToken)
+        .maybeSingle();
+
+      if (recipient) {
+        const { data: doc } = await supabase
+          .from('documents')
+          .select('id, file_url')
+          .eq('id', recipient.document_id)
+          .maybeSingle();
+        
+        if (doc && doc.file_url && (doc.file_url.includes(filePath) || decodeURIComponent(doc.file_url).includes(decodeURIComponent(filePath)))) {
+          isAuthorized = true;
+        }
+      }
+    } catch (err) {
+      console.error('[Worker Signed URL Recipient check error]', err);
+    }
+  }
+
+  // Fail closed if unauthorized
+  if (!isAuthorized) {
+    return sendError(c, 'Unauthorized: Invalid credentials or access token for this file.', 401);
+  }
+
+  try {
+    if (c.env.R2_ACCOUNT_ID && c.env.R2_ACCESS_KEY_ID && c.env.R2_SECRET_ACCESS_KEY && c.env.R2_BUCKET_NAME) {
+      const s3Client = new S3Client({
+        region: 'auto',
+        endpoint: `https://${c.env.R2_ACCOUNT_ID}.r2.cloudflarestorage.com`,
+        credentials: {
+          accessKeyId: c.env.R2_ACCESS_KEY_ID,
+          secretAccessKey: c.env.R2_SECRET_ACCESS_KEY,
+        },
+      });
+
+      const command = new GetObjectCommand({
+        Bucket: c.env.R2_BUCKET_NAME,
+        Key: filePath,
+      });
+
+      const signedUrl = await getSignedUrl(s3Client, command, { expiresIn: 3600 });
+      return sendSuccess(c, { signedUrl: signedUrl });
+    } else {
+      const { data, error } = await supabase.storage.from('documents').createSignedUrl(filePath, 3600);
+      if (error) {
+        console.error('[Worker Supabase Signed URL Error]', error);
+        return sendError(c, 'Failed to generate secure URL.', 500);
+      }
+      return sendSuccess(c, { signedUrl: data.signedUrl });
+    }
+  } catch (err: any) {
+    console.error('[Worker Signed URL Caught Error]', err);
+    return sendError(c, 'Signed URL retrieval failed.', 500);
+  }
 });
+
 
 // GET /api/documents - List workspace documents
 documentRoutes.get('/documents', workerRateLimiter(), authMiddleware, async (c) => {

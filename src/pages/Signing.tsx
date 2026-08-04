@@ -246,12 +246,21 @@ export default function Signing() {
       // Verify updated document status to send notifications
       const updatedDoc = await db.getDocument(document.id);
       if (updatedDoc && updatedDoc.status === 'Signed') {
-        // Trigger Resend transactional email notification to the owner
-        const ownerEmail = OWNER_EMAIL;
+        const ws = await db.getActiveWorkspace();
+        let ownerEmail = OWNER_EMAIL;
+        if (ws?.id) {
+          try {
+            const members = await db.getWorkspaceMembers(ws.id);
+            const ownerMember = members.find((m: any) => m.role === 'Owner');
+            if (ownerMember?.email) ownerEmail = ownerMember.email;
+          } catch (e) {}
+        }
         const baseUrl = window.location.origin;
         const viewUrl = `${baseUrl}/view/${document.id}`;
-        emailService.sendDocumentSignedEmail(ownerEmail, document.title, viewUrl);
+        await emailService.sendDocumentSignedEmail(ownerEmail, document.title, viewUrl);
       }
+
+
 
       // Transition to gorgeous success lead-generation screen
       setIsSubmitted(true);

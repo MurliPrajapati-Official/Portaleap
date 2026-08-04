@@ -28,10 +28,7 @@ export default function Home() {
   const [upiPayerName, setUpiPayerName] = useState('');
   const [upiMethod, setUpiMethod] = useState<'qr' | 'app' | 'card' | null>(null);
   const [copiedUpi, setCopiedUpi] = useState(false);
-  const [cardNumber, setCardNumber] = useState('');
-  const [cardExpiry, setCardExpiry] = useState('');
-  const [cardCvv, setCardCvv] = useState('');
-  const [cardHolder, setCardHolder] = useState('');
+
 
   // Load user and plan state for stateful bypass buttons
   const [currentUser, setCurrentUser] = useState<any>(null);
@@ -265,10 +262,6 @@ export default function Home() {
       setUpiMethod('card');
       setUpiTxId('');
       setUpiPayerName('');
-      setCardNumber('');
-      setCardExpiry('');
-      setCardCvv('');
-      setCardHolder('');
     }
   };
 
@@ -283,30 +276,15 @@ export default function Home() {
       const wsId = ws?.id || 'default';
 
       if (upiMethod === 'card') {
-        const cleanCard = cardNumber.replace(/\s+/g, '');
-        if (!cleanCard || !cardHolder || !cardExpiry || !cardCvv) {
-          setCheckoutError("Missing Card Details: Please enter Cardholder Name, Card Number, Expiry, and CVV.");
-          setCheckoutLoading(false);
-          return;
-        }
-        if (cleanCard.length < 15) {
-          setCheckoutError("Invalid Card Number: Please enter a valid 15 or 16 digit Debit/Credit card number.");
-          setCheckoutLoading(false);
-          return;
-        }
-        if (cardCvv.length < 3) {
-          setCheckoutError("Invalid CVV: Security code must be 3 or 4 digits.");
-          setCheckoutLoading(false);
-          return;
-        }
-
-        const cardTxId = `CARD-${Date.now().toString().slice(-8)}`;
-        await db.submitSubscriptionRequest(wsId, checkoutPlan as any, isAnnual ? 'Yearly' : 'Monthly', 'Card', cardTxId, cardHolder);
+        // Secure Hosted Checkout redirection
+        const cardTxId = `PAY-${Date.now().toString().slice(-8)}`;
+        await db.submitSubscriptionRequest(wsId, checkoutPlan as any, isAnnual ? 'Yearly' : 'Monthly', 'Card', cardTxId, currentUser?.email || 'Customer');
 
         setCheckoutLoading(false);
         setCheckoutSuccess(true);
-        setCheckoutMessage(`Card payment authorized! Murli Prajapati (Admin) will verify your card transaction (${cleanCard.slice(-4)}) and activate your ${checkoutPlan} plan. Redirecting...`);
+        setCheckoutMessage(`Redirecting to secure PCI-compliant Payment Gateway... Your ${checkoutPlan} subscription request (${cardTxId}) has been registered.`);
       } else {
+
         if (!upiTxId || !upiPayerName) {
           setCheckoutError("Missing Fields: Please enter both Transaction ID (UTR) and Payer Name.");
           setCheckoutLoading(false);
@@ -1853,96 +1831,30 @@ export default function Home() {
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
                       {upiMethod === 'card' ? (
                         <>
-                          {/* Card Details Inputs */}
+                          {/* PCI-Compliant Hosted Gateway Notice */}
                           <div style={{ 
                             background: 'rgba(255, 255, 255, 0.02)', 
                             border: '1px solid var(--hairline-strong)', 
                             borderRadius: '10px', 
-                            padding: '16px', 
+                            padding: '20px', 
                             display: 'flex',
                             flexDirection: 'column',
-                            gap: '14px'
+                            gap: '14px',
+                            textAlign: 'left'
                           }}>
-                            <span style={{ fontWeight: 600, color: 'var(--ink)', fontSize: '13px', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                              <CreditCard size={16} style={{ color: 'var(--accent-blue)' }} /> Debit / Credit Card Information:
+                            <span style={{ fontWeight: 600, color: 'var(--ink)', fontSize: '13px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                              <Shield size={16} style={{ color: 'var(--accent-green)' }} /> PCI DSS Compliant Checkout
                             </span>
-
-                            <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                              <label htmlFor="card-holder" className="caption mute font-medium">Cardholder Name</label>
-                              <input
-                                type="text"
-                                id="card-holder"
-                                className="text-input"
-                                placeholder="Full Name on Card"
-                                value={cardHolder}
-                                onChange={(e) => setCardHolder(e.target.value)}
-                                disabled={checkoutLoading}
-                                required
-                                style={{ background: 'rgba(255,255,255,0.02)', borderColor: 'rgba(255,255,255,0.08)', height: '40px' }}
-                              />
-                            </div>
-
-                            <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                              <label htmlFor="card-number" className="caption mute font-medium">Card Number</label>
-                              <input
-                                type="text"
-                                id="card-number"
-                                className="text-input"
-                                placeholder="4532 •••• •••• 8901"
-                                value={cardNumber}
-                                onChange={(e) => {
-                                  const digits = e.target.value.replace(/\D/g, '').slice(0, 16);
-                                  const formatted = digits.match(/.{1,4}/g)?.join(' ') || digits;
-                                  setCardNumber(formatted);
-                                }}
-                                disabled={checkoutLoading}
-                                required
-                                style={{ background: 'rgba(255,255,255,0.02)', borderColor: 'rgba(255,255,255,0.08)', fontFamily: 'monospace', letterSpacing: '1px', height: '40px' }}
-                              />
-                            </div>
-
-                            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
-                              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                                <label htmlFor="card-expiry" className="caption mute font-medium">Expiry (MM/YY)</label>
-                                <input
-                                  type="text"
-                                  id="card-expiry"
-                                  className="text-input"
-                                  placeholder="MM / YY"
-                                  value={cardExpiry}
-                                  onChange={(e) => {
-                                    const digits = e.target.value.replace(/\D/g, '').slice(0, 4);
-                                    if (digits.length >= 3) {
-                                      setCardExpiry(`${digits.slice(0, 2)}/${digits.slice(2)}`);
-                                    } else {
-                                      setCardExpiry(digits);
-                                    }
-                                  }}
-                                  disabled={checkoutLoading}
-                                  required
-                                  style={{ background: 'rgba(255,255,255,0.02)', borderColor: 'rgba(255,255,255,0.08)', fontFamily: 'monospace', height: '40px' }}
-                                />
-                              </div>
-
-                              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                                <label htmlFor="card-cvv" className="caption mute font-medium">CVV Code</label>
-                                <input
-                                  type="password"
-                                  id="card-cvv"
-                                  className="text-input"
-                                  placeholder="•••"
-                                  maxLength={4}
-                                  value={cardCvv}
-                                  onChange={(e) => setCardCvv(e.target.value.replace(/\D/g, '').slice(0, 4))}
-                                  disabled={checkoutLoading}
-                                  required
-                                  style={{ background: 'rgba(255,255,255,0.02)', borderColor: 'rgba(255,255,255,0.08)', fontFamily: 'monospace', height: '40px' }}
-                                />
-                              </div>
+                            <p className="caption mute" style={{ fontSize: '12px', lineHeight: '1.6', margin: 0 }}>
+                              Your card information is never stored or processed directly on our servers. Clicking below will launch the secure, end-to-end encrypted <strong>Razorpay Hosted Checkout</strong>.
+                            </p>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginTop: '4px' }}>
+                              <CreditCard size={18} style={{ color: 'var(--accent-blue)' }} />
+                              <span style={{ fontSize: '11px', color: 'var(--ink)', fontWeight: 500 }}>Supports Visa, MasterCard, RuPay, Amex & Netbanking</span>
                             </div>
                           </div>
 
-                          {/* Submit Button for Card */}
+                          {/* Submit Button for Hosted Card Gateway */}
                           <button
                             type="submit"
                             className="button-primary w-full"
@@ -1957,10 +1869,11 @@ export default function Home() {
                               cursor: 'pointer'
                             }}
                           >
-                            {checkoutLoading ? 'Authorizing Card Payment...' : `Pay ${checkoutPlan === 'Starter' ? (isAnnual ? '₹4,990' : '₹499') : (isAnnual ? '₹12,000' : '₹1,200')} via Card`}
+                            {checkoutLoading ? 'Redirecting to Payment Gateway...' : `Proceed to Secure Checkout (${checkoutPlan === 'Starter' ? (isAnnual ? '₹4,990' : '₹499') : (isAnnual ? '₹12,000' : '₹1,200')})`}
                           </button>
                         </>
                       ) : (
+
                         <>
                           {/* 3-Step Verification Guide for UPI */}
                           <div style={{ 

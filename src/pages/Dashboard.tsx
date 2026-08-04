@@ -704,17 +704,18 @@ export default function Dashboard() {
       try {
         await db.deleteDocument(docId);
         setDocs(prev => prev.filter(d => d.id !== docId));
-        showAlert("Document deleted successfully from database.", "success");
+        showAlert("Document deleted successfully.", "success");
         const newLog = await db.addActivityLog({
-          event: `Draft document deleted from active repository`,
+          event: `Document deleted`,
           type: 'document'
         });
         setActivities(prev => [newLog, ...prev]);
       } catch (err: any) {
         console.error("Delete doc error:", err);
-        showAlert(`Could not delete document: ${err.message || "Database error"}`, "error");
+        showAlert(`Could not delete document: ${err.message || "Please try again"}`, "error");
       }
     }, "Delete Document");
+
   };
 
   const onDrop = useCallback(async (acceptedFiles: File[]) => {

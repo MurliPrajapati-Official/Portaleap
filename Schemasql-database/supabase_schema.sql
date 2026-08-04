@@ -173,6 +173,31 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER;
 
+CREATE OR REPLACE FUNCTION public.check_has_recipients(p_document_id uuid)
+RETURNS boolean AS $$
+BEGIN
+  RETURN EXISTS (
+    SELECT 1 FROM public.recipients
+    WHERE document_id = p_document_id
+  );
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+
+CREATE OR REPLACE FUNCTION public.check_can_view_document(p_document_id uuid, p_user_id uuid, p_email text)
+RETURNS boolean AS $$
+BEGIN
+  RETURN EXISTS (
+    SELECT 1 FROM public.documents
+    WHERE id = p_document_id
+    AND (
+      owner_id = p_user_id OR
+      check_workspace_write_permission(workspace_id, p_email)
+    )
+  );
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+
+
 -- =========================================================================
 -- 3. Row Level Security (RLS) Enablement
 -- =========================================================================
@@ -329,16 +354,57 @@ CREATE POLICY "Workspace members can manage documents" ON documents
     check_workspace_write_permission(workspace_id, auth.jwt() ->> 'email')
   );
 
-CREATE POLICY "Public can view Sent documents" ON documents 
+CREATE POLICY "Recipients can view assigned Sent documents" ON documents 
   FOR SELECT 
-  USING (status != 'Draft');
+  USING (
+    status != 'Draft' AND
+    check_has_recipients(id)
+  );
 
 -- Tags Policies
 CREATE POLICY "Users can manage own tags" ON tags
   FOR ALL USING (
+    check_can_view_document(document_id, auth.uid(), auth.jwt() ->> 'email')
+  );
+
+CREATE POLICY "Recipients can view tags of assigned Sent documents" ON tags 
+  FOR SELECT 
+  USING (
+    check_has_recipients(document_id)
+  );
+
+-- Recipients Policies
+CREATE POLICY "Workspace members can view recipients" ON recipients
+  FOR SELECT USING (
+    check_can_view_document(document_id, auth.uid(), auth.jwt() ->> 'email')
+  );
+
+CREATE POLICY "Workspace members can manage recipients" ON recipients
+  FOR ALL USING (
+    check_can_view_document(document_id, auth.uid(), auth.jwt() ->> 'email')
+  );
+
+
+-- Responses Policies
+CREATE POLICY "Workspace members can view responses" ON responses
+  FOR SELECT USING (
     EXISTS (
-      SELECT 1 FROM documents 
-      WHERE documents.id = tags.document_id 
+      SELECT 1 FROM tags 
+      JOIN documents ON documents.id = tags.document_id 
+      WHERE tags.id = responses.tag_id 
+      AND (
+        documents.owner_id = auth.uid() OR 
+        check_workspace_read_permission(documents.workspace_id, auth.jwt() ->> 'email')
+      )
+    )
+  );
+
+CREATE POLICY "Workspace members can manage responses" ON responses
+  FOR ALL USING (
+    EXISTS (
+      SELECT 1 FROM tags 
+      JOIN documents ON documents.id = tags.document_id 
+      WHERE tags.id = responses.tag_id 
       AND (
         documents.owner_id = auth.uid() OR 
         check_workspace_write_permission(documents.workspace_id, auth.jwt() ->> 'email')
@@ -346,98 +412,29 @@ CREATE POLICY "Users can manage own tags" ON tags
     )
   );
 
-CREATE POLICY "Public can view tags of Sent documents" ON tags 
-  FOR SELECT 
-  USING (
-    EXISTS (
-      SELECT 1 FROM documents 
-      WHERE documents.id = tags.document_id 
-      AND documents.status != 'Draft'
-    )
-  );
-
--- Recipients Policies
-CREATE POLICY "Workspace members can view recipients" ON recipients
-  FOR SELECT TO authenticated
-  USING (
-    EXISTS (
-      SELECT 1 FROM documents
-      WHERE documents.id = recipients.document_id
-      AND (
-        documents.owner_id = auth.uid() OR
-        check_workspace_membership(documents.workspace_id, auth.jwt() ->> 'email')
-      )
-    )
-  );
-
-CREATE POLICY "Workspace members can insert recipients" ON recipients
-  FOR INSERT WITH CHECK (
-    EXISTS (
-      SELECT 1 FROM documents 
-      WHERE documents.id = recipients.document_id 
-      AND (
-        documents.owner_id = auth.uid() OR
-        check_workspace_write_permission(documents.workspace_id, auth.jwt() ->> 'email')
-      )
-    )
-  );
-
-CREATE POLICY "Workspace members can update recipients" ON recipients
-  FOR UPDATE USING (
-    EXISTS (
-      SELECT 1 FROM documents 
-      WHERE documents.id = recipients.document_id 
-      AND (
-        documents.owner_id = auth.uid() OR
-        check_workspace_write_permission(documents.workspace_id, auth.jwt() ->> 'email')
-      )
-    )
-  );
-
-CREATE POLICY "Workspace members can delete recipients" ON recipients
-  FOR DELETE USING (
-    EXISTS (
-      SELECT 1 FROM documents 
-      WHERE documents.id = recipients.document_id 
-      AND (
-        documents.owner_id = auth.uid() OR
-        check_workspace_write_permission(documents.workspace_id, auth.jwt() ->> 'email')
-      )
-    )
-  );
-
--- Responses Policies
-CREATE POLICY "Workspace members can manage responses" ON responses
-  FOR ALL TO authenticated
-  USING (
-    EXISTS (
-      SELECT 1 FROM tags
-      JOIN documents ON documents.id = tags.document_id
-      WHERE tags.id = responses.tag_id
-      AND (
-        documents.owner_id = auth.uid() OR
-        check_workspace_write_permission(documents.workspace_id, auth.jwt() ->> 'email')
-      )
-    )
-  );
-
-CREATE POLICY "Public can view responses of Sent documents" ON responses 
+CREATE POLICY "Recipients can view responses for assigned Sent documents" ON responses 
   FOR SELECT 
   USING (
     EXISTS (
       SELECT 1 FROM tags 
-      JOIN documents ON documents.id = tags.document_id 
-      WHERE tags.id = responses.tag_id 
-      AND documents.status != 'Draft'
+      JOIN recipients ON recipients.document_id = tags.document_id 
+      WHERE tags.id = responses.tag_id
     )
   );
 
--- Templates Policies
-CREATE POLICY "Allow authenticated manage templates" ON templates
-  FOR ALL TO authenticated USING (true) WITH CHECK (true);
 
-CREATE POLICY "Public read templates" ON templates 
-  FOR SELECT USING (true);
+-- Templates Policies
+CREATE POLICY "Workspace members can manage templates" ON templates
+  FOR ALL TO authenticated
+  USING (
+    check_workspace_ownership(workspace_id, auth.uid()) OR
+    check_workspace_write_permission(workspace_id, auth.jwt() ->> 'email')
+  );
+
+
+CREATE POLICY "Public read default global templates" ON templates 
+  FOR SELECT USING (workspace_id IS NULL);
+
 
 -- Team Members (Legacy Roster) Policies
 CREATE POLICY "Owners can manage own roster" ON team_members
@@ -491,10 +488,11 @@ RETURNS void AS $$
 DECLARE
   v_workspace_id uuid;
   v_title text;
+  v_status text;
   v_all_filled boolean;
 BEGIN
-  -- 1. Verify token matches recipient for this document
-  SELECT workspace_id, title INTO v_workspace_id, v_title FROM documents 
+  -- 1. Verify token matches recipient for this document and check status
+  SELECT workspace_id, title, status INTO v_workspace_id, v_title, v_status FROM documents 
   WHERE id = doc_id AND EXISTS (
     SELECT 1 FROM recipients WHERE token = token_val AND document_id = doc_id
   );
@@ -503,7 +501,23 @@ BEGIN
     RAISE EXCEPTION 'Unauthorized: Invalid recipient token for this document';
   END IF;
 
-  -- 2. Insert responses safely
+  IF v_status = 'Signed' THEN
+    RAISE EXCEPTION 'Document has already been finalized and signed.';
+  END IF;
+
+  -- 2. Clear previous responses for the submitted tags on this document to prevent duplicates
+  DELETE FROM responses 
+  WHERE tag_id IN (
+    SELECT (elem->>'tag_id')::uuid 
+    FROM jsonb_array_elements(responses_input) AS elem
+  ) 
+  AND EXISTS (
+    SELECT 1 FROM tags 
+    WHERE tags.id = responses.tag_id 
+    AND tags.document_id = doc_id
+  );
+
+  -- 3. Insert fresh responses safely
   INSERT INTO responses (tag_id, value)
   SELECT (elem->>'tag_id')::uuid, elem->>'value'
   FROM jsonb_array_elements(responses_input) AS elem
@@ -513,18 +527,19 @@ BEGIN
     AND tags.document_id = doc_id
   );
 
-  -- 3. Check if all tags on this document have responses
+  -- 4. Check if all required tags on this document have responses
   SELECT NOT EXISTS (
     SELECT 1 FROM tags t
     WHERE t.document_id = doc_id
     AND t.type NOT LIKE 'whiteout'
     AND t.type NOT LIKE 'text_overlay%'
+    AND t.type NOT LIKE 'logo%'
     AND NOT EXISTS (
       SELECT 1 FROM responses r WHERE r.tag_id = t.id
     )
   ) INTO v_all_filled;
 
-  -- 4. Update status and log accordingly
+  -- 5. Update status and log accordingly
   IF v_all_filled THEN
     UPDATE documents SET status = 'Signed' WHERE id = doc_id AND status = 'Sent';
     
@@ -536,6 +551,7 @@ BEGIN
   END IF;
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER;
+
 
 -- get_recipient_by_token: runs as database creator to resolve recipients securely with 0 RLS table-scan exposure
 CREATE OR REPLACE FUNCTION get_recipient_by_token(token_val text)
@@ -590,8 +606,19 @@ DROP POLICY IF EXISTS "Authenticated Users Can Delete Documents" ON storage.obje
 CREATE POLICY "Public Access Blocked on Objects" ON storage.objects
   FOR SELECT TO public USING (false);
 
-CREATE POLICY "Authenticated Users Can Select Objects" ON storage.objects
-  FOR SELECT TO authenticated USING (bucket_id = 'documents');
+CREATE POLICY "Workspace Members Can Select Bucket Objects" ON storage.objects
+  FOR SELECT TO authenticated 
+  USING (
+    bucket_id = 'documents' 
+    AND (
+      (storage.foldername(name))[1] = auth.uid()::text 
+      OR EXISTS (
+        SELECT 1 FROM workspace_members 
+        WHERE workspace_members.email = (auth.jwt() ->> 'email')
+        AND workspace_members.status = 'Active'
+      )
+    )
+  );
 
 CREATE POLICY "Authenticated Users Can Upload Documents" ON storage.objects 
   FOR INSERT TO authenticated 
@@ -601,9 +628,21 @@ CREATE POLICY "Authenticated Users Can Upload Documents" ON storage.objects
     AND (metadata->>'mimetype') = 'application/pdf'
   );
 
-CREATE POLICY "Authenticated Users Can Delete Documents" ON storage.objects 
+CREATE POLICY "Workspace Members Can Delete Bucket Objects" ON storage.objects 
   FOR DELETE TO authenticated 
-  USING (bucket_id = 'documents');
+  USING (
+    bucket_id = 'documents' 
+    AND (
+      (storage.foldername(name))[1] = auth.uid()::text 
+      OR EXISTS (
+        SELECT 1 FROM workspace_members 
+        WHERE workspace_members.email = (auth.jwt() ->> 'email')
+        AND workspace_members.role = 'Owner'
+        AND workspace_members.status = 'Active'
+      )
+    )
+  );
+
 
 -- =========================================================================
 -- 7. Seed Default Data

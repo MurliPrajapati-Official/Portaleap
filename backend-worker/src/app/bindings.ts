@@ -13,8 +13,8 @@ export type Bindings = {
   RAZORPAY_KEY_ID?: string;
   RAZORPAY_KEY_SECRET?: string;
   RAZORPAY_WEBHOOK_SECRET?: string;
-  CLERK_SECRET_KEY?: string;
-  NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY?: string;
+  FIREBASE_PROJECT_ID?: string;
+  FIREBASE_STORAGE_BUCKET?: string;
 };
 
 export type UserContext = {

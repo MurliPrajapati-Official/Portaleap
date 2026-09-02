@@ -120,7 +120,7 @@ export default function Privacy() {
                   </p>
                   <div style={{ display: 'grid', gap: '12px' }}>
                     {[
-                      { name: 'Supabase', purpose: 'Authentication and database hosting', url: 'https://supabase.com/privacy' },
+                      { name: 'Google Firebase', purpose: 'Authentication, Firestore database, and secure cloud storage', url: 'https://firebase.google.com/support/privacy' },
                       { name: 'Razorpay / Stripe', purpose: 'Payment processing (we never see your card details)', url: '#' },
                       { name: 'Resend / SMTP', purpose: 'Transactional email delivery', url: '#' },
                     ].map((service, i) => (

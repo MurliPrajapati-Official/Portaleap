@@ -24,7 +24,7 @@ export default function About() {
       </div>
 
       {/* Founder & Customer Pain Section */}
-      <div className="section-padding" style={{ paddingTop: 0 }}>
+      <div className="section-padding" style={{ paddingTop: 0, maxWidth: '1200px', margin: '0 auto', paddingLeft: '24px', paddingRight: '24px', boxSizing: 'border-box' }}>
         <div style={{ maxWidth: '100%', margin: '0 auto', position: 'relative', zIndex: 2 }}>
           <div style={{
             background: 'var(--surface-card)',
@@ -93,47 +93,54 @@ export default function About() {
       </div>
 
       {/* Journey Timeline + Stats */}
-      <div className="section-padding" style={{ paddingTop: '16px', paddingBottom: '32px' }}>
-        <div style={{ maxWidth: '100%', margin: '0 auto' }}>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '32px', marginBottom: '48px' }}>
-            {/* Timeline */}
-            <div>
-
-              <div style={{ marginTop: '20px' }}>
-                <div className="timeline-item">
-                  <p className="body-sm font-semibold" style={{ color: 'var(--ink)', marginBottom: '2px' }}>Founded</p>
-                  <p className="caption mute">Started as a personal tool to manage freelance clients. Grew into a full platform.</p>
-                </div>
-                <div className="timeline-item">
-                  <p className="body-sm font-semibold" style={{ color: 'var(--ink)', marginBottom: '2px' }}>Beta Launch</p>
-                  <p className="caption mute">Invited 30 agencies to test the platform. 94% retention after first month.</p>
-                </div>
-                <div className="timeline-item">
-                  <p className="body-sm font-semibold" style={{ color: 'var(--ink)', marginBottom: '2px' }}>Public Launch</p>
-                  <p className="caption mute">Now serving agencies, freelancers, and consultants worldwide with document workflows.</p>
-                </div>
+      <div className="section-padding" style={{ paddingTop: '16px', paddingBottom: '32px', maxWidth: '1200px', margin: '0 auto', paddingLeft: '24px', paddingRight: '24px', boxSizing: 'border-box' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '32px', marginBottom: '48px', overflow: 'hidden' }}>
+          {/* Timeline */}
+          <div style={{
+            background: 'var(--surface-card)',
+            border: '1px solid var(--hairline-strong)',
+            borderRadius: 'var(--rounded-lg)',
+            padding: '28px',
+            boxSizing: 'border-box'
+          }}>
+            <h3 className="heading-sm" style={{ marginBottom: '20px', color: 'var(--ink)', fontWeight: 700 }}>Our Journey</h3>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '20px', borderLeft: '2px solid rgba(255, 128, 31, 0.3)', paddingLeft: '20px', marginLeft: '8px' }}>
+              <div className="timeline-item" style={{ position: 'relative' }}>
+                <div style={{ position: 'absolute', left: '-27px', top: '4px', width: '12px', height: '12px', borderRadius: '50%', background: 'var(--accent-orange)' }} />
+                <p className="body-sm font-semibold" style={{ color: 'var(--ink)', marginBottom: '4px', fontSize: '15px' }}>Founded</p>
+                <p className="caption mute" style={{ margin: 0, lineHeight: 1.5 }}>Started as a personal tool to manage freelance clients. Grew into a full platform.</p>
+              </div>
+              <div className="timeline-item" style={{ position: 'relative' }}>
+                <div style={{ position: 'absolute', left: '-27px', top: '4px', width: '12px', height: '12px', borderRadius: '50%', background: 'var(--accent-blue)' }} />
+                <p className="body-sm font-semibold" style={{ color: 'var(--ink)', marginBottom: '4px', fontSize: '15px' }}>Beta Launch</p>
+                <p className="caption mute" style={{ margin: 0, lineHeight: 1.5 }}>Invited 30 agencies to test the platform. 94% retention after first month.</p>
+              </div>
+              <div className="timeline-item" style={{ position: 'relative' }}>
+                <div style={{ position: 'absolute', left: '-27px', top: '4px', width: '12px', height: '12px', borderRadius: '50%', background: 'var(--accent-green)' }} />
+                <p className="body-sm font-semibold" style={{ color: 'var(--ink)', marginBottom: '4px', fontSize: '15px' }}>Public Launch</p>
+                <p className="caption mute" style={{ margin: 0, lineHeight: 1.5 }}>Now serving agencies, freelancers, and consultants worldwide with document workflows.</p>
               </div>
             </div>
-            {/* Stats */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+          </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', marginTop: '8px' }}>
-                <div style={{ background: 'var(--surface-card)', border: '1px solid var(--hairline-strong)', borderRadius: 'var(--rounded-lg)', padding: '20px', textAlign: 'center' }}>
-                  <div style={{ fontSize: '28px', fontWeight: 700, color: 'var(--accent-orange)', letterSpacing: '-1px' }}>50+</div>
-                  <div className="caption mute" style={{ marginTop: '4px' }}>Agencies</div>
-                </div>
-                <div style={{ background: 'var(--surface-card)', border: '1px solid var(--hairline-strong)', borderRadius: 'var(--rounded-lg)', padding: '20px', textAlign: 'center' }}>
-                  <div style={{ fontSize: '28px', fontWeight: 700, color: 'var(--accent-blue)', letterSpacing: '-1px' }}>1,000+</div>
-                  <div className="caption mute" style={{ marginTop: '4px' }}>Docs Signed</div>
-                </div>
-                <div style={{ background: 'var(--surface-card)', border: '1px solid var(--hairline-strong)', borderRadius: 'var(--rounded-lg)', padding: '20px', textAlign: 'center' }}>
-                  <div style={{ fontSize: '28px', fontWeight: 700, color: 'var(--accent-green)', letterSpacing: '-1px' }}>60s</div>
-                  <div className="caption mute" style={{ marginTop: '4px' }}>Avg Sign Time</div>
-                </div>
-                <div style={{ background: 'var(--surface-card)', border: '1px solid var(--hairline-strong)', borderRadius: 'var(--rounded-lg)', padding: '20px', textAlign: 'center' }}>
-                  <div style={{ fontSize: '28px', fontWeight: 700, color: 'var(--accent-red)', letterSpacing: '-1px' }}>99.9%</div>
-                  <div className="caption mute" style={{ marginTop: '4px' }}>Uptime</div>
-                </div>
+          {/* Stats */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '16px' }}>
+              <div style={{ background: 'var(--surface-card)', border: '1px solid var(--hairline-strong)', borderRadius: 'var(--rounded-lg)', padding: '20px', textAlign: 'center' }}>
+                <div style={{ fontSize: '28px', fontWeight: 700, color: 'var(--accent-orange)', letterSpacing: '-1px' }}>50+</div>
+                <div className="caption mute" style={{ marginTop: '4px' }}>Agencies</div>
+              </div>
+              <div style={{ background: 'var(--surface-card)', border: '1px solid var(--hairline-strong)', borderRadius: 'var(--rounded-lg)', padding: '20px', textAlign: 'center' }}>
+                <div style={{ fontSize: '28px', fontWeight: 700, color: 'var(--accent-blue)', letterSpacing: '-1px' }}>1,000+</div>
+                <div className="caption mute" style={{ marginTop: '4px' }}>Docs Signed</div>
+              </div>
+              <div style={{ background: 'var(--surface-card)', border: '1px solid var(--hairline-strong)', borderRadius: 'var(--rounded-lg)', padding: '20px', textAlign: 'center' }}>
+                <div style={{ fontSize: '28px', fontWeight: 700, color: 'var(--accent-green)', letterSpacing: '-1px' }}>60s</div>
+                <div className="caption mute" style={{ marginTop: '4px' }}>Avg Sign Time</div>
+              </div>
+              <div style={{ background: 'var(--surface-card)', border: '1px solid var(--hairline-strong)', borderRadius: 'var(--rounded-lg)', padding: '20px', textAlign: 'center' }}>
+                <div style={{ fontSize: '28px', fontWeight: 700, color: 'var(--accent-red)', letterSpacing: '-1px' }}>99.9%</div>
+                <div className="caption mute" style={{ marginTop: '4px' }}>Uptime</div>
               </div>
             </div>
           </div>

@@ -1,7 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { db } from '../lib/db';
-import { supabase } from '../lib/supabase';
 import { Mail, Eye, EyeOff, Sparkles, CheckCircle2 } from 'lucide-react';
 
 export default function Join() {
@@ -76,51 +75,15 @@ export default function Join() {
     }
 
     try {
-      let activeUser = currentUser;
+      const inviteToken = searchParams.get('token') || searchParams.get('invite') || '';
+      await db.acceptWorkspaceInvite(inviteToken);
+      setSuccessMsg('Successfully joined workspace!');
+      setTimeout(() => {
+        navigate('/dashboard');
+      }, 1500);
 
-      if (activeUser) {
-        // Verify password for currently logged-in account
-        const { error: signInError } = await supabase.auth.signInWithPassword({
-          email: activeUser.email,
-          password: password
-        });
-        if (signInError) {
-          throw new Error("Incorrect account password. Please enter the correct password for your currently logged-in account.");
-        }
-      } else {
-        // User is not logged in, attempt to log in as invited email
-        const { data: signInData, error: signInError } = await supabase.auth.signInWithPassword({
-          email: email,
-          password: password
-        });
-        
-        if (signInError) {
-          if (signInError.message.includes('Invalid login credentials') || signInError.message.includes('User not found')) {
-            // Sign up new user
-            const { data: signUpData, error: signUpError } = await supabase.auth.signUp({
-              email: email,
-              password: password
-            });
-            if (signUpError) throw signUpError;
-            activeUser = signUpData.user ? { id: signUpData.user.id, email: signUpData.user.email } : null;
-          } else {
-            throw signInError;
-          }
-        } else {
-          activeUser = signInData.user ? { id: signInData.user.id, email: signInData.user.email } : null;
-        }
-      }
-
-      if (!activeUser) {
-        throw new Error("Unable to resolve authenticated session.");
-      }
-
-      // Accept invitation in the workspace members table
-      await db.acceptWorkspaceInvite(workspaceId, email, activeUser.email, activeUser.id);
-
-      // Add activity log
       await db.addActivityLog({
-        event: `Colleague ${activeUser.email} accepted invitation and joined team workspace as ${role}`,
+        event: `Colleague accepted invitation and joined team workspace`,
         type: 'invite',
         workspace_id: workspaceId || undefined
       });

@@ -190,7 +190,7 @@ paymentRoutes.post('/razorpay/webhook', async (c) => {
         await supabase
           .from('workspace_subscriptions')
           .upsert({ workspace_id: workspaceId, plan, updated_at: new Date().toISOString() }, { onConflict: 'workspace_id' });
-        
+
         console.log(`[Razorpay Webhook Success] Updated workspace ${workspaceId} to plan ${plan}`);
       }
     }

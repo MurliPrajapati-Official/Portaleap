@@ -17,10 +17,30 @@ import Contact from './pages/Contact';
 import Cookies from './pages/Cookies';
 import Features from './pages/Features';
 import HowItWorks from './pages/HowItWorks';
-import { supabase } from './lib/supabase';
+import Background from './components/background';
 import { db } from './lib/db';
-import { X, Mail, Lock, Eye, EyeOff, AlertCircle, CheckCircle2, Menu, LayoutDashboard, Info, Shield, ScrollText, CreditCard, Sparkles, Layers, MessageSquare, Home as HomeIcon } from 'lucide-react';
-import { UserButton, useUser, useClerk } from '@clerk/clerk-react';
+import {
+  signInWithGoogle,
+  signInWithEmail,
+  signUpWithEmail,
+  sendPasswordReset,
+  logOut,
+  subscribeToAuth
+} from './lib/firebase';
+import { User as FirebaseUser } from 'firebase/auth';
+import {
+  X,
+  Mail,
+  Lock,
+  Eye,
+  EyeOff,
+  AlertCircle,
+  CheckCircle2,
+  Menu,
+  LayoutDashboard,
+  Shield,
+  LogOut
+} from 'lucide-react';
 
 /* ========================================
    NAVBAR COMPONENT — Premium Minimal
@@ -37,40 +57,27 @@ const NAV_ITEMS = [
 
 function NavBar({
   isLoggedIn,
+  currentUser,
   location,
   onSignIn,
   onSignUp,
+  onSignOut,
   mobileMenuOpen,
   setMobileMenuOpen,
 }: {
   isLoggedIn: boolean;
+  currentUser: FirebaseUser | null;
   location: ReturnType<typeof useLocation>;
   onSignIn: () => void;
   onSignUp: () => void;
+  onSignOut: () => void;
   mobileMenuOpen: boolean;
   setMobileMenuOpen: (v: boolean) => void;
 }) {
   const [scrolled, setScrolled] = useState(false);
+  const [userDropdownOpen, setUserDropdownOpen] = useState(false);
   const rafRef = useRef<number | null>(null);
-  const clerk = useClerk();
-  const { isSignedIn: isClerkSignedIn } = useUser();
-  const effectiveLoggedIn = isLoggedIn || !!isClerkSignedIn;
-
-  const handleSignInClick = () => {
-    if (clerk && typeof clerk.openSignIn === 'function') {
-      clerk.openSignIn();
-    } else {
-      onSignIn();
-    }
-  };
-
-  const handleSignUpClick = () => {
-    if (clerk && typeof clerk.openSignUp === 'function') {
-      clerk.openSignUp();
-    } else {
-      onSignUp();
-    }
-  };
+  const dropdownRef = useRef<HTMLDivElement>(null);
 
   const handleScroll = useCallback(() => {
     if (rafRef.current) return;
@@ -89,18 +96,31 @@ function NavBar({
     };
   }, [handleScroll]);
 
+  // Click outside to close dropdown
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
+        setUserDropdownOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
   const isActive = (to: string) => {
     if (to === '/') return location.pathname === '/';
     if (to.startsWith('/#')) return location.pathname === '/' && location.hash === to.slice(1);
     return location.pathname.startsWith(to);
   };
 
+  const userInitial = (currentUser?.displayName || currentUser?.email || 'U')[0].toUpperCase();
+
   return (
     <nav className={`nav-bar${scrolled ? ' scrolled' : ''}`}>
       <div className="nav-container">
         <div className="nav-left">
           <Link to="/" className="brand-logo">
-            <img src="/lib/logo.png" alt="Portaleap" style={{ maxWidth: '120px', height: '26px', objectFit: 'contain' }} />
+            <img src="/lib/logo.png" alt="Portaleap" style={{ maxWidth: '160px', height: '36px', objectFit: 'contain' }} />
           </Link>
         </div>
         <div className="nav-center" id="nav-links">
@@ -115,21 +135,141 @@ function NavBar({
           ))}
         </div>
         <div className="nav-right">
-          {!effectiveLoggedIn ? (
+          {!isLoggedIn ? (
             <>
-              <button className="nav-signin-btn" onClick={handleSignInClick}>
+              <button className="nav-signin-btn" onClick={onSignIn}>
                 Sign in
               </button>
-              <button className="nav-cta-btn" onClick={handleSignUpClick}>
+              <button className="nav-cta-btn" onClick={onSignUp}>
                 Start Free
               </button>
             </>
           ) : (
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }} ref={dropdownRef}>
               <Link to="/dashboard" className="nav-dashboard-btn">
                 <LayoutDashboard size={14} /> Dashboard
               </Link>
-              <UserButton afterSignOutUrl="/" />
+              <div style={{ position: 'relative' }}>
+                <button
+                  type="button"
+                  onClick={() => setUserDropdownOpen(!userDropdownOpen)}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '8px',
+                    background: 'rgba(255, 255, 255, 0.08)',
+                    border: '1px solid rgba(255, 255, 255, 0.15)',
+                    borderRadius: '24px',
+                    padding: '4px 10px 4px 4px',
+                    cursor: 'pointer',
+                    color: '#ffffff',
+                    transition: 'all 0.2s ease'
+                  }}
+                  aria-label="User profile menu"
+                >
+                  {currentUser?.photoURL ? (
+                    <img
+                      src={currentUser.photoURL}
+                      alt="Avatar"
+                      style={{ width: '28px', height: '28px', borderRadius: '50%', objectFit: 'cover' }}
+                    />
+                  ) : (
+                    <div
+                      style={{
+                        width: '28px',
+                        height: '28px',
+                        borderRadius: '50%',
+                        background: 'linear-gradient(135deg, #0052FF, #4318FF)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        color: '#fff',
+                        fontSize: '12px',
+                        fontWeight: 600
+                      }}
+                    >
+                      {userInitial}
+                    </div>
+                  )}
+                  <span
+                    style={{
+                      fontSize: '13px',
+                      fontWeight: 500,
+                      maxWidth: '110px',
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      whiteSpace: 'nowrap'
+                    }}
+                  >
+                    {currentUser?.displayName || currentUser?.email?.split('@')[0] || 'Account'}
+                  </span>
+                </button>
+
+                {userDropdownOpen && (
+                  <div
+                    style={{
+                      position: 'absolute',
+                      right: 0,
+                      top: 'calc(100% + 8px)',
+                      width: '220px',
+                      background: '#12141a',
+                      border: '1px solid rgba(255, 255, 255, 0.12)',
+                      borderRadius: '12px',
+                      padding: '8px',
+                      boxShadow: '0 12px 36px rgba(0,0,0,0.5)',
+                      zIndex: 1000
+                    }}
+                  >
+                    <div style={{ padding: '8px', borderBottom: '1px solid rgba(255, 255, 255, 0.08)', marginBottom: '6px' }}>
+                      <p style={{ margin: 0, fontSize: '13px', fontWeight: 600, color: '#fff', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        {currentUser?.displayName || 'Signed In'}
+                      </p>
+                      <p style={{ margin: '2px 0 0', fontSize: '11px', color: 'var(--mute)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        {currentUser?.email}
+                      </p>
+                    </div>
+                    <Link
+                      to="/dashboard"
+                      onClick={() => setUserDropdownOpen(false)}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '8px',
+                        padding: '8px 10px',
+                        borderRadius: '6px',
+                        color: '#fff',
+                        textDecoration: 'none',
+                        fontSize: '13px'
+                      }}
+                    >
+                      <LayoutDashboard size={14} /> Dashboard
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setUserDropdownOpen(false);
+                        onSignOut();
+                      }}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '8px',
+                        width: '100%',
+                        padding: '8px 10px',
+                        borderRadius: '6px',
+                        background: 'none',
+                        border: 'none',
+                        color: '#ff4d4f',
+                        fontSize: '13px',
+                        cursor: 'pointer',
+                        textAlign: 'left'
+                      }}
+                    >
+                      <LogOut size={14} /> Sign Out
+                    </button>
+                  </div>
+                )}
+              </div>
             </div>
           )}
         </div>
@@ -148,6 +288,7 @@ function NavBar({
 }
 
 function Layout({ children }: { children: React.ReactNode }) {
+  const [currentUser, setCurrentUser] = useState<FirebaseUser | null>(null);
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [userEmail, setUserEmail] = useState<string | null>(null);
   const [activePlan, setActivePlan] = useState<string>('Free');
@@ -156,6 +297,7 @@ function Layout({ children }: { children: React.ReactNode }) {
   const [authMode, setAuthMode] = useState<'signin' | 'signup' | 'forgot_password'>('signin');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [displayName, setDisplayName] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [agreeTerms, setAgreeTerms] = useState(false);
   const [authLoading, setAuthLoading] = useState(false);
@@ -163,35 +305,37 @@ function Layout({ children }: { children: React.ReactNode }) {
   const [authMessage, setAuthMessage] = useState<string | null>(null);
   const [isInitializing, setIsInitializing] = useState(true);
 
-  const clerk = useClerk();
-  const { user: clerkUser, isSignedIn: isClerkSignedIn } = useUser();
-  const effectiveLoggedIn = isLoggedIn || !!isClerkSignedIn;
-  const effectiveUserEmail = clerkUser?.primaryEmailAddress?.emailAddress || userEmail || null;
-
   const navigate = useNavigate();
   const location = useLocation();
 
+  const isSigningRoute = location.pathname === '/sign';
+  const isViewerRoute = location.pathname.startsWith('/view');
+  const isProtectedRoute = location.pathname === '/dashboard' || location.pathname.startsWith('/builder');
+
   const openSignInModal = () => {
-    if (clerk && typeof clerk.openSignIn === 'function') {
-      clerk.openSignIn();
-    } else {
-      setAuthMode('signin');
-      setAuthError(null);
-      setAuthMessage(null);
-      setShowAuthModal(true);
-    }
+    setAuthMode('signin');
+    setAuthError(null);
+    setAuthMessage(null);
+    setShowAuthModal(true);
   };
 
   const openSignUpModal = () => {
-    if (clerk && typeof clerk.openSignUp === 'function') {
-      clerk.openSignUp();
-    } else {
-      setAuthMode('signup');
-      setAuthError(null);
-      setAuthMessage(null);
-      setShowAuthModal(true);
-    }
+    setAuthMode('signup');
+    setAuthError(null);
+    setAuthMessage(null);
+    setShowAuthModal(true);
   };
+
+  // Subscribe to Firebase Auth state
+  useEffect(() => {
+    const unsubscribe = subscribeToAuth((user) => {
+      setCurrentUser(user);
+      setIsLoggedIn(!!user);
+      setUserEmail(user?.email || null);
+      setIsInitializing(false);
+    });
+    return () => unsubscribe();
+  }, []);
 
   useEffect(() => {
     const updateActivePlan = async () => {
@@ -214,175 +358,83 @@ function Layout({ children }: { children: React.ReactNode }) {
     };
 
     window.addEventListener('plan-updated', handlePlanUpdate);
-
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      const nextLoggedIn = !!session;
-      const nextEmail = session?.user?.email || null;
-      setIsLoggedIn((prev) => (prev !== nextLoggedIn ? nextLoggedIn : prev));
-      setUserEmail((prev) => (prev !== nextEmail ? nextEmail : prev));
-      setIsInitializing(false);
-    });
-
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
-      if (event === 'PASSWORD_RECOVERY') {
-        localStorage.setItem('portaleap_force_password_change', 'true');
-      }
-      const nextLoggedIn = !!session;
-      const nextEmail = session?.user?.email || null;
-      setIsLoggedIn((prev) => (prev !== nextLoggedIn ? nextLoggedIn : prev));
-      setUserEmail((prev) => (prev !== nextEmail ? nextEmail : prev));
-    });
+    updateActivePlan();
 
     return () => {
-      subscription.unsubscribe();
       window.removeEventListener('plan-updated', handlePlanUpdate);
     };
-  }, []);
+  }, [isLoggedIn]);
 
+  // Page title & meta descriptions
   useEffect(() => {
-    const hash = window.location.hash;
-    if (hash.includes('error_code=otp_expired')) {
-      setAuthError('Your reset link has expired or was already used. Please request a new one.');
-      setShowAuthModal(true);
-      setAuthMode('forgot_password');
-      window.history.replaceState(null, '', window.location.pathname + window.location.search);
-    }
-  }, []);
-
-  useEffect(() => {
-    const updateActivePlan = async () => {
-      try {
-        const user = await db.getUser();
-        if (user) {
-          const plan = await db.getUserPlan(user.id);
-          setActivePlan(plan);
-        } else {
-          setActivePlan(localStorage.getItem('portaleap_plan') || 'Free');
-        }
-      } catch (err) {
-        console.error(err);
-        setActivePlan(localStorage.getItem('portaleap_plan') || 'Free');
-      }
+    const pageTitles: Record<string, string> = {
+      '/': 'Portaleap - The Operating System for Client Work',
+      '/dashboard': 'Dashboard | Portaleap',
+      '/builder': 'Document Builder | Portaleap',
+      '/features': 'Features & Capabilities | Portaleap',
+      '/how-it-works': 'How It Works - 3 Step Workflow | Portaleap',
+      '/about': 'About Us - Our Mission & Vision | Portaleap',
+      '/contact': 'Contact Us & Support | Portaleap',
+      '/faq': 'Frequently Asked Questions | Portaleap',
+      '/legal/terms-of-service': 'Terms of Service | Portaleap',
+      '/legal/privacy-policy': 'Privacy Policy | Portaleap',
+      '/legal/acceptable-use-policy': 'Acceptable Use Policy | Portaleap',
+      '/legal/trust-center': 'Trust Center & Security | Portaleap',
+      '/cookies': 'Cookie Policy | Portaleap',
     };
-    updateActivePlan();
-  }, [effectiveLoggedIn, effectiveUserEmail]);
 
-  useEffect(() => {
-    // Clean up any stale ban/unauthorized flags to ensure the owner can access their account.
-    localStorage.removeItem('af_unauthorized_owner');
-  }, []);
-
-  useEffect(() => {
-    if (showAuthModal) {
-      window.document.body.style.overflow = 'hidden';
-      const handleKeyDown = (e: KeyboardEvent) => {
-        if (e.key === 'Escape') setShowAuthModal(false);
-      };
-      window.addEventListener('keydown', handleKeyDown);
-      return () => {
-        window.removeEventListener('keydown', handleKeyDown);
-        window.document.body.style.overflow = '';
-      };
-    }
-  }, [showAuthModal]);
-
-  useEffect(() => {
-    if (mobileMenuOpen) {
-      window.document.body.style.overflow = 'hidden';
-    } else {
-      window.document.body.style.overflow = '';
-    }
-    return () => {
-      window.document.body.style.overflow = '';
-    }
-  }, [mobileMenuOpen]);
-
-  // Dynamic SEO Page Title & Description Metadata updates
-  useEffect(() => {
-    let title = "Portaleap — The Operating System For Client Work";
-    let description = "Stop using 5 tools to manage 1 client. Onboard clients, collect information, sign agreements, track progress, and manage everything from one secure portal.";
-
-    switch (location.pathname) {
-      case '/':
-        title = "Portaleap — The Operating System For Client Work";
-        description = "Stop using 5 tools to manage 1 client. Onboard clients, collect information, sign agreements, track progress, and manage everything from one secure portal.";
-        break;
-      case '/features':
-        title = "Features — Portaleap Platform";
-        description = "Document builder, client portal, eSignature engine, project tracker — everything you need to manage client work in one platform.";
-        break;
-      case '/how-it-works':
-        title = "How It Works — Portaleap";
-        description = "Upload a PDF, place signature fields, send a secure link — your client signs in under 60 seconds. No account needed.";
-        break;
-      case '/dashboard':
-        title = "Dashboard | Portaleap Workspace";
-        description = "Manage client work, onboarding portals, agreements, and track project progress in your Portaleap workspace.";
-        break;
-      case '/about':
-        title = "About Us | The Portaleap Story";
-        description = "Client work shouldn't feel chaotic. Discover why we built the Operating System for Client Work.";
-        break;
-      case '/legal/privacy-policy':
-      case '/privacy':
-        title = "Privacy & Security Policy | Portaleap Trust Center";
-        description = "Understand how we protect your document security, encryption keys, and client data sovereignty.";
-        break;
-      case '/legal/terms-of-service':
-      case '/terms':
-        title = "Terms of Service | Portaleap Agreements";
-        description = "Review our legal terms, usage limits, and subscription contract rules.";
-        break;
-      case '/legal/acceptable-use-policy':
-        title = "Acceptable Use Policy | Portaleap";
-        description = "Review our guidelines on permitted use, security rules, and prohibited activities.";
-        break;
-      case '/legal/trust-center':
-        title = "Trust Center | Portaleap Security";
-        description = "Read about our document encryption, administrative controls, and system compliance disclaimers.";
-        break;
-      case '/join':
-        title = "Accept Team Invitation | Portaleap";
-        description = "Complete your profile to accept the invitation and join your agency workspace on Portaleap.";
-        break;
-      default:
-        if (location.pathname.startsWith('/builder')) {
-          title = "Agreement Builder | Portaleap";
-          description = "Drag and drop signature, date, and text fields onto your PDF contract to prepare it for your clients.";
-        } else if (location.pathname.startsWith('/view')) {
-          title = "View Document | Portaleap Vault";
-          description = "Inspect completed and certified document records, signature audits, and activity histories.";
-        } else if (location.pathname.startsWith('/sign')) {
-          title = "Sign Document | Portaleap Secure Portal";
-          description = "Review and legally e-sign your onboarding document. SSL encrypted and fully compliant.";
-        }
-        break;
-    }
-
+    const title = pageTitles[location.pathname] || 'Portaleap - Client Work Operating System';
     document.title = title;
-
-    // Set meta description dynamically
-    let metaDesc = document.querySelector('meta[name="description"]');
-    if (!metaDesc) {
-      metaDesc = document.createElement('meta');
-      metaDesc.setAttribute('name', 'description');
-      document.head.appendChild(metaDesc);
-    }
-    metaDesc.setAttribute('content', description);
   }, [location.pathname]);
 
-  const handleLogout = async () => {
-    if (clerk && typeof clerk.signOut === 'function') {
-      await clerk.signOut();
+  // Automatic Modal Trigger for Auth Routes & Protected Routes
+  useEffect(() => {
+    if (location.pathname === '/login' || location.pathname === '/signin') {
+      openSignInModal();
+    } else if (location.pathname === '/signup' || location.pathname === '/register') {
+      openSignUpModal();
+    } else if (isProtectedRoute && !isLoggedIn && !isInitializing) {
+      openSignInModal();
     }
-    if (supabase) {
-      await supabase.auth.signOut();
+  }, [location.pathname, isLoggedIn, isInitializing, isProtectedRoute]);
+
+  const handleLogout = async () => {
+    try {
+      await logOut();
+    } catch (e) {
+      console.error('Logout error:', e);
     }
     setIsLoggedIn(false);
+    setCurrentUser(null);
     setUserEmail(null);
+    localStorage.removeItem('portaleap_user');
+    localStorage.removeItem('portaleap_auth_token');
     navigate('/');
   };
 
+  const handleGoogleSignIn = async () => {
+    setAuthLoading(true);
+    setAuthError(null);
+    setAuthMessage(null);
+    try {
+      const user = await signInWithGoogle();
+      if (user) {
+        setCurrentUser(user);
+        setIsLoggedIn(true);
+        setUserEmail(user.email);
+        setShowAuthModal(false);
+        navigate('/dashboard');
+      }
+    } catch (err: any) {
+      if (err.code === 'auth/popup-closed-by-user') {
+        // User closed popup; silent
+      } else {
+        setAuthError(err.message || 'Google sign-in failed. Please ensure Google provider is enabled in Firebase Console.');
+      }
+    } finally {
+      setAuthLoading(false);
+    }
+  };
 
   const handleAuthSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -390,120 +442,70 @@ function Layout({ children }: { children: React.ReactNode }) {
     setAuthError(null);
     setAuthMessage(null);
 
-    if (authMode !== 'forgot_password' && (!email || !password)) {
+    if (authMode === 'forgot_password') {
+      if (!email) {
+        setAuthError('Please enter your email address');
+        setAuthLoading(false);
+        return;
+      }
+      try {
+        await sendPasswordReset(email);
+        setAuthMessage('Password reset email sent! Please check your inbox.');
+      } catch (err: any) {
+        setAuthError(err.message || 'Failed to send password reset email.');
+      } finally {
+        setAuthLoading(false);
+      }
+      return;
+    }
+
+    if (!email || !password) {
       setAuthError('Please fill in all fields');
       setAuthLoading(false);
       return;
     }
 
-    if (authMode === 'forgot_password' && !email) {
-      setAuthError('Please enter your email address');
-      setAuthLoading(false);
-      return;
-    }
-
-    if (authMode === 'signup' && !agreeTerms) {
-      setAuthError('You must agree to the Terms of Service and Privacy Policy to continue.');
-      setAuthLoading(false);
-      return;
-    }
-
     try {
-      if (authMode === 'forgot_password') {
-        const { error } = await supabase.auth.resetPasswordForEmail(email, {
-          redirectTo: window.location.origin + '/dashboard',
-        });
-        if (error) throw error;
-        setAuthMessage('Password reset link sent! Please check your email inbox.');
-      } else if (authMode === 'signup') {
-        const minLength = 8;
-        const hasUpper = /[A-Z]/.test(password);
-        const hasLower = /[a-z]/.test(password);
-        const hasNumber = /[0-9]/.test(password);
-        const hasSpecial = /[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]/.test(password);
-
-        if (password.length < minLength) {
-          setAuthError(`Password must be at least ${minLength} characters long.`);
+      if (authMode === 'signup') {
+        if (!agreeTerms) {
+          setAuthError('Please agree to the Terms of Service and Privacy Policy to create an account.');
           setAuthLoading(false);
           return;
         }
-        if (!hasUpper || !hasLower) {
-          setAuthError('Password must contain both uppercase and lowercase letters.');
-          setAuthLoading(false);
-          return;
-        }
-        if (!hasNumber) {
-          setAuthError('Password must contain at least one number.');
-          setAuthLoading(false);
-          return;
-        }
-        if (!hasSpecial) {
-          setAuthError('Password must contain at least one special character.');
-          setAuthLoading(false);
-          return;
-        }
-
-        const { data, error } = await supabase.auth.signUp({
-          email,
-          password,
-          options: {
-            emailRedirectTo: window.location.origin + '/dashboard'
-          }
-        });
-        if (error) throw error;
-
-        // Supabase returns an empty identities array when signing up with an existing email
-        // to prevent email enumeration by default. We catch this to give a better UX.
-        if (data?.user && data.user.identities && data.user.identities.length === 0) {
-          setAuthError('This email is already registered. Please sign in or reset your password.');
-          setAuthLoading(false);
-          return;
-        }
-
-        if (data.session) {
-          setAuthMessage('Account created and logged in successfully!');
-          setTimeout(() => {
-            setShowAuthModal(false);
-            setEmail('');
-            setPassword('');
-            navigate('/dashboard');
-          }, 1200);
-        } else {
-          setAuthMessage('Registration successful! Please check your email inbox to confirm your account.');
+        const user = await signUpWithEmail(email, password, displayName);
+        if (user) {
+          setCurrentUser(user);
+          setIsLoggedIn(true);
+          setUserEmail(user.email);
+          setShowAuthModal(false);
+          navigate('/dashboard');
         }
       } else {
-        const { error } = await supabase.auth.signInWithPassword({
-          email,
-          password,
-        });
-        if (error) throw error;
-
-        setAuthMessage('Logged in successfully!');
-        setTimeout(() => {
+        const user = await signInWithEmail(email, password);
+        if (user) {
+          setCurrentUser(user);
+          setIsLoggedIn(true);
+          setUserEmail(user.email);
           setShowAuthModal(false);
-          setEmail('');
-          setPassword('');
           navigate('/dashboard');
-        }, 1000);
+        }
       }
     } catch (err: any) {
-      console.error('Auth error:', err);
-      let errMsg = err?.message || err?.error_description || 'Authentication failed. Please try again.';
-      if (typeof errMsg === 'object') errMsg = JSON.stringify(errMsg);
-      if (errMsg === '{}' || errMsg === '[]' || errMsg === '[object Object]') {
-        errMsg = 'Authentication failed. Please verify your credentials and try again.';
+      let msg = err.message || 'Authentication error';
+      if (err.code === 'auth/invalid-credential' || err.code === 'auth/wrong-password' || err.code === 'auth/user-not-found') {
+        msg = 'Invalid email or password.';
+      } else if (err.code === 'auth/email-already-in-use') {
+        msg = 'This email is already registered. Please sign in instead.';
+      } else if (err.code === 'auth/weak-password') {
+        msg = 'Password should be at least 6 characters.';
       }
-      setAuthError(errMsg);
+      setAuthError(msg);
     } finally {
       setAuthLoading(false);
     }
   };
 
-  // Hide nav on signing & viewer page
-  const isSigningRoute = location.pathname === '/sign';
-  const isViewerRoute = location.pathname.startsWith('/view');
-  // Check if current route is protected (workspace screens)
-  const isProtectedRoute = location.pathname === '/dashboard' || location.pathname.startsWith('/builder');
+
 
   if (isInitializing) {
     return (
@@ -513,8 +515,13 @@ function Layout({ children }: { children: React.ReactNode }) {
     );
   }
 
-  if (isSigningRoute || isViewerRoute || (isProtectedRoute && effectiveLoggedIn)) {
-    return <main id="app-container" style={{ minHeight: '100vh', background: 'var(--bg)' }}>{children}</main>;
+  if (isSigningRoute || isViewerRoute || (isProtectedRoute && isLoggedIn)) {
+    return (
+      <main id="app-container" style={{ minHeight: '100vh', background: 'var(--bg)' }}>
+        <Background />
+        {children}
+      </main>
+    );
   }
 
   // Close mobile menu on route change
@@ -522,11 +529,14 @@ function Layout({ children }: { children: React.ReactNode }) {
 
   return (
     <>
+      <Background />
       <NavBar
-        isLoggedIn={effectiveLoggedIn}
+        isLoggedIn={isLoggedIn}
+        currentUser={currentUser}
         location={location}
         onSignIn={openSignInModal}
         onSignUp={openSignUpModal}
+        onSignOut={handleLogout}
         mobileMenuOpen={mobileMenuOpen}
         setMobileMenuOpen={setMobileMenuOpen}
       />
@@ -543,37 +553,26 @@ function Layout({ children }: { children: React.ReactNode }) {
           </button>
         </div>
 
-        <div className="mobile-drawer-nav">
-          {/* Product */}
-          <p className="caption font-semibold" style={{ padding: '12px 20px 4px', color: 'var(--mute)', fontSize: '10px', textTransform: 'uppercase', letterSpacing: '0.8px' }}>Product</p>
-          <Link to="/" onClick={closeMobileMenu}><HomeIcon size={16} /> Home</Link>
-          <Link to="/features" onClick={closeMobileMenu}><Layers size={16} /> Features</Link>
-          <Link to="/how-it-works" onClick={closeMobileMenu}><Sparkles size={16} /> How it Works</Link>
-          <Link to="/#pricing" onClick={closeMobileMenu}><CreditCard size={16} /> Pricing</Link>
-          {effectiveLoggedIn && (
-            <Link to="/dashboard" onClick={closeMobileMenu}><LayoutDashboard size={16} /> Dashboard</Link>
+        <div className="mobile-drawer-links">
+          {NAV_ITEMS.map((item) => (
+            <Link key={item.to} to={item.to} onClick={closeMobileMenu}>
+              {item.label}
+            </Link>
+          ))}
+          {isLoggedIn && (
+            <Link to="/dashboard" onClick={closeMobileMenu} style={{ color: 'var(--primary)' }}>
+              <LayoutDashboard size={16} /> Dashboard
+            </Link>
           )}
-
-          <div className="mobile-drawer-divider" />
-
-          {/* Support */}
-          <p className="caption font-semibold" style={{ padding: '4px 20px 4px', color: 'var(--mute)', fontSize: '10px', textTransform: 'uppercase', letterSpacing: '0.8px' }}>Support</p>
-          <Link to="/contact" onClick={closeMobileMenu}><MessageSquare size={16} /> Contact Us</Link>
-          <Link to="/about" onClick={closeMobileMenu}><Info size={16} /> About Us</Link>
-
-          <div className="mobile-drawer-divider" />
-
-          {/* Legal */}
-          <p className="caption font-semibold" style={{ padding: '4px 20px 4px', color: 'var(--mute)', fontSize: '10px', textTransform: 'uppercase', letterSpacing: '0.8px' }}>Legal</p>
-          <Link to="/legal/privacy-policy" onClick={closeMobileMenu}><Shield size={16} /> Privacy Policy</Link>
-          <Link to="/legal/terms-of-service" onClick={closeMobileMenu}><ScrollText size={16} /> Terms of Service</Link>
-          <Link to="/legal/acceptable-use-policy" onClick={closeMobileMenu}><AlertCircle size={16} /> Acceptable Use</Link>
+          <div style={{ height: '1px', background: 'var(--hairline)', margin: '8px 0' }} />
+          <Link to="/faq" onClick={closeMobileMenu}>FAQ</Link>
+          <Link to="/contact" onClick={closeMobileMenu}>Contact Support</Link>
           <Link to="/legal/trust-center" onClick={closeMobileMenu}><Shield size={16} /> Trust Center</Link>
           <Link to="/cookies" onClick={closeMobileMenu}><Shield size={16} /> Cookie Policy</Link>
         </div>
 
         <div className="mobile-drawer-footer">
-          {effectiveLoggedIn ? (
+          {isLoggedIn ? (
             <>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
                 <span className="caption font-medium" style={{
@@ -585,7 +584,7 @@ function Layout({ children }: { children: React.ReactNode }) {
                   {activePlan} Tier
                 </span>
               </div>
-              <p className="caption mute" style={{ wordBreak: 'break-all', marginBottom: '8px' }}>{effectiveUserEmail}</p>
+              <p className="caption mute" style={{ wordBreak: 'break-all', marginBottom: '8px' }}>{userEmail}</p>
               <button className="button-ghost w-full" onClick={() => { handleLogout(); closeMobileMenu(); }} style={{ height: '38px', fontSize: '13px' }}>Log out</button>
             </>
           ) : (
@@ -610,7 +609,7 @@ function Layout({ children }: { children: React.ReactNode }) {
       </div>
 
       <main id="app-container">
-        {isProtectedRoute && !effectiveLoggedIn ? (
+        {isProtectedRoute && !isLoggedIn ? (
           <div className="page-section active" style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '60vh', padding: '40px var(--xl)', position: 'relative' }}>
             <div className="glow-red" style={{ top: '10%' }}></div>
             <div className="modal-card" style={{ maxWidth: '440px', padding: '36px', textAlign: 'center', zIndex: 2, background: 'rgba(10, 10, 12, 0.8)', backdropFilter: 'blur(20px)', boxShadow: '0 20px 40px rgba(0,0,0,0.5)' }}>
@@ -689,34 +688,55 @@ function Layout({ children }: { children: React.ReactNode }) {
         </div>
       </footer>
 
-      {/* Modern High-End Auth Modal */}
+      {/* Authentication Modal */}
       {showAuthModal && (
-        <div className="modal-overlay" style={{ background: 'rgba(0,0,0,0.85)', backdropFilter: 'blur(16px)', zIndex: 9999 }}>
+        <div
+          className="modal-backdrop"
+          onClick={() => setShowAuthModal(false)}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            top: 0,
+            left: 0,
+            width: '100vw',
+            height: '100vh',
+            background: 'rgba(0, 0, 0, 0.85)',
+            backdropFilter: 'blur(12px)',
+            WebkitBackdropFilter: 'blur(12px)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '16px',
+            zIndex: 9999999
+          }}
+        >
           <div
             className="modal-card"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="auth-modal-title"
-            style={{
-              maxWidth: '420px',
-              padding: '32px',
-              position: 'relative',
-              boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.7)',
-              background: 'rgba(10, 10, 12, 0.95)',
-              border: '1px solid rgba(255, 255, 255, 0.08)'
-            }}
             onClick={(e) => e.stopPropagation()}
+            style={{
+              width: '100%',
+              maxWidth: '440px',
+              position: 'relative',
+              boxShadow: '0 24px 60px rgba(0, 0, 0, 0.8), 0 0 40px rgba(255, 128, 31, 0.1)',
+              border: '1px solid rgba(255, 255, 255, 0.15)',
+              background: '#0d0f14',
+              borderRadius: '18px',
+              padding: '28px',
+              maxHeight: '92vh',
+              overflowY: 'auto',
+              zIndex: 10000000
+            }}
           >
-            {/* High Contrast Close Button */}
+            {/* Close Button */}
             <button
               type="button"
               onClick={() => setShowAuthModal(false)}
-              aria-label="Close authentication modal"
+              className="modal-close-btn"
+              aria-label="Close modal"
               style={{
                 position: 'absolute',
-                top: '20px',
-                right: '20px',
-                color: '#ffffff',
+                top: '16px',
+                right: '16px',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -735,8 +755,8 @@ function Layout({ children }: { children: React.ReactNode }) {
             </button>
 
             {/* Modal Header */}
-            <div style={{ marginBottom: '24px' }}>
-              <img src="/lib/logo.png" alt="Portaleap Logo" style={{ maxWidth: '170px', height: 'auto', objectFit: 'contain', marginBottom: '16px' }} />
+            <div style={{ marginBottom: '20px' }}>
+              <img src="/lib/logo.png" alt="Portaleap Logo" style={{ maxWidth: '160px', height: 'auto', objectFit: 'contain', marginBottom: '14px' }} />
               <h3 id="auth-modal-title" className="heading-md" style={{ fontSize: '24px', letterSpacing: '-0.5px' }}>
                 {authMode === 'forgot_password' ? 'Reset Password' : authMode === 'signin' ? 'Welcome Back' : 'Create an Account'}
               </h3>
@@ -759,10 +779,84 @@ function Layout({ children }: { children: React.ReactNode }) {
               </div>
             )}
 
+            {/* Google Sign-In Button */}
+            {authMode !== 'forgot_password' && (
+              <>
+                <button
+                  type="button"
+                  onClick={handleGoogleSignIn}
+                  disabled={authLoading}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: '10px',
+                    width: '100%',
+                    height: '44px',
+                    borderRadius: '8px',
+                    border: '1px solid rgba(255, 255, 255, 0.15)',
+                    background: 'rgba(255, 255, 255, 0.05)',
+                    color: '#ffffff',
+                    fontSize: '14px',
+                    fontWeight: 500,
+                    cursor: 'pointer',
+                    transition: 'all 0.2s ease',
+                    marginBottom: '16px'
+                  }}
+                  onMouseEnter={(e) => (e.currentTarget.style.background = 'rgba(255, 255, 255, 0.1)')}
+                  onMouseLeave={(e) => (e.currentTarget.style.background = 'rgba(255, 255, 255, 0.05)')}
+                >
+                  <svg width="18" height="18" viewBox="0 0 24 24">
+                    <path
+                      fill="#4285F4"
+                      d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17z"
+                    />
+                    <path
+                      fill="#34A853"
+                      d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.1-6.72-4.93H1.25v3.15C3.26 21.36 7.33 24 12 24z"
+                    />
+                    <path
+                      fill="#FBBC05"
+                      d="M5.28 14.27c-.25-.72-.38-1.49-.38-2.27s.13-1.55.38-2.27V6.58H1.25C.45 8.18 0 10.03 0 12s.45 3.82 1.25 5.42l4.03-3.15z"
+                    />
+                    <path
+                      fill="#EA4335"
+                      d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.33 0 3.26 2.64 1.25 6.58l4.03 3.15c.95-2.83 3.6-4.98 6.72-4.98z"
+                    />
+                  </svg>
+                  Continue with Google
+                </button>
 
+                <div style={{ display: 'flex', alignItems: 'center', margin: '0 0 16px', gap: '12px' }}>
+                  <div style={{ flex: 1, height: '1px', background: 'rgba(255, 255, 255, 0.1)' }} />
+                  <span style={{ fontSize: '11px', color: 'var(--mute)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                    or continue with email
+                  </span>
+                  <div style={{ flex: 1, height: '1px', background: 'rgba(255, 255, 255, 0.1)' }} />
+                </div>
+              </>
+            )}
 
             {/* Form */}
             <form onSubmit={handleAuthSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+              {authMode === 'signup' && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                  <label htmlFor="auth-name" className="caption mute font-medium">
+                    Your Name or Agency
+                  </label>
+                  <input
+                    id="auth-name"
+                    type="text"
+                    className="text-input"
+                    placeholder="e.g. Alex Rivera"
+                    value={displayName}
+                    onChange={(e) => setDisplayName(e.target.value)}
+                    disabled={authLoading}
+                    style={{ background: 'rgba(255,255,255,0.02)', borderColor: 'rgba(255,255,255,0.08)' }}
+                  />
+                </div>
+              )}
+
               <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
                 <label htmlFor="auth-email" className="caption mute font-medium" style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                   <Mail size={12} /> Email Address
@@ -818,7 +912,7 @@ function Layout({ children }: { children: React.ReactNode }) {
                   </div>
                   {authMode === 'signup' && (
                     <span className="caption mute" style={{ fontSize: '11px', marginTop: '4px' }}>
-                      Must be 8+ characters with an uppercase, lowercase, number, and special character.
+                      Must be at least 6 characters.
                     </span>
                   )}
                 </div>
@@ -851,7 +945,7 @@ function Layout({ children }: { children: React.ReactNode }) {
             </form>
 
             {/* Toggle Sign In / Sign Up */}
-            <div style={{ marginTop: '24px', borderTop: '1px solid var(--hairline)', paddingTop: '16px', textAlign: 'center' }}>
+            <div style={{ marginTop: '20px', borderTop: '1px solid var(--hairline)', paddingTop: '16px', textAlign: 'center' }}>
               <p className="caption mute">
                 {authMode === 'signin' ? (
                   <>
@@ -907,7 +1001,13 @@ function App() {
           <Route path="/legal/acceptable-use-policy" element={<AcceptableUse />} />
           <Route path="/legal/trust-center" element={<TrustCenter />} />
 
-          {/* Legacy route redirects for backward compatibility */}
+          {/* Auth routes */}
+          <Route path="/login" element={<Home />} />
+          <Route path="/signin" element={<Home />} />
+          <Route path="/signup" element={<Home />} />
+          <Route path="/register" element={<Home />} />
+
+          {/* Legacy route redirects */}
           <Route path="/terms" element={<Navigate to="/legal/terms-of-service" replace />} />
           <Route path="/privacy" element={<Navigate to="/legal/privacy-policy" replace />} />
 

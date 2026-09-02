@@ -377,7 +377,7 @@ button {
   backdrop-filter: blur(24px) saturate(1.4);
   -webkit-backdrop-filter: blur(24px) saturate(1.4);
   border-bottom: 1px solid rgba(255, 255, 255, 0.04);
-  height: 56px;
+  height: 64px;
   position: sticky;
   top: 0;
   z-index: 100;
@@ -391,14 +391,16 @@ button {
 }
 
 .nav-container {
-  max-width: 1280px;
-  margin: 0 auto;
+  max-width: 100%;
+  width: 100%;
+  margin: 0;
   padding: 0 32px;
   height: 100%;
   display: flex;
   align-items: center;
   justify-content: space-between;
 }
+
 
 .brand-logo {
   color: var(--ink);
@@ -416,9 +418,10 @@ button {
 }
 
 .brand-logo img {
-  height: 26px;
+  height: 36px !important;
   width: auto;
 }
+
 
 .nav-links {
   display: flex;
@@ -540,6 +543,56 @@ button {
   border-color: rgba(255, 128, 31, 0.35);
   box-shadow: 0 0 16px rgba(255, 128, 31, 0.12);
 }
+
+/* ==========================================================================
+   AUTHENTICATION & OVERLAY MODAL SYSTEM
+   ========================================================================== */
+.modal-backdrop {
+  position: fixed !important;
+  inset: 0 !important;
+  top: 0 !important;
+  left: 0 !important;
+  right: 0 !important;
+  bottom: 0 !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  background: rgba(0, 0, 0, 0.82) !important;
+  backdrop-filter: blur(12px) !important;
+  -webkit-backdrop-filter: blur(12px) !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: 16px !important;
+  z-index: 9999999 !important;
+  animation: fadeIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) !important;
+}
+
+.modal-card {
+  width: 100% !important;
+  max-width: 440px !important;
+  background: #0d0f14 !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  border-radius: 18px !important;
+  padding: 32px !important;
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.8), 0 0 40px rgba(255, 128, 31, 0.08) !important;
+  position: relative !important;
+  z-index: 10000000 !important;
+  max-height: 92vh !important;
+  overflow-y: auto !important;
+  animation: modalPop 0.25s cubic-bezier(0.16, 1, 0.3, 1) !important;
+}
+
+@keyframes modalPop {
+  0% {
+    opacity: 0;
+    transform: scale(0.95) translateY(10px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
 
 @keyframes blink {
 
@@ -3611,4 +3664,11 @@ section:hover,
 .nav-dashboard-btn:hover,
 .faq-card:hover {
   transform: none !important;
+}
+
+.pixel-blast-container {
+  width: 100%;
+  height: 100%;
+  position: relative;
+  overflow: hidden;
 }

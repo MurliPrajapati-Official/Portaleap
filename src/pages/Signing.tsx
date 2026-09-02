@@ -7,7 +7,7 @@ const SignatureCanvas = (SignatureCanvasLib as any).default || SignatureCanvasLi
 import { db, Tag, Document } from '../lib/db';
 import { emailService } from '../lib/email';
 import { PdfViewer } from '../components/PdfViewer';
-import { OWNER_EMAIL, supabase } from '../lib/supabase';
+import { OWNER_EMAIL } from '../lib/supabase';
 import { EmailContactModal } from '../components/EmailContactModal';
 import { setSigningDocumentSEO, resetOpenGraph } from '../lib/seo';
 
@@ -80,7 +80,8 @@ export default function Signing() {
         return;
       }
 
-      const doc = await db.getDocument(rec.document_id);
+      const docId = rec.document?.id || rec.document_id || '';
+      const doc = rec.document || (docId ? await db.getDocument(docId) : null);
       if (!doc || doc.status === 'Signed') {
         navigate('/404', { replace: true });
         return;
@@ -95,7 +96,7 @@ export default function Signing() {
       setDocument(doc);
       
       db.getTags(doc.id).then(allTags => {
-        const visibleTags = allTags.filter(t => !t.group_id || t.group_id === rec.group_id);
+        const visibleTags = allTags.filter(t => !t.group_id || t.group_id === (rec.recipient?.group_id || rec.group_id));
         setTags(visibleTags);
         
         db.getResponses(doc.id).then(resData => {
@@ -114,17 +115,12 @@ export default function Signing() {
       let finalEmail = '';
       let finalLogo = '';
 
-      // Secure database resolution (avoids relying on easily forgeable query parameters)
       const dbPlan = await db.getUserPlan(doc.owner_id);
       if (dbPlan !== 'Free') {
         plan = dbPlan;
         const settings = await db.getBrandingSettings(doc.owner_id);
-        finalEmail = settings.email || await db.getUserEmail(doc.owner_id);
-        finalLogo = settings.logoUrl;
-        if (finalLogo && !finalLogo.startsWith('http') && !finalLogo.startsWith('data:') && supabase) {
-          const { data } = supabase.storage.from('documents').getPublicUrl(finalLogo);
-          finalLogo = data?.publicUrl || '';
-        }
+        finalEmail = settings.email || (await db.getUserEmail()) || '';
+        finalLogo = settings.logoUrl || settings.logo_url || '';
       }
 
       setOwnerPlan(plan);
@@ -240,8 +236,7 @@ export default function Signing() {
         return;
       }
 
-      // Submit responses and verify signature atomically using secure RPC function
-      await db.submitSigning(document.id, token, payload);
+      await db.submitSigning(token, payload, true);
 
       // Verify updated document status to send notifications
       const updatedDoc = await db.getDocument(document.id);

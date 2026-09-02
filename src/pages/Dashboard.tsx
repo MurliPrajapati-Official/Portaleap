@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useDropzone } from 'react-dropzone';
 import { db, User, Document, Template, TeamMember, ActivityLog } from '../lib/db';
-import { supabase, OWNER_EMAIL, SUPPORT_EMAIL } from '../lib/supabase';
+import { OWNER_EMAIL, SUPPORT_EMAIL } from '../lib/supabase';
 import { generateSignature } from '../lib/utils';
 import { EmailContactModal } from '../components/EmailContactModal';
 import { DocumentJourneyModal } from '../components/DocumentJourneyModal';
@@ -144,7 +144,6 @@ export default function Dashboard() {
   };
 
   const handleLogout = async () => {
-    await supabase.auth.signOut();
     localStorage.removeItem('portaleap_active_workspace_id');
     navigate('/');
     window.location.reload();
@@ -275,7 +274,7 @@ export default function Dashboard() {
     }
 
     try {
-      await db.changePassword(newPassword);
+      await db.changePassword('', newPassword);
       localStorage.setItem('last_password_change_timestamp', now.toString());
       setPasswordSuccess("Password updated successfully!");
       setNewPassword('');
@@ -301,7 +300,7 @@ export default function Dashboard() {
         setIsDeletingAccount(true);
         setDeleteError(null);
         try {
-          await db.deleteAccount(currentUser.id);
+          await db.deleteAccount();
           showAlert("Your account and all associated data have been permanently purged. Redirecting you to home page.", "info", "Account Deleted");
           setTimeout(() => {
             handleLogout();
@@ -489,53 +488,22 @@ export default function Dashboard() {
     }, "Clear All Logs");
   };
 
-  // Live Supabase Realtime Listener for Instant Signature Detection & Auto-Sync
+  // Interval poller for Live Status Detection & Auto-Sync
   useEffect(() => {
     if (!activeWorkspace?.id) return;
     const wsId = activeWorkspace.id;
 
-    const channel = supabase
-      .channel(`realtime-docs-${wsId}`)
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'documents' },
-        async (payload) => {
-          console.log('⚡ Realtime Document Payload:', payload);
-          if (payload.eventType === 'UPDATE') {
-            const updated = payload.new as Document;
-            setDocs(prev => {
-              const next = prev.map(d => d.id === updated.id ? { ...d, ...updated } : d);
-              setCachedData(`portaleap_cache_docs_${wsId}`, next);
-              return next;
-            });
-
-            if (updated.status === 'Signed') {
-              showAlert(`⚡ LIVE ALERT: Document "${updated.title}" was just electronically signed!`, 'success', 'Signature Detected');
-              loadActivityLogs(true);
-            }
-          } else if (payload.eventType === 'INSERT') {
-            const newDoc = payload.new as Document;
-            setDocs(prev => {
-              const next = [newDoc, ...prev.filter(d => d.id !== newDoc.id)];
-              setCachedData(`portaleap_cache_docs_${wsId}`, next);
-              return next;
-            });
-          } else if (payload.eventType === 'DELETE') {
-            const deletedId = (payload.old as any).id;
-            setDocs(prev => {
-              const next = prev.filter(d => d.id !== deletedId);
-              setCachedData(`portaleap_cache_docs_${wsId}`, next);
-              return next;
-            });
-          }
-        }
-      )
-      .subscribe();
+    const interval = setInterval(async () => {
+      try {
+        const latestDocs = await db.getDocuments(wsId);
+        setDocs(latestDocs);
+      } catch (e) {}
+    }, 15000);
 
     return () => {
-      supabase.removeChannel(channel);
+      clearInterval(interval);
     };
-  }, [activeWorkspace?.id, setCachedData, loadActivityLogs]);
+  }, [activeWorkspace?.id]);
 
   const loadPendingRequests = useCallback(async () => {
     try {
@@ -3148,6 +3116,7 @@ export default function Dashboard() {
                           setIsBrandingSaving(true);
                           try {
                             await db.saveBrandingSettings(currentUser.id, {
+                              logo_url: brandingLogo,
                               logoUrl: brandingLogo,
                               email: brandingEmail
                             });

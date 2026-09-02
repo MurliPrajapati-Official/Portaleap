@@ -1,31 +1,31 @@
-import { supabase } from './supabase';
+/**
+ * Transactional Email Dispatcher Service
+ * Architecture: v8.0.0 (Cloudflare Edge Worker API Gateway)
+ */
 
-if (!import.meta.env.VITE_BACKEND_URL) {
-  console.error('CRITICAL: VITE_BACKEND_URL is missing!');
-}
-const BACKEND_URL = (import.meta.env.VITE_BACKEND_URL || '').replace(/\/+$/, '');
+import { db } from './db';
+
+const BACKEND_URL = (import.meta.env.VITE_BACKEND_URL || 'https://portaleap.pages.dev/api').replace(/\/+$/, '');
 
 export interface EmailEventDetail {
   to: string;
   subject: string;
-  body: string;
-  templateType: 'sign_request' | 'document_signed' | 'password_reset';
+  body?: string;
+  templateType: 'sign_request' | 'document_signed' | 'password_reset' | 'team_invite';
 }
 
 export const emailService = {
-  send: async (to: string, subject: string, templateType: EmailEventDetail['templateType'] | 'team_invite', actionUrl?: string, extraParams?: { docTitle?: string; recipientName?: string }) => {
+  send: async (to: string, subject: string, templateType: EmailEventDetail['templateType'], actionUrl?: string, extraParams?: { docTitle?: string; recipientName?: string }) => {
     console.log(`[Email Dispatched to Backend] To: ${to} | Subject: ${subject}`);
     const event = new CustomEvent('email-sent', {
       detail: { to, subject, templateType }
     });
     window.dispatchEvent(event);
 
-    let token = null;
-    const { data: { session } } = await supabase.auth.getSession();
-    token = session?.access_token;
+    const token = await db.getAuthToken();
 
     try {
-      const response = await fetch(`${BACKEND_URL}/api/send-email`, {
+      const response = await fetch(`${BACKEND_URL}/send-email`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -44,7 +44,6 @@ export const emailService = {
       if (!response.ok) {
         throw new Error(data.error || 'Failed to dispatch email');
       }
-      console.log('[Backend Mailer Success]', data);
       return data;
     } catch (err: any) {
       console.error('[Backend Mailer Failed]', err);

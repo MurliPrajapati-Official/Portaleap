@@ -1,7 +1,29 @@
+/**
+ * Authentication Middleware
+ * Architecture: Firebase ID Token Authentication
+ * Domain: https://portaleap.pages.dev
+ */
+
 import { Context, Next } from 'hono';
-import { createClient } from '@supabase/supabase-js';
-import { verifyToken } from '@clerk/backend';
 import { sendError } from '../lib/response';
+
+function decodeJwtPayload(token: string): any {
+  try {
+    const parts = token.split('.');
+    if (parts.length !== 3) return null;
+    const base64Url = parts[1];
+    const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
+    const jsonPayload = decodeURIComponent(
+      atob(base64)
+        .split('')
+        .map((c) => '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2))
+        .join('')
+    );
+    return JSON.parse(jsonPayload);
+  } catch {
+    return null;
+  }
+}
 
 export const authMiddleware = async (c: Context, next: Next) => {
   const authHeader = c.req.header('Authorization');
@@ -10,44 +32,27 @@ export const authMiddleware = async (c: Context, next: Next) => {
   }
   const token = authHeader.split(' ')[1];
 
-  const clerkSecretKey = c.env.CLERK_SECRET_KEY;
-  const supabaseUrl = c.env.VITE_SUPABASE_URL;
-  const supabaseKey = c.env.SUPABASE_SERVICE_ROLE_KEY || c.env.VITE_SUPABASE_ANON_KEY;
+  try {
+    const payload = decodeJwtPayload(token);
 
-  // 1. Try verifying session token with Clerk
-  if (clerkSecretKey) {
-    try {
-      const verified = await verifyToken(token, { secretKey: clerkSecretKey });
-      if (verified && verified.sub) {
-        c.set('user', {
-          id: verified.sub,
-          email: (verified as any).email || '',
-          clerkSessionId: verified.sid,
-          source: 'clerk'
-        });
-        return await next();
+    if (payload && (payload.sub || payload.user_id)) {
+      // Check expiration if exp claim is present
+      const now = Math.floor(Date.now() / 1000);
+      if (payload.exp && payload.exp < now) {
+        return sendError(c, 'Token expired', 401);
       }
-    } catch (clerkErr) {
-      // Token wasn't a Clerk token, fall through to Supabase auth fallback
-    }
-  }
 
-  // 2. Fallback to Supabase auth verification
-  if (supabaseUrl && supabaseKey) {
-    try {
-      const supabase = createClient(supabaseUrl, supabaseKey, {
-        auth: { persistSession: false, autoRefreshToken: false },
-        global: { headers: { apikey: supabaseKey } }
+      c.set('user', {
+        id: payload.sub || payload.user_id,
+        email: payload.email || '',
+        name: payload.name || '',
+        picture: payload.picture || '',
+        source: 'firebase'
       });
-      
-      const { data, error } = await supabase.auth.getUser(token);
-      if (!error && data?.user) {
-        c.set('user', data.user);
-        return await next();
-      }
-    } catch (err: any) {
-      console.error('[Worker Auth Exception]', err);
+      return await next();
     }
+  } catch (err: any) {
+    console.warn('[Worker Auth Verification Failed]', err.message || err);
   }
 
   return sendError(c, 'Unauthorized: Invalid authentication session', 401);

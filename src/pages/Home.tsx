@@ -68,14 +68,14 @@ export default function Home() {
     const rect = e.currentTarget.getBoundingClientRect();
     const clientX = 'touches' in e ? e.touches[0].clientX : e.clientX;
     const clientY = 'touches' in e ? e.touches[0].clientY : e.clientY;
-    
+
     let x = clientX - rect.left - dragOffset.x;
     let y = clientY - rect.top - dragOffset.y;
-    
+
     // Restrict within the PDF page container boundaries
     x = Math.max(8, Math.min(x, rect.width - 120));
     y = Math.max(8, Math.min(y, rect.height - 40));
-    
+
     setSimPlacedFields(prev => prev.map(f => {
       if (f.uid === draggedFieldUid) {
         return { ...f, x: `${x}px`, y: `${y}px` };
@@ -94,7 +94,7 @@ export default function Home() {
     let baseLeft = 40;
     let baseTop = 168;
     let fieldLabel = 'Signature';
-    
+
     if (type === 'date') {
       baseLeft = 200;
       baseTop = 168;
@@ -104,7 +104,7 @@ export default function Home() {
       baseTop = 108;
       fieldLabel = 'Text Input';
     }
-    
+
     const newField: SimField = {
       uid: type + '-' + Date.now(),
       type: type as any,
@@ -193,7 +193,7 @@ export default function Home() {
     } else {
       window.document.body.style.overflow = '';
     }
-    
+
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         if (alertConfig?.show) {
@@ -225,7 +225,7 @@ export default function Home() {
 
   const handleSelectPlan = async (plan: string, _price: string) => {
     const user = await db.getUser();
-    
+
     if (!user) {
       showAlert("Please create an account or sign in first to select a plan.", "warning", "Sign In Required");
       navigate('/join');
@@ -245,7 +245,7 @@ export default function Home() {
             const req = await db.submitSubscriptionRequest(ws.id, plan as any, isAnnual ? 'Yearly' : 'Monthly', 'UPI', 'OWNER-BYPASS-' + Date.now());
             await db.approveSubscriptionRequest(req.id);
           }
-        } catch (e) {}
+        } catch (e) { }
       }
       window.dispatchEvent(new Event('plan-updated'));
       navigate('/dashboard');
@@ -395,32 +395,23 @@ export default function Home() {
       <div className="hero-stripe" style={{ paddingBottom: '24px', paddingTop: '100px' }}>
         <div className="hero-content" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
 
-          {/* Announcement Pill */}
-          <div className="animate-slide-up" style={{ 
-            background: 'rgba(255, 128, 31, 0.1)', 
-            border: '1px solid rgba(255, 128, 31, 0.2)', 
-            borderRadius: '100px', 
-            padding: '4px 12px', 
-            fontSize: '12px', 
-            color: 'var(--accent-orange)', 
-            fontWeight: 500, 
-            marginBottom: '40px',
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '6px'
-          }}>
-            <Sparkles size={12} /> New Workflow Automation is Live <ArrowRight size={12} />
-          </div>
-
           <h1 className="display-xxl animate-slide-up delay-1" style={{ fontSize: 'clamp(44px, 7vw, 76px)', lineHeight: 1.05, maxWidth: '700px', margin: '0 auto 30px' }}>
-            Stop using <span style={{ background: 'linear-gradient(90deg, #ff801f, #ffc53d)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>5 tools</span><br/>
-            to manage<br/>
+            Stop using <span style={{ background: 'linear-gradient(90deg, #ff801f, #ffc53d)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>5 tools</span><br />
+            to manage<br />
             <span style={{ background: 'linear-gradient(90deg, #fcfdff, #c1c5c6)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>1 client.</span>
           </h1>
 
-          <p className="subtitle animate-slide-up delay-2" style={{ maxWidth: '640px', margin: '0 auto 44px', lineHeight: 1.6, fontSize: '18px', color: 'var(--charcoal)', fontWeight: 500 }}>
+          <p className="subtitle animate-slide-up delay-2" style={{
+            maxWidth: '640px',
+            margin: '0 auto 44px',
+            lineHeight: 1.6,
+            fontSize: '18px',
+            color: '#cbd5e1',
+            fontWeight: 400,
+            textAlign: 'center'
+          }}>
             Onboard clients, collect information, sign agreements and manage projects.<br />
-            Everything inside one secure workspace.
+            Everything inside <span style={{ color: '#ffffff', fontWeight: 600, borderBottom: '1.5px solid var(--accent-orange)' }}>one secure workspace.</span>
           </p>
 
           <div className="hero-actions animate-slide-up delay-3" style={{ marginBottom: '52px', display: 'flex', gap: '16px' }}>
@@ -431,7 +422,7 @@ export default function Home() {
               See How It Works
             </button>
           </div>
-          
+
           {/* Social Proof */}
           <div className="animate-slide-up delay-4" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '12px', marginBottom: '80px' }}>
             <div style={{ display: 'flex', color: 'var(--accent-orange)', gap: '4px', letterSpacing: '4px', fontSize: '16px' }}>
@@ -454,7 +445,7 @@ export default function Home() {
         <div style={{ maxWidth: '100%', margin: '48px auto 0', position: 'relative', zIndex: 10, overflow: 'hidden' }}>
           {/* Glow behind the simulator */}
           <div style={{ position: 'absolute', inset: '-30px', background: 'radial-gradient(circle, rgba(255, 128, 31, 0.06) 0%, transparent 75%)', filter: 'blur(40px)', zIndex: -1, pointerEvents: 'none' }} />
-          
+
           {/* Simulator Card Container */}
           <div className="browser-mockup" style={{
             background: 'rgba(8, 8, 10, 0.65)',
@@ -542,7 +533,7 @@ export default function Home() {
 
             {/* Simulator Main Display Box */}
             <div style={{ minHeight: '380px', padding: '24px', background: 'rgba(0,0,0,0.1)' }}>
-              
+
               {/* Tab Content: Builder */}
               {simActiveTab === 'builder' && (
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '20px', animation: 'fadeIn 0.2s ease-out' }}>
@@ -597,12 +588,12 @@ export default function Home() {
                         })}
                       </div>
                     </div>
-                    
+
                     <div style={{ marginTop: '24px', paddingTop: '16px', borderTop: '1px solid var(--hairline)' }}>
                       <p className="caption mute" style={{ lineHeight: '1.4' }}>
                         💡 Click any smart tag to place it on the contract canvas. You can reset anytime.
                       </p>
-                      <button 
+                      <button
                         onClick={() => setSimPlacedFields([])}
                         className="button-outline w-full"
                         style={{ height: '30px', fontSize: '11px', marginTop: '12px', padding: 0 }}
@@ -613,7 +604,7 @@ export default function Home() {
                   </div>
 
                   {/* Right: Mock PDF Canvas */}
-                  <div 
+                  <div
                     onMouseMove={handleCanvasDragMove}
                     onMouseUp={handleCanvasDragEnd}
                     onMouseLeave={handleCanvasDragEnd}
@@ -726,7 +717,7 @@ export default function Home() {
                     {/* Mock contract footer */}
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderTop: '1px solid #e0e0e0', paddingTop: '12px', fontSize: '9px', color: '#666' }}>
                       <span>Client signature required at tags.</span>
-                      <button 
+                      <button
                         onClick={() => setSimActiveTab('portal')}
                         className="button-primary"
                         style={{ height: '26px', background: 'var(--accent-orange)', color: 'black', fontWeight: 'bold', fontSize: '10px', padding: '0 12px' }}
@@ -798,7 +789,7 @@ export default function Home() {
                       </p>
 
                       {/* Interactive Simulated Sign Pad */}
-                      <div 
+                      <div
                         onMouseDown={handleSimPadStart}
                         onMouseMove={handleSimPadMove}
                         onMouseUp={handleSimPadEnd}
@@ -884,7 +875,7 @@ export default function Home() {
                         <h3 style={{ fontSize: '24px', fontWeight: 'bold', color: 'var(--ink)', margin: 0 }}>94.2%</h3>
                       </div>
                     </div>
-                    
+
                     <div style={{ background: 'var(--surface-elevated)', border: '1px solid var(--hairline)', borderRadius: '10px', padding: '20px', display: 'flex', alignItems: 'center', gap: '16px', textAlign: 'left' }}>
                       <div style={{ width: '48px', height: '48px', borderRadius: '10px', background: 'rgba(255, 128, 31, 0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--accent-orange)', flexShrink: 0 }}>
                         <Zap size={24} />
@@ -894,7 +885,7 @@ export default function Home() {
                         <h3 style={{ fontSize: '24px', fontWeight: 'bold', color: 'var(--ink)', margin: 0 }}>14.8 Min</h3>
                       </div>
                     </div>
-                    
+
                     <div style={{ background: 'var(--surface-elevated)', border: '1px solid var(--hairline)', borderRadius: '10px', padding: '20px', display: 'flex', alignItems: 'center', gap: '16px', textAlign: 'left' }}>
                       <div style={{ width: '48px', height: '48px', borderRadius: '10px', background: 'rgba(17, 255, 153, 0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--accent-green)', flexShrink: 0 }}>
                         <CreditCard size={24} />
@@ -960,24 +951,26 @@ export default function Home() {
             Managing client work shouldn't mean switching between 5 different tools.
           </p>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '32px', textAlign: 'left' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '32px', textAlign: 'left' }}>
             {/* Old Way */}
             <div style={{
-              background: 'rgba(255, 32, 71, 0.02)',
-              border: '1px solid rgba(255, 32, 71, 0.15)',
+              background: 'radial-gradient(ellipse at top left, rgba(255, 77, 106, 0.12), transparent 70%), rgba(20, 10, 15, 0.72)',
+              backdropFilter: 'blur(24px)',
+              WebkitBackdropFilter: 'blur(24px)',
+              border: '1.5px solid rgba(255, 77, 106, 0.35)',
               borderRadius: 'var(--rounded-lg)',
               padding: '36px',
               position: 'relative',
-              boxShadow: '0 20px 40px rgba(0,0,0,0.3)'
+              boxShadow: '0 20px 40px rgba(0,0,0,0.5), 0 0 30px rgba(255, 50, 80, 0.10)'
             }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '24px' }}>
-                <div style={{ width: '40px', height: '40px', borderRadius: '50%', background: 'rgba(255, 32, 71, 0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--accent-red)' }}>
-                  <X size={20} />
+              <div style={{ display: 'flex', alignItems: 'center', gap: '14px', marginBottom: '28px' }}>
+                <div style={{ width: '44px', height: '44px', borderRadius: '50%', background: 'rgba(255, 77, 106, 0.2)', border: '1px solid rgba(255, 77, 106, 0.4)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#ff4d6a', flexShrink: 0 }}>
+                  <X size={22} />
                 </div>
-                <h3 className="heading-sm" style={{ color: 'var(--accent-red)', margin: 0 }}>The Scattered Way</h3>
+                <h3 className="heading-sm" style={{ color: '#ff4d6a', margin: 0, fontWeight: 700, fontSize: '20px' }}>The Scattered Way</h3>
               </div>
-              
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
                 {[
                   { label: "Intake Forms", desc: "Forms to collect initial client information." },
                   { label: "Endless Emails", desc: "Chasing clients for answers and missing details." },
@@ -986,68 +979,76 @@ export default function Home() {
                   { label: "Contracts", desc: "Separate tools for agreement signatures." },
                   { label: "Spreadsheets", desc: "Manual client tracking and follow-up lists." }
                 ].map((item, i) => (
-                  <div key={i} style={{ display: 'flex', gap: '12px' }}>
-                    <AlertCircle size={16} style={{ color: 'var(--accent-red)', flexShrink: 0, marginTop: '2px' }} />
+                  <div key={i} style={{ display: 'flex', gap: '14px', alignItems: 'flex-start' }}>
+                    <AlertCircle size={18} style={{ color: '#ff4d6a', flexShrink: 0, marginTop: '2px' }} />
                     <div>
-                      <p style={{ margin: 0, fontWeight: 600, fontSize: '14px', color: 'var(--ink)' }}>{item.label}</p>
-                      <p style={{ margin: 0, fontSize: '12px', color: 'var(--mute)' }}>{item.desc}</p>
+                      <p style={{ margin: 0, fontWeight: 700, fontSize: '15px', color: '#ffffff' }}>{item.label}</p>
+                      <p style={{ margin: 0, fontSize: '13px', color: '#cbd5e1', marginTop: '2px', fontWeight: 500 }}>{item.desc}</p>
                     </div>
                   </div>
                 ))}
               </div>
-              
-              <div style={{ borderTop: '1px solid rgba(255, 32, 71, 0.1)', marginTop: '24px', paddingTop: '16px' }}>
-                <span style={{ fontSize: '13px', color: 'var(--accent-red)', fontWeight: 600 }}>Result: Chaos and client frustration</span>
+
+              <div style={{ borderTop: '1px solid rgba(255, 77, 106, 0.25)', marginTop: '28px', paddingTop: '18px' }}>
+                <div style={{ display: 'inline-block', background: 'rgba(255, 77, 106, 0.15)', border: '1px solid rgba(255, 77, 106, 0.3)', padding: '8px 14px', borderRadius: '6px' }}>
+                  <span style={{ fontSize: '13px', color: '#ff6b81', fontWeight: 700 }}>Result: Chaos and client frustration</span>
+                </div>
               </div>
             </div>
 
             {/* New Way */}
             <div style={{
-              background: 'rgba(17, 255, 153, 0.02)',
-              border: '1px solid rgba(17, 255, 153, 0.15)',
+              background: 'radial-gradient(ellipse at top left, rgba(17, 255, 153, 0.12), transparent 70%), rgba(8, 22, 16, 0.72)',
+              backdropFilter: 'blur(24px)',
+              WebkitBackdropFilter: 'blur(24px)',
+              border: '1.5px solid rgba(17, 255, 153, 0.35)',
               borderRadius: 'var(--rounded-lg)',
               padding: '36px',
               position: 'relative',
-              boxShadow: '0 0 30px rgba(17, 255, 153, 0.03)'
+              boxShadow: '0 20px 40px rgba(0,0,0,0.5), 0 0 30px rgba(17, 255, 153, 0.12)'
             }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '24px' }}>
-                <div style={{ width: '40px', height: '40px', borderRadius: '50%', background: 'rgba(17, 255, 153, 0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--accent-green)' }}>
-                  <CheckCircle2 size={20} />
+              <div style={{ display: 'flex', alignItems: 'center', gap: '14px', marginBottom: '28px' }}>
+                <div style={{ width: '44px', height: '44px', borderRadius: '50%', background: 'rgba(17, 255, 153, 0.2)', border: '1px solid rgba(17, 255, 153, 0.4)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#11ff99', flexShrink: 0 }}>
+                  <CheckCircle2 size={22} />
                 </div>
-                <h3 className="heading-sm" style={{ color: 'var(--accent-green)', margin: 0 }}>One Portal</h3>
+                <h3 className="heading-sm" style={{ color: '#11ff99', margin: 0, fontWeight: 700, fontSize: '20px' }}>One Portal</h3>
               </div>
 
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-                <div style={{ display: 'flex', gap: '16px', background: 'rgba(255,255,255,0.02)', border: '1px solid var(--hairline)', padding: '16px', borderRadius: '8px' }}>
-                  <Users size={20} style={{ color: 'var(--accent-green)', flexShrink: 0 }} />
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
+                <div style={{ display: 'flex', gap: '16px', background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(17, 255, 153, 0.20)', padding: '18px', borderRadius: '10px' }}>
+                  <Users size={22} style={{ color: '#11ff99', flexShrink: 0, marginTop: '2px' }} />
                   <div>
-                    <p style={{ margin: 0, fontWeight: 600, fontSize: '14px', color: 'var(--ink)' }}>Everything Organized</p>
-                    <p style={{ margin: 0, fontSize: '12px', color: 'var(--mute)', marginTop: '2px' }}>Your clients log into a single, clean workspace link with your branding.</p>
+                    <p style={{ margin: 0, fontWeight: 700, fontSize: '15px', color: '#ffffff' }}>Everything Organized</p>
+                    <p style={{ margin: 0, fontSize: '13px', color: '#cbd5e1', marginTop: '3px', fontWeight: 500 }}>Your clients log into a single, clean workspace link with your branding.</p>
                   </div>
                 </div>
 
-                <div style={{ display: 'flex', gap: '16px', background: 'rgba(255,255,255,0.02)', border: '1px solid var(--hairline)', padding: '16px', borderRadius: '8px' }}>
-                  <Zap size={20} style={{ color: 'var(--accent-green)', flexShrink: 0 }} />
+                <div style={{ display: 'flex', gap: '16px', background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(17, 255, 153, 0.20)', padding: '18px', borderRadius: '10px' }}>
+                  <Zap size={22} style={{ color: '#11ff99', flexShrink: 0, marginTop: '2px' }} />
                   <div>
-                    <p style={{ margin: 0, fontWeight: 600, fontSize: '14px', color: 'var(--ink)' }}>One Shared View</p>
-                    <p style={{ margin: 0, fontSize: '12px', color: 'var(--mute)', marginTop: '2px' }}>Intake, agreements, updates, and deliverables inside one dashboard.</p>
+                    <p style={{ margin: 0, fontWeight: 700, fontSize: '15px', color: '#ffffff' }}>One Shared View</p>
+                    <p style={{ margin: 0, fontSize: '13px', color: '#cbd5e1', marginTop: '3px', fontWeight: 500 }}>Intake, agreements, updates, and deliverables inside one dashboard.</p>
                   </div>
                 </div>
 
-                <div style={{ display: 'flex', gap: '16px', background: 'rgba(255,255,255,0.02)', border: '1px solid var(--hairline)', padding: '16px', borderRadius: '8px' }}>
-                  <Lock size={20} style={{ color: 'var(--accent-green)', flexShrink: 0 }} />
+                <div style={{ display: 'flex', gap: '16px', background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(17, 255, 153, 0.20)', padding: '18px', borderRadius: '10px' }}>
+                  <Lock size={22} style={{ color: '#11ff99', flexShrink: 0, marginTop: '2px' }} />
                   <div>
-                    <p style={{ margin: 0, fontWeight: 600, fontSize: '14px', color: 'var(--ink)' }}>Professional By Default</p>
-                    <p style={{ margin: 0, fontSize: '12px', color: 'var(--mute)', marginTop: '2px' }}>Secure, whitelabeled, and modern. No more messy email attachments.</p>
+                    <p style={{ margin: 0, fontWeight: 700, fontSize: '15px', color: '#ffffff' }}>Professional By Default</p>
+                    <p style={{ margin: 0, fontSize: '13px', color: '#cbd5e1', marginTop: '3px', fontWeight: 500 }}>Secure, whitelabeled, and modern. No more messy email attachments.</p>
                   </div>
                 </div>
               </div>
 
-              <div style={{ borderTop: '1px solid rgba(17, 255, 153, 0.1)', marginTop: '42px', paddingTop: '16px' }}>
-                <span style={{ fontSize: '13px', color: 'var(--accent-green)', fontWeight: 600 }}>Result: Structured onboarding & delivery</span>
+              <div style={{ borderTop: '1px solid rgba(17, 255, 153, 0.25)', marginTop: '28px', paddingTop: '18px' }}>
+                <div style={{ display: 'inline-block', background: 'rgba(17, 255, 153, 0.15)', border: '1px solid rgba(17, 255, 153, 0.3)', padding: '8px 14px', borderRadius: '6px' }}>
+                  <span style={{ fontSize: '13px', color: '#11ff99', fontWeight: 700 }}>Result: Structured onboarding & delivery</span>
+                </div>
               </div>
             </div>
           </div>
+
+
         </div>
       </div>
 
@@ -1063,31 +1064,31 @@ export default function Home() {
 
         <div className="feature-grid" style={{ maxWidth: '100%', margin: '0 auto', zIndex: 2, position: 'relative' }}>
           {[
-            { 
-              step: '01', 
-              title: 'Onboard', 
-              desc: 'Collect client information, background details, and files right from day one using branded intake forms.', 
+            {
+              step: '01',
+              title: 'Onboard',
+              desc: 'Collect client information, background details, and files right from day one using branded intake forms.',
               color: 'var(--accent-blue)',
               details: ['Intake forms', 'File uploads', 'Asset collection']
             },
-            { 
-              step: '02', 
-              title: 'Agree', 
-              desc: 'Review, approve, and sign service agreements, statements of work, and contracts within a secure workspace.', 
+            {
+              step: '02',
+              title: 'Agree',
+              desc: 'Review, approve, and sign service agreements, statements of work, and contracts within a secure workspace.',
               color: 'var(--accent-orange)',
               details: ['Secure agreements', 'Audit trails', 'One-click approvals']
             },
-            { 
-              step: '03', 
-              title: 'Collaborate', 
-              desc: 'Share updates, review drafts, and manage feedback loops. Say goodbye to scattered WhatsApp threads.', 
+            {
+              step: '03',
+              title: 'Collaborate',
+              desc: 'Share updates, review drafts, and manage feedback loops. Say goodbye to scattered WhatsApp threads.',
               color: 'var(--accent-green)',
               details: ['Real-time logs', 'Secure links', 'Feedback threads']
             },
-            { 
-              step: '04', 
-              title: 'Deliver', 
-              desc: 'Share final assets, hand over project files, and mark milestones as complete. Clear, structured, professional.', 
+            {
+              step: '04',
+              title: 'Deliver',
+              desc: 'Share final assets, hand over project files, and mark milestones as complete. Clear, structured, professional.',
               color: 'var(--accent-red)',
               details: ['Final handoff', 'Milestone tracking', 'Asset archiving']
             }
@@ -1550,7 +1551,7 @@ export default function Home() {
                     gap: '32px',
                     alignItems: 'start'
                   }}>
-                    
+
                     {/* LEFT COLUMN: Order Summary & Payment Method */}
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
                       {/* Header & Plan Summary */}
@@ -1594,7 +1595,7 @@ export default function Home() {
                         <label className="caption mute font-medium" style={{ textTransform: 'uppercase', letterSpacing: '0.5px', fontSize: '11px' }}>
                           Select Payment Method
                         </label>
-                        
+
                         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '8px' }}>
                           <button
                             type="button"
@@ -1666,158 +1667,158 @@ export default function Home() {
                           </button>
                         </div>
 
-                            {(() => {
-                              const calculatedAmount = checkoutPlan === 'Starter' ? (isAnnual ? 4990 : 499) : (isAnnual ? 12000 : 1200);
-                              const formattedAmount = `${calculatedAmount}.00`;
-                              const labelText = isAnnual ? `₹${calculatedAmount} INR (Annual)` : `₹${calculatedAmount} INR (Monthly)`;
-                              const rawUpiParams = `pa=${UPI_ID}&pn=Murli%20Prajapati&am=${formattedAmount}&cu=INR&tn=Portaleap%20${checkoutPlan}%20${isAnnual ? 'Annual' : 'Monthly'}&mode=00&orgid=000000`;
+                        {(() => {
+                          const calculatedAmount = checkoutPlan === 'Starter' ? (isAnnual ? 4990 : 499) : (isAnnual ? 12000 : 1200);
+                          const formattedAmount = `${calculatedAmount}.00`;
+                          const labelText = isAnnual ? `₹${calculatedAmount} INR (Annual)` : `₹${calculatedAmount} INR (Monthly)`;
+                          const rawUpiParams = `pa=${UPI_ID}&pn=Murli%20Prajapati&am=${formattedAmount}&cu=INR&tn=Portaleap%20${checkoutPlan}%20${isAnnual ? 'Annual' : 'Monthly'}&mode=00&orgid=000000`;
 
-                              const handleCopyUpi = () => {
-                                if (UPI_ID) {
-                                  navigator.clipboard.writeText(UPI_ID);
-                                  setCopiedUpi(true);
-                                  setTimeout(() => setCopiedUpi(false), 2000);
-                                }
-                              };
+                          const handleCopyUpi = () => {
+                            if (UPI_ID) {
+                              navigator.clipboard.writeText(UPI_ID);
+                              setCopiedUpi(true);
+                              setTimeout(() => setCopiedUpi(false), 2000);
+                            }
+                          };
 
-                              if (upiMethod === 'qr') {
-                                return (
-                                  <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '10px', background: 'rgba(255,255,255,0.02)', border: '1px solid var(--hairline)', padding: '16px', borderRadius: '10px' }}>
-                                    <p className="caption mute text-center" style={{ fontSize: '11px', margin: 0 }}>Scan QR code using GooglePay, PhonePe, Paytm, or BHIM</p>
-                                    
-                                    <img 
-                                      src={`https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${encodeURIComponent(`upi://pay?${rawUpiParams}`)}`}
-                                      alt="UPI Payment QR Code" 
-                                      style={{ width: '130px', height: '130px', border: '4px solid white', borderRadius: '4px' }} 
-                                    />
-                                    
-                                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', margin: 0 }}>
-                                      <p className="body-sm font-semibold" style={{ color: 'var(--ink)', margin: 0 }}>UPI: {UPI_ID}</p>
-                                      <button
-                                        type="button"
-                                        onClick={handleCopyUpi}
-                                        className="button-ghost"
-                                        style={{ padding: '2px 8px', fontSize: '10px', height: 'auto', border: '1px solid var(--hairline)', borderRadius: '4px' }}
-                                      >
-                                        {copiedUpi ? '✓ Copied' : '📋 Copy ID'}
-                                      </button>
-                                    </div>
-                                    <p className="caption mute" style={{ fontSize: '11px', margin: 0 }}>Amount: {labelText}</p>
-                                  </div>
-                                );
-                              } else if (upiMethod === 'app') {
-                                return (
-                                  <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '10px', background: 'rgba(255,255,255,0.02)', border: '1px solid var(--hairline)', padding: '16px', borderRadius: '10px' }}>
-                                    <p className="caption mute text-center" style={{ fontSize: '11px', margin: 0 }}>Tap an app below to launch payment directly</p>
-                                    
-                                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', width: '100%', marginTop: '4px' }}>
-                                      <a 
-                                        href={`intent://pay?${rawUpiParams}#Intent;scheme=upi;package=com.google.android.apps.nbu.paisa.user;end`}
-                                        className="button-outline"
-                                        style={{ fontSize: '13px', padding: '10px 8px', height: 'auto', textDecoration: 'none', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '4px', background: 'rgba(255,255,255,0.02)' }}
-                                      >
-                                        <span style={{ fontSize: '16px', fontWeight: 'bold' }}>G</span>
-                                        Google Pay
-                                      </a>
-                                      <a 
-                                        href={`upi://pay?${rawUpiParams}`}
-                                        className="button-outline"
-                                        style={{ fontSize: '13px', padding: '10px 8px', height: 'auto', textDecoration: 'none', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '4px', background: 'rgba(255,255,255,0.02)' }}
-                                      >
-                                        <span style={{ fontSize: '16px', fontWeight: 'bold' }}>P</span>
-                                        PhonePe
-                                      </a>
-                                      <a 
-                                        href={`intent://pay?${rawUpiParams}#Intent;scheme=upi;package=net.one97.paytm;end`}
-                                        className="button-outline"
-                                        style={{ fontSize: '13px', padding: '10px 8px', height: 'auto', textDecoration: 'none', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '4px', background: 'rgba(255,255,255,0.02)' }}
-                                      >
-                                        <span style={{ fontSize: '16px', fontWeight: 'bold' }}>Paytm</span>
-                                      </a>
-                                      <a 
-                                        href={`upi://pay?${rawUpiParams}`}
-                                        className="button-outline"
-                                        style={{ fontSize: '13px', padding: '10px 8px', height: 'auto', textDecoration: 'none', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '4px', background: 'rgba(255,255,255,0.02)' }}
-                                      >
-                                        <Smartphone size={16} style={{ color: 'var(--accent-blue)' }} />
-                                        Other / iOS
-                                      </a>
-                                    </div>
+                          if (upiMethod === 'qr') {
+                            return (
+                              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '10px', background: 'rgba(255,255,255,0.02)', border: '1px solid var(--hairline)', padding: '16px', borderRadius: '10px' }}>
+                                <p className="caption mute text-center" style={{ fontSize: '11px', margin: 0 }}>Scan QR code using GooglePay, PhonePe, Paytm, or BHIM</p>
 
-                                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '6px' }}>
-                                      <p className="body-sm font-semibold" style={{ color: 'var(--ink)', margin: 0 }}>UPI: {UPI_ID}</p>
-                                      <button
-                                        type="button"
-                                        onClick={handleCopyUpi}
-                                        className="button-ghost"
-                                        style={{ padding: '2px 8px', fontSize: '10px', height: 'auto', border: '1px solid var(--hairline)', borderRadius: '4px' }}
-                                      >
-                                        {copiedUpi ? '✓ Copied' : 'Copy ID'}
-                                      </button>
-                                    </div>
-                                    <p className="caption mute" style={{ fontSize: '11px', margin: 0 }}>Amount: {labelText}</p>
+                                <img
+                                  src={`https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${encodeURIComponent(`upi://pay?${rawUpiParams}`)}`}
+                                  alt="UPI Payment QR Code"
+                                  style={{ width: '130px', height: '130px', border: '4px solid white', borderRadius: '4px' }}
+                                />
 
-                                    <div style={{ background: 'rgba(59, 158, 255, 0.05)', border: '1px solid rgba(59, 158, 255, 0.15)', borderRadius: '6px', padding: '8px 10px', width: '100%', marginTop: '4px' }}>
-                                      <p className="caption mute" style={{ fontSize: '10px', margin: 0, color: 'var(--accent-blue)', lineHeight: '1.4' }}>
-                                        <strong>UPI Lite Limit:</strong> If PhonePe shows a ₹200 limit (UPI Lite), tap <strong>Copy ID</strong> above, open PhonePe, tap <strong>To UPI ID</strong>, paste <code>{UPI_ID}</code>, and pay ₹{calculatedAmount}.
-                                      </p>
-                                    </div>
-                                  </div>
-                                );
-                              } else {
-                                const rzpLink = checkoutPlan === 'Starter' ? RAZORPAY_STARTER_LINK : RAZORPAY_STARTER_LINK;
-                                return (
-                                  <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '14px', background: 'rgba(255,255,255,0.02)', border: '1px solid var(--hairline)', padding: '18px', borderRadius: '10px' }}>
-                                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: 'var(--mute)', fontSize: '13px' }}>
-                                      <CreditCard size={18} style={{ color: 'var(--accent-blue)' }} />
-                                      <span className="font-semibold" style={{ color: 'var(--ink)' }}>Razorpay Direct Card Payment</span>
-                                    </div>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', margin: 0 }}>
+                                  <p className="body-sm font-semibold" style={{ color: 'var(--ink)', margin: 0 }}>UPI: {UPI_ID}</p>
+                                  <button
+                                    type="button"
+                                    onClick={handleCopyUpi}
+                                    className="button-ghost"
+                                    style={{ padding: '2px 8px', fontSize: '10px', height: 'auto', border: '1px solid var(--hairline)', borderRadius: '4px' }}
+                                  >
+                                    {copiedUpi ? '✓ Copied' : '📋 Copy ID'}
+                                  </button>
+                                </div>
+                                <p className="caption mute" style={{ fontSize: '11px', margin: 0 }}>Amount: {labelText}</p>
+                              </div>
+                            );
+                          } else if (upiMethod === 'app') {
+                            return (
+                              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '10px', background: 'rgba(255,255,255,0.02)', border: '1px solid var(--hairline)', padding: '16px', borderRadius: '10px' }}>
+                                <p className="caption mute text-center" style={{ fontSize: '11px', margin: 0 }}>Tap an app below to launch payment directly</p>
 
-                                    {/* Direct Razorpay Launch Button */}
-                                    <a 
-                                      href={rzpLink} 
-                                      target="_blank" 
-                                      rel="noopener noreferrer" 
-                                      className="button-primary w-full" 
-                                      style={{ 
-                                        display: 'flex', 
-                                        alignItems: 'center', 
-                                        justifyContent: 'center', 
-                                        gap: '8px', 
-                                        background: 'linear-gradient(135deg, #0c2340 0%, #1d4ed8 100%)', 
-                                        color: 'white',
-                                        padding: '14px 16px',
-                                        borderRadius: '8px',
-                                        fontWeight: 600,
-                                        fontSize: '13px',
-                                        textDecoration: 'none',
-                                        boxShadow: '0 4px 14px rgba(29, 78, 216, 0.3)'
-                                      }}
-                                    >
-                                      Open Razorpay Checkout Link <ExternalLink size={14} />
-                                    </a>
+                                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', width: '100%', marginTop: '4px' }}>
+                                  <a
+                                    href={`intent://pay?${rawUpiParams}#Intent;scheme=upi;package=com.google.android.apps.nbu.paisa.user;end`}
+                                    className="button-outline"
+                                    style={{ fontSize: '13px', padding: '10px 8px', height: 'auto', textDecoration: 'none', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '4px', background: 'rgba(255,255,255,0.02)' }}
+                                  >
+                                    <span style={{ fontSize: '16px', fontWeight: 'bold' }}>G</span>
+                                    Google Pay
+                                  </a>
+                                  <a
+                                    href={`upi://pay?${rawUpiParams}`}
+                                    className="button-outline"
+                                    style={{ fontSize: '13px', padding: '10px 8px', height: 'auto', textDecoration: 'none', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '4px', background: 'rgba(255,255,255,0.02)' }}
+                                  >
+                                    <span style={{ fontSize: '16px', fontWeight: 'bold' }}>P</span>
+                                    PhonePe
+                                  </a>
+                                  <a
+                                    href={`intent://pay?${rawUpiParams}#Intent;scheme=upi;package=net.one97.paytm;end`}
+                                    className="button-outline"
+                                    style={{ fontSize: '13px', padding: '10px 8px', height: 'auto', textDecoration: 'none', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '4px', background: 'rgba(255,255,255,0.02)' }}
+                                  >
+                                    <span style={{ fontSize: '16px', fontWeight: 'bold' }}>Paytm</span>
+                                  </a>
+                                  <a
+                                    href={`upi://pay?${rawUpiParams}`}
+                                    className="button-outline"
+                                    style={{ fontSize: '13px', padding: '10px 8px', height: 'auto', textDecoration: 'none', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '4px', background: 'rgba(255,255,255,0.02)' }}
+                                  >
+                                    <Smartphone size={16} style={{ color: 'var(--accent-blue)' }} />
+                                    Other / iOS
+                                  </a>
+                                </div>
 
-                                    <p className="caption mute text-center" style={{ fontSize: '11px', margin: 0, lineHeight: '1.5' }}>
-                                      Tap the button above to pay securely via Credit Card, Debit Card, NetBanking, or Wallet on Razorpay.
-                                    </p>
-                                    
-                                    <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', justifyContent: 'center', margin: '2px 0' }}>
-                                      {['VISA', 'MasterCard', 'RuPay', 'NetBanking', 'Amex'].map((brand) => (
-                                        <span key={brand} style={{ background: 'rgba(255,255,255,0.05)', border: '1px solid var(--hairline)', padding: '3px 7px', borderRadius: '4px', fontSize: '10px', fontWeight: 600, color: 'var(--ink)' }}>
-                                          {brand}
-                                        </span>
-                                      ))}
-                                    </div>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '6px' }}>
+                                  <p className="body-sm font-semibold" style={{ color: 'var(--ink)', margin: 0 }}>UPI: {UPI_ID}</p>
+                                  <button
+                                    type="button"
+                                    onClick={handleCopyUpi}
+                                    className="button-ghost"
+                                    style={{ padding: '2px 8px', fontSize: '10px', height: 'auto', border: '1px solid var(--hairline)', borderRadius: '4px' }}
+                                  >
+                                    {copiedUpi ? '✓ Copied' : 'Copy ID'}
+                                  </button>
+                                </div>
+                                <p className="caption mute" style={{ fontSize: '11px', margin: 0 }}>Amount: {labelText}</p>
 
-                                    <div style={{ width: '100%', background: 'rgba(17, 255, 153, 0.04)', border: '1px solid rgba(17, 255, 153, 0.15)', borderRadius: '6px', padding: '8px 10px', textAlign: 'center' }}>
-                                      <p className="caption mute" style={{ fontSize: '10px', margin: 0, color: 'var(--accent-green)', lineHeight: '1.4' }}>
-                                        256-bit Encrypted Razorpay Checkout • Instant Settlement
-                                      </p>
-                                    </div>
-                                  </div>
-                                );
-                              }
-                            })()}
+                                <div style={{ background: 'rgba(59, 158, 255, 0.05)', border: '1px solid rgba(59, 158, 255, 0.15)', borderRadius: '6px', padding: '8px 10px', width: '100%', marginTop: '4px' }}>
+                                  <p className="caption mute" style={{ fontSize: '10px', margin: 0, color: 'var(--accent-blue)', lineHeight: '1.4' }}>
+                                    <strong>UPI Lite Limit:</strong> If PhonePe shows a ₹200 limit (UPI Lite), tap <strong>Copy ID</strong> above, open PhonePe, tap <strong>To UPI ID</strong>, paste <code>{UPI_ID}</code>, and pay ₹{calculatedAmount}.
+                                  </p>
+                                </div>
+                              </div>
+                            );
+                          } else {
+                            const rzpLink = checkoutPlan === 'Starter' ? RAZORPAY_STARTER_LINK : RAZORPAY_STARTER_LINK;
+                            return (
+                              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '14px', background: 'rgba(255,255,255,0.02)', border: '1px solid var(--hairline)', padding: '18px', borderRadius: '10px' }}>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: 'var(--mute)', fontSize: '13px' }}>
+                                  <CreditCard size={18} style={{ color: 'var(--accent-blue)' }} />
+                                  <span className="font-semibold" style={{ color: 'var(--ink)' }}>Razorpay Direct Card Payment</span>
+                                </div>
+
+                                {/* Direct Razorpay Launch Button */}
+                                <a
+                                  href={rzpLink}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="button-primary w-full"
+                                  style={{
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    gap: '8px',
+                                    background: 'linear-gradient(135deg, #0c2340 0%, #1d4ed8 100%)',
+                                    color: 'white',
+                                    padding: '14px 16px',
+                                    borderRadius: '8px',
+                                    fontWeight: 600,
+                                    fontSize: '13px',
+                                    textDecoration: 'none',
+                                    boxShadow: '0 4px 14px rgba(29, 78, 216, 0.3)'
+                                  }}
+                                >
+                                  Open Razorpay Checkout Link <ExternalLink size={14} />
+                                </a>
+
+                                <p className="caption mute text-center" style={{ fontSize: '11px', margin: 0, lineHeight: '1.5' }}>
+                                  Tap the button above to pay securely via Credit Card, Debit Card, NetBanking, or Wallet on Razorpay.
+                                </p>
+
+                                <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', justifyContent: 'center', margin: '2px 0' }}>
+                                  {['VISA', 'MasterCard', 'RuPay', 'NetBanking', 'Amex'].map((brand) => (
+                                    <span key={brand} style={{ background: 'rgba(255,255,255,0.05)', border: '1px solid var(--hairline)', padding: '3px 7px', borderRadius: '4px', fontSize: '10px', fontWeight: 600, color: 'var(--ink)' }}>
+                                      {brand}
+                                    </span>
+                                  ))}
+                                </div>
+
+                                <div style={{ width: '100%', background: 'rgba(17, 255, 153, 0.04)', border: '1px solid rgba(17, 255, 153, 0.15)', borderRadius: '6px', padding: '8px 10px', textAlign: 'center' }}>
+                                  <p className="caption mute" style={{ fontSize: '10px', margin: 0, color: 'var(--accent-green)', lineHeight: '1.4' }}>
+                                    256-bit Encrypted Razorpay Checkout • Instant Settlement
+                                  </p>
+                                </div>
+                              </div>
+                            );
+                          }
+                        })()}
                       </div>
 
                       {/* Security Badge */}
@@ -1832,11 +1833,11 @@ export default function Home() {
                       {upiMethod === 'card' ? (
                         <>
                           {/* PCI-Compliant Hosted Gateway Notice */}
-                          <div style={{ 
-                            background: 'rgba(255, 255, 255, 0.02)', 
-                            border: '1px solid var(--hairline-strong)', 
-                            borderRadius: '10px', 
-                            padding: '20px', 
+                          <div style={{
+                            background: 'rgba(255, 255, 255, 0.02)',
+                            border: '1px solid var(--hairline-strong)',
+                            borderRadius: '10px',
+                            padding: '20px',
                             display: 'flex',
                             flexDirection: 'column',
                             gap: '14px',
@@ -1876,13 +1877,13 @@ export default function Home() {
 
                         <>
                           {/* 3-Step Verification Guide for UPI */}
-                          <div style={{ 
-                            background: 'rgba(255, 255, 255, 0.02)', 
-                            border: '1px solid var(--hairline-strong)', 
-                            borderRadius: '10px', 
-                            padding: '16px', 
-                            fontSize: '12px', 
-                            color: 'var(--mute)', 
+                          <div style={{
+                            background: 'rgba(255, 255, 255, 0.02)',
+                            border: '1px solid var(--hairline-strong)',
+                            borderRadius: '10px',
+                            padding: '16px',
+                            fontSize: '12px',
+                            color: 'var(--mute)',
                             lineHeight: '1.6',
                             textAlign: 'left'
                           }}>
@@ -1960,7 +1961,7 @@ export default function Home() {
       {alertConfig && alertConfig.show && (
         <div className="modal-overlay" style={{ background: 'rgba(0,0,0,0.85)', backdropFilter: 'blur(12px)', zIndex: 99999 }} onClick={() => setAlertConfig(null)}>
           <div
-            className="modal-card" 
+            className="modal-card"
             role="dialog"
             aria-modal="true"
             aria-labelledby="alert-dialog-title"
@@ -1973,8 +1974,8 @@ export default function Home() {
               {alertConfig.isConfirm && (
                 <button className="button-ghost" onClick={() => setAlertConfig(null)} style={{ height: '38px', padding: '0 16px' }}>Cancel</button>
               )}
-              <button 
-                className="button-primary" 
+              <button
+                className="button-primary"
                 onClick={() => {
                   if (alertConfig.onConfirm) alertConfig.onConfirm();
                   setAlertConfig(null);

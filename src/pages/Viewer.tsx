@@ -3,7 +3,7 @@ import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { db, Tag, Document, Response } from '../lib/db';
 import { PdfViewer } from '../components/PdfViewer';
 import { ChevronLeft, Download, ShieldCheck } from 'lucide-react';
-import { supabase } from '../lib/supabase';
+
 import { EmailContactModal } from '../components/EmailContactModal';
 import { setSigningDocumentSEO, resetOpenGraph } from '../lib/seo';
 
@@ -83,17 +83,12 @@ export default function Viewer() {
         let finalEmail = '';
         let finalLogo = '';
 
-        // Secure database resolution (avoids relying on easily forgeable query parameters)
         const dbPlan = await db.getUserPlan(doc.owner_id);
         if (dbPlan !== 'Free') {
           plan = dbPlan;
           const settings = await db.getBrandingSettings(doc.owner_id);
-          finalEmail = settings.email || await db.getUserEmail(doc.owner_id);
-          finalLogo = settings.logoUrl;
-          if (finalLogo && !finalLogo.startsWith('http') && !finalLogo.startsWith('data:') && supabase) {
-            const { data } = supabase.storage.from('documents').getPublicUrl(finalLogo);
-            finalLogo = data?.publicUrl || '';
-          }
+          finalEmail = settings.email || (await db.getUserEmail()) || '';
+          finalLogo = settings.logoUrl || settings.logo_url || '';
         }
 
         setOwnerPlan(plan);

@@ -68,3 +68,12 @@ Always adhere to these security rules when modifying or generating code:
 * Perform all LLM calls on the server; keep keys away from the client browser.
 * Budget tokens per session or per user to prevent high charges.
 * Treat LLM-returned text as unsanitized client inputs (requires XSS filtering).
+
+### 13. Anti-Infinite Loop & Infinite Server Request Protection
+* **Rule**: NEVER write code that can trigger infinite loops, recursive trigger cascades, or infinite client-server polling loops.
+* **Requirements**:
+  * **Frontend Effect Loops**: All `useEffect` hooks, event listeners, and state updates must have explicit dependency arrays and termination conditions to prevent infinite client-server request loops.
+  * **Database & RLS Recursion Safeguard**: Avoid recursive functions or policy triggers where a query on Collection/Table A triggers a lookup on Collection/Table A/B, causing infinite database recursion. Use non-recursive functions or atomic queries.
+  * **Polling & Retry Backoff**: Never write unbounded `while(true)` loops, unthrottled `setInterval` polling, or recursive API retries without exponential backoff and a strict maximum retry limit (e.g. max 5 retries).
+  * **Edge Rate Limiting Circuit Breaker**: Ensure the Cloudflare Edge Rate Limiter (`MY_RATE_LIMITER` - 60 req/min) acts as a hard circuit breaker to automatically drop runaway client loops with `429 Too Many Requests` before they reach the database or cause billing spikes.
+

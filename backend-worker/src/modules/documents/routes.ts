@@ -2,7 +2,6 @@ import { Hono } from 'hono';
 import { S3Client, PutObjectCommand, GetObjectCommand } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { createClient } from '@supabase/supabase-js';
-import { verifyToken } from '@clerk/backend';
 
 import { Bindings, Variables } from '../../app/bindings';
 import { authMiddleware } from '../../middleware/auth';
@@ -29,7 +28,7 @@ documentRoutes.post('/upload', workerRateLimiter(), authMiddleware, async (c) =>
 
     const supabaseUrl = c.env.VITE_SUPABASE_URL;
     const supabaseServiceKey = c.env.SUPABASE_SERVICE_ROLE_KEY;
-    
+
     let userPlan = 'Free';
     if (supabaseUrl && supabaseServiceKey && user && user.id) {
       const supabase = createClient(supabaseUrl, supabaseServiceKey);
@@ -73,11 +72,11 @@ documentRoutes.post('/upload', workerRateLimiter(), authMiddleware, async (c) =>
 
       const signedUrl = await getSignedUrl(s3Client, command, { expiresIn: 3600 });
       const r2Url = `R2://${secureFilename}`;
-      
-      return sendSuccess(c, { 
-        signedUrl: signedUrl, 
-        file_url: r2Url, 
-        filename: secureFilename 
+
+      return sendSuccess(c, {
+        signedUrl: signedUrl,
+        file_url: r2Url,
+        filename: secureFilename
       });
     } else if (supabaseUrl && supabaseServiceKey) {
       const supabase = createClient(supabaseUrl, supabaseServiceKey);
@@ -89,10 +88,10 @@ documentRoutes.post('/upload', workerRateLimiter(), authMiddleware, async (c) =>
       }
 
       const { data: { publicUrl } } = supabase.storage.from('documents').getPublicUrl(secureFilename);
-      return sendSuccess(c, { 
-        signedUrl: data.signedUrl, 
-        file_url: publicUrl, 
-        filename: secureFilename 
+      return sendSuccess(c, {
+        signedUrl: data.signedUrl,
+        file_url: publicUrl,
+        filename: secureFilename
       });
     }
 
@@ -129,15 +128,14 @@ documentRoutes.get('/documents/signed-url', workerRateLimiter(), async (c) => {
     let userEmail: string | undefined;
     let userId: string | undefined;
 
-    // Check Clerk JWT
-    if (c.env.CLERK_SECRET_KEY) {
+    // Check Firebase JWT
+    const parts = token.split('.');
+    if (parts.length === 3) {
       try {
-        const verified = await verifyToken(token, { secretKey: c.env.CLERK_SECRET_KEY });
-        if (verified && verified.sub) {
-          userId = verified.sub;
-          userEmail = (verified as any).email;
-        }
-      } catch (err) {}
+        const payload = JSON.parse(atob(parts[1].replace(/-/g, '+').replace(/_/g, '/')));
+        userId = payload.sub || payload.user_id;
+        userEmail = payload.email;
+      } catch (e) {}
     }
 
     // Check Supabase JWT fallback if Clerk didn't match
@@ -148,7 +146,7 @@ documentRoutes.get('/documents/signed-url', workerRateLimiter(), async (c) => {
           userId = user.id;
           userEmail = user.email;
         }
-      } catch (err) {}
+      } catch (err) { }
     }
 
     if (userId) {
@@ -190,7 +188,7 @@ documentRoutes.get('/documents/signed-url', workerRateLimiter(), async (c) => {
           .select('id, file_url')
           .eq('id', recipient.document_id)
           .maybeSingle();
-        
+
         if (doc && doc.file_url && (doc.file_url.includes(filePath) || decodeURIComponent(doc.file_url).includes(decodeURIComponent(filePath)))) {
           isAuthorized = true;
         }
@@ -243,7 +241,7 @@ documentRoutes.get('/documents', workerRateLimiter(), authMiddleware, async (c) 
   const user = c.get('user');
   const supabase = getSupabaseClient(c);
   const workspaceId = c.req.query('workspace_id');
-  
+
   if (!workspaceId) return sendError(c, 'Missing workspace_id', 400);
 
   try {
@@ -251,19 +249,19 @@ documentRoutes.get('/documents', workerRateLimiter(), authMiddleware, async (c) 
       .from('documents')
       .select('*')
       .or(`workspace_id.eq.${workspaceId},and(workspace_id.is.null,owner_id.eq.${user.id})`);
-      
+
     if (err1) throw err1;
-      
+
     const { data: recs, error: err2 } = await supabase
       .from('recipients')
       .select('document_id, token')
       .eq('email', user.email);
-      
+
     if (err2) throw err2;
-    
+
     const docIds = new Set<string>();
     if (recs) recs.forEach((r: any) => docIds.add(r.document_id));
-    
+
     let sharedDocs: any[] = [];
     if (docIds.size > 0) {
       const { data: sDocs, error: err3 } = await supabase
@@ -274,16 +272,16 @@ documentRoutes.get('/documents', workerRateLimiter(), authMiddleware, async (c) 
       if (err3) throw err3;
       sharedDocs = sDocs || [];
     }
-    
+
     const allDocs = [...(ownedDocs || []), ...sharedDocs];
     const uniqueDocs = Array.from(new Map(allDocs.map(d => [d.id, d])).values());
-    
+
     uniqueDocs.sort((a: any, b: any) => {
       if (a.status === 'Draft' && b.status !== 'Draft') return -1;
       if (b.status === 'Draft' && a.status !== 'Draft') return 1;
       return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
     });
-    
+
     return c.json(uniqueDocs);
   } catch (err: any) {
     console.error('API /documents error:', err.message);
@@ -295,13 +293,13 @@ documentRoutes.get('/documents', workerRateLimiter(), authMiddleware, async (c) 
 documentRoutes.post('/documents', workerRateLimiter(), authMiddleware, async (c) => {
   const user = c.get('user');
   const supabase = getSupabaseClient(c);
-  
+
   try {
     const body = await c.req.json();
     const { workspace_id, title, status, file_url } = body;
-    
+
     if (!title) return sendError(c, 'Missing title', 400);
-    
+
     const { data, error } = await supabase.from('documents').insert({
       owner_id: user.id,
       workspace_id: workspace_id || null,
@@ -309,7 +307,7 @@ documentRoutes.post('/documents', workerRateLimiter(), authMiddleware, async (c)
       status: status || 'Draft',
       file_url: file_url || null
     }).select().single();
-    
+
     if (error) throw error;
     return c.json(data);
   } catch (err: any) {
@@ -321,7 +319,7 @@ documentRoutes.post('/documents', workerRateLimiter(), authMiddleware, async (c)
 documentRoutes.get('/templates', workerRateLimiter(), authMiddleware, async (c) => {
   const supabase = getSupabaseClient(c);
   const workspaceId = c.req.query('workspace_id');
-  
+
   try {
     const query = supabase.from('templates').select('*');
     if (workspaceId && workspaceId !== 'null') {

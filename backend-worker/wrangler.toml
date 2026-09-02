@@ -2,21 +2,14 @@ name = "portaleap"
 main = "src/index.ts"
 compatibility_date = "2026-05-27"
 
-# Public variables
+# Public environment variables
 [vars]
-VITE_SUPABASE_URL = "https://elklkhcvokdlsfrryumw.supabase.co"
-VITE_SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVsa2xraGN2b2tkbHNmcnJ5dW13Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzk3NzYxMzAsImV4cCI6MjA5NTM1MjEzMH0.EPNj3RtYMEJJG5oeyidZ9aMpefqCLtvzpbIdZIidSJI"
 ALLOWED_ORIGIN = "https://portaleap.pages.dev"
-NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=pk_live_Y2xlcmsucG9ydGFsZWFwLnBhZ2VzLmRldiQ
+FIREBASE_PROJECT_ID = "portaleap-official"
+FIREBASE_STORAGE_BUCKET = "portaleap-official.firebasestorage.app"
 
-# Secure credentials should be configured as secrets on your Cloudflare dashboard, or run:
-# npx wrangler secret put CLERK_SECRET_KEY
-# npx wrangler secret put SUPABASE_SERVICE_ROLE_KEY
-# npx wrangler secret put RESEND_API_KEY
-# npx wrangler secret put R2_ACCOUNT_ID
-# npx wrangler secret put R2_ACCESS_KEY_ID
-# npx wrangler secret put R2_SECRET_ACCESS_KEY
-# npx wrangler secret put R2_BUCKET_NAME
+# Secure credentials can be configured as secrets on Cloudflare:
+# npx wrangler secret put RAZORPAY_KEY_SECRET
 
 [[ratelimits]]
 name = "MY_RATE_LIMITER"

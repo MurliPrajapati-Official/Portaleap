@@ -117,10 +117,10 @@ export default function Builder() {
           if (plan !== 'Free') {
             const settings = await db.getBrandingSettings(doc.owner_id);
             if (!settings.email) {
-              const ownerEmail = await db.getUserEmail(doc.owner_id);
+              const ownerEmail = (await db.getUserEmail()) || '';
               settings.email = ownerEmail;
             }
-            setBranding(settings);
+            setBranding({ logoUrl: settings.logoUrl || settings.logo_url || '', email: settings.email || '' });
           }
           
           // Initialize email defaults

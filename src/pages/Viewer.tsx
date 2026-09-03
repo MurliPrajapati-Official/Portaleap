@@ -303,32 +303,6 @@ export default function Viewer() {
           </div>
         )}
 
-        {ownerPlan === 'Free' && (
-          <div 
-            className="print-only-logo"
-            style={{
-              position: 'absolute',
-              bottom: '20px',
-              left: '20px',
-              height: '100px',
-              zIndex: 100,
-              pointerEvents: 'none',
-              display: 'none'
-            }}
-          >
-            <img 
-              src="/lib/logo.png" 
-              alt="Logo" 
-              style={{
-                height: '100px',
-                width: 'auto',
-                objectFit: 'contain',
-                filter: 'invert(1)'
-              }} 
-            />
-          </div>
-        )}
-
         {/* Overlay Responses as Read-only elements */}
         {tags.filter(tag => tag.page === currentPage || tag.page === undefined).map(tag => {
           const value = responses[tag.id] || '';

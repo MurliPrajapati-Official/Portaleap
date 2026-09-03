@@ -1249,11 +1249,6 @@ button {
     background: transparent !important;
     box-shadow: none !important;
   }
-
-  /* Show print-only logo for free tier during printing */
-  #completed-document-viewer .print-only-logo {
-    display: block !important;
-  }
 }
 
 /* ========================================

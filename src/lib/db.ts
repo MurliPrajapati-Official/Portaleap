@@ -26,7 +26,6 @@ import {
 } from 'firebase/storage';
 import { updatePassword, deleteUser } from 'firebase/auth';
 
-export const OWNER_EMAIL = import.meta.env.VITE_OWNER_EMAIL || 'murliprajapati228@gmail.com';
 export const SUPPORT_EMAIL = 'portaleapofficial@gmail.com';
 
 export interface User {
@@ -188,7 +187,7 @@ class DatabaseService {
         id: fbUser.uid,
         name: fbUser.displayName || fbUser.email.split('@')[0] || 'User',
         email: fbUser.email,
-        role: fbUser.email.toLowerCase() === OWNER_EMAIL.toLowerCase() ? 'owner' : 'member',
+        role: 'owner',
         photoURL: fbUser.photoURL
       };
       try {
@@ -207,7 +206,16 @@ class DatabaseService {
     return null;
   }
 
-  async getUserEmail(): Promise<string> {
+  async getUserEmail(userId?: string): Promise<string> {
+    if (userId && isFirebaseConfigured) {
+      try {
+        const userSnap = await getDoc(doc(firestore, 'users', userId));
+        if (userSnap.exists()) {
+          const udata = userSnap.data();
+          if (udata?.email) return udata.email;
+        }
+      } catch (e) {}
+    }
     const user = await this.getUser();
     return user ? user.email : '';
   }
@@ -439,9 +447,6 @@ class DatabaseService {
   async canEditDocument(docOwnerIdOrDocId: string, docId?: string): Promise<boolean> {
     const user = await this.getUser();
     if (!user) return false;
-
-    // Developer / Owner always has permission
-    if (user.email.toLowerCase() === OWNER_EMAIL.toLowerCase()) return true;
 
     // If caller passed doc.owner_id directly and it matches current user
     if (docOwnerIdOrDocId === user.id) return true;

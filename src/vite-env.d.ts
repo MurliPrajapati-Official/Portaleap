@@ -2,7 +2,6 @@
 
 interface ImportMetaEnv {
   readonly VITE_BACKEND_URL?: string;
-  readonly VITE_OWNER_EMAIL?: string;
   readonly VITE_UPI_ID?: string;
   readonly VITE_RAZORPAY_STARTER_LINK?: string;
   readonly VITE_FIREBASE_API_KEY?: string;

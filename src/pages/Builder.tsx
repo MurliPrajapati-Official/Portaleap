@@ -2,7 +2,6 @@ import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { db, Tag } from '../lib/db';
 import { X, ChevronLeft, AlignLeft, AlignCenter, AlignRight, Underline, Palette, Type, Eraser, Eye, Minus, Square, Circle, Hexagon } from 'lucide-react';
-import { OWNER_EMAIL } from '../lib/constants';
 import { PdfViewer } from '../components/PdfViewer';
 import { generateSignature } from '../lib/utils';
 
@@ -13,7 +12,6 @@ export default function Builder() {
   const [document, setDocument] = useState<any>(null);
   const [docDimensions, setDocDimensions] = useState({ width: 816, height: 1056 });
   const [ownerPlan, setOwnerPlan] = useState<string>('Free');
-  const [currentUser, setCurrentUser] = useState<any>(null);
   
   const [currentPage, setCurrentPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
@@ -81,7 +79,6 @@ export default function Builder() {
         navigate('/');
         return;
       }
-      setCurrentUser(user);
       if (id) {
         db.getDocument(id).then(async (doc) => {
           if (!doc) {
@@ -454,12 +451,7 @@ export default function Builder() {
         const sentCount = await db.getSentDocumentsCount(document.owner_id);
         const limit = ownerPlan === 'Free' ? 5 : ownerPlan === 'Starter' ? 100 : Infinity;
         if (sentCount >= limit) {
-          const isOwner = currentUser?.email === OWNER_EMAIL;
-          if (isOwner) {
-            showAlert(`You have reached the limit of ${limit} sent documents for your ${ownerPlan} plan. As the Owner, please change your plan on the Home page pricing grid to continue testing.`, "warning", "Limit Reached");
-          } else {
-            showAlert(`You have reached the limit of ${limit} sent documents for your ${ownerPlan} plan. Please upgrade to send more documents.`, "warning", "Limit Reached");
-          }
+          showAlert(`You have reached the limit of ${limit} sent documents for your ${ownerPlan} plan. Please upgrade to send more documents.`, "warning", "Limit Reached");
           setIsSending(false);
           return;
         }
@@ -567,12 +559,7 @@ export default function Builder() {
         const sentCount = await db.getSentDocumentsCount(document.owner_id);
         const limit = ownerPlan === 'Free' ? 5 : ownerPlan === 'Starter' ? 100 : Infinity;
         if (sentCount >= limit) {
-          const isOwner = currentUser?.email === OWNER_EMAIL;
-          if (isOwner) {
-            showAlert(`You have reached the limit of ${limit} sent documents for your ${ownerPlan} plan. As the Owner, please change your plan on the Home page pricing grid to continue testing.`, "warning", "Limit Reached");
-          } else {
-            showAlert(`You have reached the limit of ${limit} sent documents for your ${ownerPlan} plan. Please upgrade to send more documents.`, "warning", "Limit Reached");
-          }
+          showAlert(`You have reached the limit of ${limit} sent documents for your ${ownerPlan} plan. Please upgrade to send more documents.`, "warning", "Limit Reached");
           setIsGeneratingLink(false);
           return;
         }
@@ -2169,15 +2156,7 @@ export default function Builder() {
                   }}>
                     <span>🔒</span>
                     <span>
-                      {currentUser?.email === OWNER_EMAIL ? (
-                        <>
-                          <strong>Free Plan Restriction:</strong> Custom templates and content editing are locked. As the Owner, switch to <strong>Starter</strong> or higher on the Home page pricing grid to customize emails.
-                        </>
-                      ) : (
-                        <>
-                          <strong>Free Plan Restriction:</strong> Custom templates and content editing are locked. Upgrade to <strong>Starter</strong> or higher to customize emails.
-                        </>
-                      )}
+                      <strong>Free Plan Restriction:</strong> Custom templates and content editing are locked. Upgrade to <strong>Starter</strong> or higher to customize emails.
                     </span>
                   </div>
                 )}

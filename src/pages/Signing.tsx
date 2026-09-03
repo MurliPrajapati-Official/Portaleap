@@ -7,7 +7,6 @@ const SignatureCanvas = (SignatureCanvasLib as any).default || SignatureCanvasLi
 import { db, Tag, Document } from '../lib/db';
 import { emailService } from '../lib/email';
 import { PdfViewer } from '../components/PdfViewer';
-import { OWNER_EMAIL } from '../lib/constants';
 import { EmailContactModal } from '../components/EmailContactModal';
 import { setSigningDocumentSEO, resetOpenGraph } from '../lib/seo';
 
@@ -272,18 +271,24 @@ export default function Signing() {
       // Verify updated document status to send notifications
       const updatedDoc = await db.getDocument(document.id);
       if (updatedDoc && updatedDoc.status === 'Signed') {
-        const ws = await db.getActiveWorkspace();
-        let ownerEmail = OWNER_EMAIL;
-        if (ws?.id) {
+        let recipientNotifyEmail = '';
+        if (updatedDoc.owner_id) {
           try {
-            const members = await db.getWorkspaceMembers(ws.id);
-            const ownerMember = members.find((m: any) => m.role === 'Owner');
-            if (ownerMember?.email) ownerEmail = ownerMember.email;
+            recipientNotifyEmail = await db.getUserEmail(updatedDoc.owner_id);
           } catch (e) {}
         }
-        const baseUrl = window.location.origin;
-        const viewUrl = `${baseUrl}/view/${document.id}`;
-        await emailService.sendDocumentSignedEmail(ownerEmail, document.title, viewUrl);
+        if (!recipientNotifyEmail && updatedDoc.workspace_id) {
+          try {
+            const members = await db.getWorkspaceMembers(updatedDoc.workspace_id);
+            const ownerMember = members.find((m: any) => m.role === 'Owner' || m.role === 'owner');
+            if (ownerMember?.email) recipientNotifyEmail = ownerMember.email;
+          } catch (e) {}
+        }
+        if (recipientNotifyEmail) {
+          const baseUrl = window.location.origin;
+          const viewUrl = `${baseUrl}/view/${document.id}`;
+          await emailService.sendDocumentSignedEmail(recipientNotifyEmail, document.title, viewUrl);
+        }
       }
 
 

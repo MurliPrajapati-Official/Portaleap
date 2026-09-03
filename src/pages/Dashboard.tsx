@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useDropzone } from 'react-dropzone';
 import { db, User, Document, Template, TeamMember, ActivityLog } from '../lib/db';
-import { OWNER_EMAIL, SUPPORT_EMAIL } from '../lib/constants';
+import { SUPPORT_EMAIL } from '../lib/constants';
 import { generateSignature } from '../lib/utils';
 import { EmailContactModal } from '../components/EmailContactModal';
 import { DocumentJourneyModal } from '../components/DocumentJourneyModal';
@@ -33,6 +33,7 @@ import {
   LogOut,
   CreditCard,
   Plus,
+  Sparkles,
   AlertCircle,
   TrendingUp,
   Star,
@@ -507,7 +508,7 @@ export default function Dashboard() {
 
   const loadPendingRequests = useCallback(async () => {
     try {
-      if (currentUser?.email === OWNER_EMAIL) {
+      if (currentUser) {
         const reqs = await db.getPendingSubscriptionRequests();
         setPendingRequests(reqs);
       }
@@ -583,8 +584,8 @@ export default function Dashboard() {
             setMyRequests(myReqs);
           }
 
-          // Only poll approvals queue if we are on approvals tab and current user is owner
-          if (activeTab === 'approvals' && user.email === OWNER_EMAIL) {
+          // Only poll approvals queue if we are on approvals tab
+          if (activeTab === 'approvals') {
             const reqs = await db.getPendingSubscriptionRequests();
             setPendingRequests(reqs);
           }
@@ -1190,7 +1191,7 @@ export default function Dashboard() {
                   </div>
                 ))}
 
-                {(currentPlan === 'Agency' || currentUser?.email === OWNER_EMAIL) && (
+                {(currentPlan === 'Agency' || currentPlan === 'Business') && (
                   <div
                     onClick={() => {
                       setIsWorkspaceDropdownOpen(false);
@@ -1256,14 +1257,39 @@ export default function Dashboard() {
         <nav className="sidebar-nav">
           <div className="sidebar-nav-group" style={{ marginBottom: '32px' }}>
             <div className="caption mute" style={{ fontSize: '10px', textTransform: 'uppercase', letterSpacing: '1px', fontWeight: 600, padding: '0 16px', marginBottom: '8px' }}>Workspace</div>
+            {(currentPlan === 'Agency' || currentPlan === 'Business') && (
+              <div
+                onClick={() => {
+                  setIsWorkspaceDropdownOpen(false);
+                  setShowCreateWorkspaceModal(true);
+                }}
+                style={{
+                  padding: '10px 12px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '8px',
+                  cursor: 'pointer',
+                  color: 'var(--accent-blue)',
+                  background: 'transparent',
+                  transition: 'background 0.2s'
+                }}
+                onMouseEnter={(e) => e.currentTarget.style.background = 'rgba(255,255,255,0.04)'}
+                onMouseLeave={(e) => e.currentTarget.style.background = 'transparent'}
+              >
+                <Plus size={14} />
+                <span className="caption font-medium" style={{ color: 'var(--accent-blue)' }}>Create New Workspace</span>
+              </div>
+            )}
+          </div>
 
+          <div className="sidebar-nav-group">
             <button
               className={`sidebar-nav-item ${activeTab === 'documents' ? 'active' : ''}`}
               onClick={() => { setActiveTab('documents'); setIsMobileSidebarOpen(false); }}
             >
               <FileText size={18} />
               <span className="sidebar-nav-label">Documents</span>
-              <span className="sidebar-tooltip">Documents</span>
+              <span className="sidebar-tooltip">Manage Agreements</span>
             </button>
 
             <button
@@ -1272,19 +1298,15 @@ export default function Dashboard() {
             >
               <Layers size={18} />
               <span className="sidebar-nav-label">Templates</span>
-              <span className="sidebar-tooltip">Templates</span>
+              <span className="sidebar-tooltip">Reusable Templates</span>
             </button>
-          </div>
-
-          <div className="sidebar-nav-group" style={{ marginBottom: '32px' }}>
-            <div className="caption mute" style={{ fontSize: '10px', textTransform: 'uppercase', letterSpacing: '1px', fontWeight: 600, padding: '0 16px', marginBottom: '8px' }}>Collaboration</div>
 
             <button
               className={`sidebar-nav-item ${activeTab === 'team' ? 'active' : ''}`}
               onClick={() => { setActiveTab('team'); setIsMobileSidebarOpen(false); }}
             >
               <Users size={18} />
-              <span className="sidebar-nav-label">Team Members</span>
+              <span className="sidebar-nav-label">Agency Roster</span>
               <span className="sidebar-tooltip">Team Members</span>
             </button>
 
@@ -1293,30 +1315,17 @@ export default function Dashboard() {
               onClick={() => { setActiveTab('activity'); setIsMobileSidebarOpen(false); }}
             >
               <Activity size={18} />
-              <span className="sidebar-nav-label">Activity Logs</span>
-              <span className="sidebar-tooltip">Activity Logs</span>
+              <span className="sidebar-nav-label">Analytics</span>
+              <span className="sidebar-tooltip">Audit Trail & Metrics</span>
             </button>
-          </div>
-
-          <div className="sidebar-nav-group" style={{ marginBottom: '32px' }}>
-            <div className="caption mute" style={{ fontSize: '10px', textTransform: 'uppercase', letterSpacing: '1px', fontWeight: 600, padding: '0 16px', marginBottom: '8px' }}>Settings</div>
 
             <button
               className={`sidebar-nav-item ${activeTab === 'branding' ? 'active' : ''}`}
               onClick={() => { setActiveTab('branding'); setIsMobileSidebarOpen(false); }}
             >
-              <Palette size={18} />
-              <span className="sidebar-nav-label">Branding</span>
-              <span className="sidebar-tooltip">Branding</span>
-            </button>
-
-            <button
-              className={`sidebar-nav-item ${activeTab === 'profile' ? 'active' : ''}`}
-              onClick={() => { setActiveTab('profile'); setIsMobileSidebarOpen(false); }}
-            >
-              <UserIcon size={18} />
-              <span className="sidebar-nav-label">Security</span>
-              <span className="sidebar-tooltip">Security</span>
+              <Sparkles size={18} />
+              <span className="sidebar-nav-label">Custom Branding</span>
+              <span className="sidebar-tooltip">Logo & Email Settings</span>
             </button>
 
             <button
@@ -1327,20 +1336,6 @@ export default function Dashboard() {
               <span className="sidebar-nav-label">Customize</span>
               <span className="sidebar-tooltip">Customize Theme & Preferences</span>
             </button>
-
-            {currentUser?.email === OWNER_EMAIL && (
-              <button
-                className={`sidebar-nav-item ${activeTab === 'approvals' ? 'active' : ''}`}
-                onClick={() => { setActiveTab('approvals'); setIsMobileSidebarOpen(false); }}
-                style={{ color: activeTab === 'approvals' ? 'var(--accent-orange)' : 'var(--accent-orange)', opacity: 0.9 }}
-              >
-                <Shield size={18} />
-                <span className="sidebar-nav-label">
-                  UPI Approvals {pendingRequests.length > 0 ? `(${pendingRequests.length})` : ''}
-                </span>
-                <span className="sidebar-tooltip">UPI Approvals ({pendingRequests.length})</span>
-              </button>
-            )}
           </div>
 
           <div className="sidebar-nav-group" style={{ marginBottom: '22px' }}>
@@ -1349,7 +1344,7 @@ export default function Dashboard() {
             <button
               className="sidebar-nav-item"
               onClick={() => {
-                if (currentUser?.email !== OWNER_EMAIL && currentPlan === 'Free') {
+                if (currentPlan === 'Free') {
                   setShowUpgradeModal(true);
                 } else {
                   navigate('/#pricing');
@@ -2119,15 +2114,7 @@ export default function Dashboard() {
                       <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
                         <Users size={18} style={{ color: 'var(--accent-orange)' }} />
                         <p className="body-sm mute" style={{ margin: 0 }}>
-                          {currentUser?.email === OWNER_EMAIL ? (
-                            <>
-                              You are currently testing the <strong>Free Tier</strong> as the site Owner. Switch your plan instantly to test other tiers.
-                            </>
-                          ) : (
-                            <>
-                              You are currently on the <strong>Free Tier</strong>. Upgrade to <strong>Agency</strong> or <strong>Business</strong> to invite team members and collaborate.
-                            </>
-                          )}
+                          You are currently on the <strong>Free Tier</strong>. Upgrade to <strong>Agency</strong> or <strong>Business</strong> to invite team members and collaborate.
                         </p>
                       </div>
                       <button
@@ -2144,7 +2131,7 @@ export default function Dashboard() {
                           cursor: 'pointer'
                         }}
                       >
-                        {currentUser?.email === OWNER_EMAIL ? 'Switch Plan (Owner Bypass)' : 'Upgrade Plan'}
+                        Upgrade Plan
                       </button>
                     </div>
                   )}
@@ -2501,7 +2488,7 @@ export default function Dashboard() {
                           borderRadius: '6px'
                         }}
                       >
-                        {currentUser?.email === OWNER_EMAIL ? 'Switch Plan (Owner Bypass)' : 'Upgrade Now'}
+                        Upgrade Now
                       </button>
                     </div>
                   ) : (
@@ -3101,7 +3088,7 @@ export default function Dashboard() {
                           borderRadius: '6px'
                         }}
                       >
-                        {currentUser?.email === OWNER_EMAIL ? 'Switch Plan (Owner Bypass)' : 'Upgrade Now'}
+                        Upgrade Now
                       </button>
                     </div>
                   ) : (
@@ -3453,18 +3440,10 @@ export default function Dashboard() {
                           }
                           return null;
                         })()}
-                        <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid var(--divider-soft)', paddingBottom: '12px' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                           <span className="caption mute">Active Workspace</span>
                           <span className="body-sm font-medium" style={{ color: 'var(--ink)' }}>{activeWorkspace?.name || 'Personal Workspace'}</span>
                         </div>
-                        {currentUser?.email === OWNER_EMAIL && (
-                          <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                            <span className="caption mute">Designated Role</span>
-                            <span className="body-sm font-medium" style={{ color: 'var(--mute)' }}>
-                              👑 System Owner
-                            </span>
-                          </div>
-                        )}
                       </div>
                     </div>
 
@@ -3808,18 +3787,10 @@ export default function Dashboard() {
                     </div>
 
                     <h3 id="upgrade-modal-title" className="heading-md" style={{ marginBottom: '8px', fontSize: '20px', letterSpacing: '-0.5px' }}>
-                      {currentUser?.email === OWNER_EMAIL ? 'Switch Plan' : 'Upgrade Plan'}
+                      Upgrade Plan
                     </h3>
                     <p className="caption mute mb-lg" style={{ lineHeight: '1.5' }}>
-                      {currentUser?.email === OWNER_EMAIL ? (
-                        <>
-                          Collaborating with colleagues on document onboarding flows is a premium feature. Since you are the site Owner, you can switch your plan instantly for free.
-                        </>
-                      ) : (
-                        <>
-                          Collaborating with colleagues on document onboarding flows is a premium feature. Upgrade to the <strong>Agency</strong> or <strong>Business</strong> tier to add team members to your roster.
-                        </>
-                      )}
+                      Collaborating with colleagues on document onboarding flows is a premium feature. Upgrade to the <strong>Agency</strong> or <strong>Business</strong> tier to add team members to your roster.
                     </p>
 
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', marginTop: '24px' }}>
@@ -3837,7 +3808,7 @@ export default function Dashboard() {
                           boxShadow: '0 0 15px rgba(255,128,31,0.2)'
                         }}
                       >
-                        {currentUser?.email === OWNER_EMAIL ? 'Switch Plan (Owner Bypass)' : 'View Pricing Plans'}
+                        View Pricing Plans
                       </button>
                       <button
                         onClick={() => setShowUpgradeModal(false)}

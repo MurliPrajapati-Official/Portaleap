@@ -3,7 +3,7 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import { CreditCard, Shield, Sparkles, CheckCircle2, X, Lock, Zap, Users, AlertCircle, ArrowRight, QrCode, Smartphone, ExternalLink } from 'lucide-react';
 
 import { db } from '../lib/db';
-import { OWNER_EMAIL, UPI_ID, RAZORPAY_STARTER_LINK } from '../lib/constants';
+import { UPI_ID, RAZORPAY_STARTER_LINK } from '../lib/constants';
 import FaqSection from '../components/ui/habit-faq-scroller';
 
 export default function Home() {
@@ -232,27 +232,13 @@ export default function Home() {
       return;
     }
 
-    const isOwner = user?.email === OWNER_EMAIL;
-
-    if (plan === 'Free' || isOwner) {
+    if (plan === 'Free') {
       localStorage.setItem('portaleap_plan', plan);
       if (user) {
         localStorage.setItem('portaleap_plan_' + user.id, plan);
-        // Also upgrade default/active workspace subscription
-        try {
-          const ws = await db.getActiveWorkspace();
-          if (ws) {
-            const req = await db.submitSubscriptionRequest(ws.id, plan as any, isAnnual ? 'Yearly' : 'Monthly', 'UPI', 'OWNER-BYPASS-' + Date.now());
-            await db.approveSubscriptionRequest(req.id);
-          }
-        } catch (e) { }
       }
       window.dispatchEvent(new Event('plan-updated'));
       navigate('/dashboard');
-      if (isOwner && plan !== 'Free') {
-        window.dispatchEvent(new Event('plan-updated'));
-        showAlert(`Developer Override: Plan updated to "${plan}" instantly without checkout.`, "success", "Developer Bypass");
-      }
     } else {
       setCheckoutPlan(plan);
       setShowCheckout(true);
@@ -321,7 +307,6 @@ export default function Home() {
   };
 
   const renderPlanButton = (planName: string, priceStr: string, defaultText: string, isPrimary: boolean = false) => {
-    const isOwner = currentUser?.email === OWNER_EMAIL;
     const isCurrent = currentPlan === planName;
 
     if (isCurrent) {
@@ -340,28 +325,6 @@ export default function Home() {
         >
           ✓ Current Plan
         </button>
-      );
-    }
-
-    if (isOwner) {
-      return (
-        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', width: '100%' }}>
-          <button
-            className={isPrimary ? "button-primary w-full" : "button-outline w-full"}
-            onClick={() => handleSelectPlan(planName, priceStr)}
-            style={{
-              height: '40px',
-              marginTop: '16px',
-              background: isPrimary ? 'var(--accent-orange)' : undefined,
-              color: isPrimary ? 'black' : undefined
-            }}
-          >
-            Activate Plan
-          </button>
-          <span style={{ display: 'block', fontSize: '10px', color: 'var(--accent-orange)', marginTop: '6px', fontWeight: 600 }}>
-            👑 Owner Bypass
-          </span>
-        </div>
       );
     }
 

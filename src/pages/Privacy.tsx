@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { SUPPORT_EMAIL } from '../lib/supabase';
+import { SUPPORT_EMAIL } from '../lib/constants';
 import { Shield, Lock, Eye, Database, Trash2, Cookie, Mail, ArrowRight } from 'lucide-react';
 
 export default function Privacy() {
@@ -98,7 +98,7 @@ export default function Privacy() {
                   {[
                     'All data is encrypted in transit using TLS 1.3 (HTTPS) encryption.',
                     'Uploaded documents are stored in encrypted cloud storage with access controls.',
-                    'Authentication uses industry-standard protocols (Supabase Auth with bcrypt password hashing).',
+                    'Authentication uses industry-standard protocols (Firebase Auth with Google OAuth & enterprise encryption).',
                     'Session tokens are securely managed and automatically expire after periods of inactivity.'
                   ].map((item, i) => (
                     <li key={i} className="body-sm mute" style={{ display: 'flex', gap: '8px', lineHeight: '1.6' }}>

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Mail, Send, CheckCircle2, MapPin } from 'lucide-react';
-import { SUPPORT_EMAIL } from '../lib/supabase';
+import { SUPPORT_EMAIL } from '../lib/constants';
 
 export default function Contact() {
   const [name, setName] = useState('');

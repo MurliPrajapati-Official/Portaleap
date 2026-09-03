@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { db, Tag } from '../lib/db';
 import { X, ChevronLeft, AlignLeft, AlignCenter, AlignRight, Underline, Palette, Type, Eraser, Eye, Minus, Square, Circle, Hexagon } from 'lucide-react';
-import { OWNER_EMAIL } from '../lib/supabase';
+import { OWNER_EMAIL } from '../lib/constants';
 import { PdfViewer } from '../components/PdfViewer';
 import { generateSignature } from '../lib/utils';
 

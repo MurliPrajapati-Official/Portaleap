@@ -19,7 +19,7 @@ service cloud.firestore {
 
     // Workspaces Collection
     match /workspaces/{workspaceId} {
-      allow read: if isAuthenticated();
+      allow read: if true;
       allow create: if isAuthenticated();
       allow update, delete: if isAuthenticated() && (
         resource.data.owner_id == request.auth.uid ||
@@ -29,7 +29,7 @@ service cloud.firestore {
 
     // Workspace Members Collection
     match /workspace_members/{memberId} {
-      allow read: if isAuthenticated();
+      allow read: if true;
       allow write: if isAuthenticated();
     }
 
@@ -37,7 +37,7 @@ service cloud.firestore {
     match /documents/{documentId} {
       allow read: if true; // Allows signees to load document details via token
       allow create: if isAuthenticated();
-      allow update: if isAuthenticated() || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updated_at']);
+      allow update: if true; // Allows signee to finalize status as 'Signed'
       allow delete: if isAuthenticated() && resource.data.owner_id == request.auth.uid;
     }
 
@@ -57,7 +57,7 @@ service cloud.firestore {
 
     // Signee Responses Collection
     match /responses/{responseId} {
-      allow read: if isAuthenticated();
+      allow read: if true; // Allows viewing completed signatures on /view/:id
       allow create: if true; // Allows signees to submit their signatures and input values
       allow update, delete: if isAuthenticated();
     }
@@ -65,7 +65,8 @@ service cloud.firestore {
     // Activity Logs Collection
     match /activity_logs/{logId} {
       allow read: if isAuthenticated();
-      allow create: if true;
+      allow create: if true; // Allows logging sign events
+      allow update, delete: if isAuthenticated();
     }
 
     // Templates Collection

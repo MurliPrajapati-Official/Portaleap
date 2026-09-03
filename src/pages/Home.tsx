@@ -3,7 +3,7 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import { CreditCard, Shield, Sparkles, CheckCircle2, X, Lock, Zap, Users, AlertCircle, ArrowRight, QrCode, Smartphone, ExternalLink } from 'lucide-react';
 
 import { db } from '../lib/db';
-import { OWNER_EMAIL, UPI_ID, RAZORPAY_STARTER_LINK } from '../lib/supabase';
+import { OWNER_EMAIL, UPI_ID, RAZORPAY_STARTER_LINK } from '../lib/constants';
 import FaqSection from '../components/ui/habit-faq-scroller';
 
 export default function Home() {

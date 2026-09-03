@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { SUPPORT_EMAIL } from '../lib/supabase';
+import { SUPPORT_EMAIL } from '../lib/constants';
 import { ShieldCheck, Lock, Eye, Scale, Server, ArrowRight } from 'lucide-react';
 
 export default function TrustCenter() {
@@ -56,7 +56,7 @@ export default function TrustCenter() {
                 <Server size={18} style={{ color: 'var(--accent-green)' }} /> Infrastructure Security
               </h3>
               <p className="body-sm mute" style={{ lineHeight: '1.6' }}>
-                We rely on leading enterprise cloud infrastructure providers (Supabase, PostgreSQL, AWS). These facilities deploy automated security patching, physical access controls, and DDoS mitigation.
+                We rely on leading enterprise cloud infrastructure providers (Google Cloud, Firebase, Cloudflare). These facilities deploy automated security patching, physical access controls, and DDoS mitigation.
               </p>
             </div>
           </div>

@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { SUPPORT_EMAIL } from '../lib/supabase';
+import { SUPPORT_EMAIL } from '../lib/constants';
 import { ScrollText, FileText, Users, AlertTriangle, Scale, Clock, CreditCard, XCircle, Globe, ArrowRight } from 'lucide-react';
 
 export default function Terms() {

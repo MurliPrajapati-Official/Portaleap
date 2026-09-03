@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useDropzone } from 'react-dropzone';
 import { db, User, Document, Template, TeamMember, ActivityLog } from '../lib/db';
-import { OWNER_EMAIL, SUPPORT_EMAIL } from '../lib/supabase';
+import { OWNER_EMAIL, SUPPORT_EMAIL } from '../lib/constants';
 import { generateSignature } from '../lib/utils';
 import { EmailContactModal } from '../components/EmailContactModal';
 import { DocumentJourneyModal } from '../components/DocumentJourneyModal';

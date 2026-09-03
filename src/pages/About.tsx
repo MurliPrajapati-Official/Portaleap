@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { SUPPORT_EMAIL } from '../lib/supabase';
+import { SUPPORT_EMAIL } from '../lib/constants';
 import { ArrowRight, Mail, RefreshCw, Eye, Sparkles, UserCheck } from 'lucide-react';
 import { EmailContactModal } from '../components/EmailContactModal';
 

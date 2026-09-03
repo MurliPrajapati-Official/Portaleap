@@ -1,2 +1,0 @@
-// ResetPassword page removed.
-export {};

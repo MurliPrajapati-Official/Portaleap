@@ -7,7 +7,7 @@ const SignatureCanvas = (SignatureCanvasLib as any).default || SignatureCanvasLi
 import { db, Tag, Document } from '../lib/db';
 import { emailService } from '../lib/email';
 import { PdfViewer } from '../components/PdfViewer';
-import { OWNER_EMAIL } from '../lib/supabase';
+import { OWNER_EMAIL } from '../lib/constants';
 import { EmailContactModal } from '../components/EmailContactModal';
 import { setSigningDocumentSEO, resetOpenGraph } from '../lib/seo';
 
@@ -31,10 +31,41 @@ export default function Signing() {
   const [showSignaturePad, setShowSignaturePad] = useState(false);
   const [activeTagId, setActiveTagId] = useState<string | null>(null);
   const sigCanvas = useRef<any>(null);
-  
+  const canvasWrapperRef = useRef<HTMLDivElement>(null);
+  const [canvasSize, setCanvasSize] = useState<{ width: number; height: number }>({ width: 420, height: 200 });
+
   // Custom Dual-Mode Signature (Draw vs Upload) states
   const [sigTab, setSigTab] = useState<'draw' | 'upload'>('draw');
   const [uploadedSigUrl, setUploadedSigUrl] = useState<string | null>(null);
+
+  // Auto-fit signature canvas to wrapper dimensions with exact 1:1 coordinate mapping
+  useEffect(() => {
+    if (showSignaturePad && sigTab === 'draw') {
+      const updateSize = () => {
+        if (canvasWrapperRef.current) {
+          const rect = canvasWrapperRef.current.getBoundingClientRect();
+          const w = Math.max(260, Math.floor(rect.width - 16));
+          const h = 200;
+          setCanvasSize({ width: w, height: h });
+          if (sigCanvas.current) {
+            const canvas = sigCanvas.current.getCanvas();
+            if (canvas) {
+              canvas.width = w;
+              canvas.height = h;
+              sigCanvas.current.clear();
+            }
+          }
+        }
+      };
+
+      const timer = setTimeout(updateSize, 80);
+      window.addEventListener('resize', updateSize);
+      return () => {
+        clearTimeout(timer);
+        window.removeEventListener('resize', updateSize);
+      };
+    }
+  }, [showSignaturePad, sigTab]);
 
   // Growth-loop post-signing success screen state
   const [isSubmitted, setIsSubmitted] = useState(false);
@@ -867,11 +898,37 @@ export default function Signing() {
 
             {/* Tab Contents */}
             {sigTab === 'draw' ? (
-              <div className="signature-canvas-wrapper mt-sm mb-md" style={{ background: 'white', border: '1px solid var(--hairline-strong)', borderRadius: 'var(--rounded-md)', padding: '8px', overflow: 'hidden' }}>
+              <div
+                ref={canvasWrapperRef}
+                className="signature-canvas-wrapper mt-sm mb-md"
+                style={{
+                  background: 'white',
+                  border: '1px solid var(--hairline-strong)',
+                  borderRadius: 'var(--rounded-md)',
+                  padding: '8px',
+                  overflow: 'hidden',
+                  display: 'flex',
+                  justifyContent: 'center',
+                  alignItems: 'center',
+                  touchAction: 'none'
+                }}
+              >
                 <SignatureCanvas
                   ref={sigCanvas}
                   penColor="black"
-                  canvasProps={{ width: 420, height: 200, className: 'sigCanvas', style: { width: '100%', display: 'block', background: 'white' } }}
+                  canvasProps={{
+                    width: canvasSize.width,
+                    height: canvasSize.height,
+                    className: 'sigCanvas',
+                    style: {
+                      width: `${canvasSize.width}px`,
+                      height: `${canvasSize.height}px`,
+                      display: 'block',
+                      background: 'white',
+                      touchAction: 'none',
+                      cursor: 'crosshair'
+                    }
+                  }}
                 />
               </div>
             ) : (

@@ -88,7 +88,7 @@ export default function Builder() {
             navigate('/dashboard');
             return;
           }
-          const canEdit = await db.canEditDocument(doc.owner_id);
+          const canEdit = await db.canEditDocument(doc.owner_id, id);
           if (!canEdit) {
             setAlertConfig({
               show: true,

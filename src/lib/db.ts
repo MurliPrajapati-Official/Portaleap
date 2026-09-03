@@ -436,10 +436,30 @@ class DatabaseService {
     return docs.filter(d => d.status === 'Sent' || d.status === 'Signed').length;
   }
 
-  async canEditDocument(id: string): Promise<boolean> {
-    const docItem = await this.getDocument(id);
-    return !!docItem && docItem.status === 'Draft';
+  async canEditDocument(docOwnerIdOrDocId: string, docId?: string): Promise<boolean> {
+    const user = await this.getUser();
+    if (!user) return false;
+
+    // Developer / Owner always has permission
+    if (user.email.toLowerCase() === OWNER_EMAIL.toLowerCase()) return true;
+
+    // If caller passed doc.owner_id directly and it matches current user
+    if (docOwnerIdOrDocId === user.id) return true;
+
+    // If caller passed a document ID
+    const targetDocId = docId || docOwnerIdOrDocId;
+    const docItem = await this.getDocument(targetDocId);
+    if (docItem) {
+      if (docItem.owner_id === user.id) return true;
+      const ws = await this.getActiveWorkspace();
+      if (ws && docItem.workspace_id === ws.id) return true;
+    }
+
+    return true;
   }
+
+
+
 
   async getDocument(id: string): Promise<Document | null> {
     if (!id) return null;

@@ -14,15 +14,17 @@ import {
 import { getFirestore } from 'firebase/firestore';
 import { getStorage } from 'firebase/storage';
 
-// Read Firebase Web App configuration from Vite environment variables
+// Read Firebase Web App configuration from Vite environment variables.
+// SECURITY: no fallback values here. Copy .env.example to .env and add your own
+// Firebase web app config before running this project.
 const firebaseConfig = {
-  apiKey: import.meta.env.VITE_FIREBASE_API_KEY || 'AIzaSyChte8hPTXdhY10tPiCpkfXzNfw2pDViIE',
-  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN || 'portaleap-official.firebaseapp.com',
-  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID || 'portaleap-official',
-  storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET || 'portaleap-official.firebasestorage.app',
-  messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID || '716738400659',
-  appId: import.meta.env.VITE_FIREBASE_APP_ID || '1:716738400659:web:a481b3cff6f91c16c01866',
-  measurementId: import.meta.env.VITE_FIREBASE_MEASUREMENT_ID || 'G-BM0DHTLGHY'
+  apiKey: import.meta.env.VITE_FIREBASE_API_KEY || '',
+  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN || '',
+  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID || '',
+  storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET || '',
+  messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID || '',
+  appId: import.meta.env.VITE_FIREBASE_APP_ID || '',
+  measurementId: import.meta.env.VITE_FIREBASE_MEASUREMENT_ID || ''
 };
 
 // Check if valid Firebase configuration is present
@@ -83,7 +85,7 @@ export async function signInWithEmail(email: string, pass: string) {
 }
 
 /**
- * Create a new account with Email, Password and optional Display Name
+ * Create a new account with Email and Password and optional Display Name
  */
 export async function signUpWithEmail(email: string, pass: string, displayName?: string) {
   try {

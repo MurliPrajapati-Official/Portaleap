@@ -1,0 +1,24 @@
+name: Remove hardcoded backend domain
+
+on:
+  push:
+    paths:
+      - '.github/workflows/scrub-domain.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  scrub:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Strip hardcoded backend domain from frontend (keep relative paths)
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          find src index.html -type f \( -name '*.ts' -o -name '*.tsx' -o -name '*.js' -o -name '*.html' \) -exec sed -i 's|https://portaleap.murliprajapati228.workers.dev||g' {} +
+          git add -A
+          git diff --cached --quiet || git commit -m "Remove hardcoded backend domain; use relative API paths"
+          git push
